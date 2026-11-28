@@ -131,6 +131,12 @@ async function findSidebar(app: ElectronApplication): Promise<Page> {
     .toBe(true);
   const page = app.windows().find(isSidebar) as Page;
   await page.waitForSelector('.account');
+  // The interface listens to the menu (View → Development → ...) from effects, which run just
+  // after the first paint. A menu entry chosen before that is lost for good, so let them run:
+  // the next frame, then the timer that Preact schedules from it.
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0)))
+  );
   return page;
 }
 

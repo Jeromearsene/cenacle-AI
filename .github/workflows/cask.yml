@@ -57,10 +57,13 @@ jobs:
       - name: Install (by its full name, which trusts the cask)
         run: brew install --cask "$CASK"
 
+      # No `--online`: it fails whenever a newer release exists than the cask (the cask is updated
+      # by a pull request after each release) and it calls the GitHub API without a token. The
+      # install above already checks the URL and the SHA-256.
       - name: Style and audit
         run: |
           brew style --cask "$CASK"
-          brew audit --cask --strict --online "$CASK"
+          brew audit --cask --strict "$CASK"
 
       - name: Check the installed app
         run: |

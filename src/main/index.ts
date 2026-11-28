@@ -47,7 +47,7 @@ import { computeUsage, type ResourceUsage } from '../shared/metrics';
 import { activeFilter } from '../shared/provider-view';
 import type { QuotaInfo } from '../shared/quota';
 import { MAX_ACCOUNT_SHORTCUTS } from '../shared/shortcuts';
-import { clampSidebarW } from '../shared/sidebar';
+import { clampSidebarW, SIDEBAR_DEFAULT_W } from '../shared/sidebar';
 import {
   type Account,
   isTheme,
@@ -161,6 +161,9 @@ let win: BrowserWindow | null = null;
 const views = new Map<string, WebContentsView>();
 let rects: Rect[] = [];
 let dividers: Divider[] = [];
+// What the interface is actually shown right now, which lags behind `state.sidebarW` while a
+// tween is gliding it there (see `startTween`) the same way `rects` lags behind the target cells.
+let displaySidebarW = 0;
 // True while the interface drags an account or a resize handle: the service pages are hidden so
 // the interface receives every mouse event, and they are placed again when it ends.
 let dragging = false;
@@ -536,6 +539,13 @@ function contentArea(w: BrowserWindow): Area {
   return { x: state.sidebarW, y: 0, width: Math.max(0, width - state.sidebarW), height };
 }
 
+/** Same as `contentArea`, but measured against `displaySidebarW`: what the interface should draw
+ * right now, mid-glide included, rather than the layout's final target. */
+function displayArea(w: BrowserWindow): Area {
+  const [width = 0, height = 0] = w.getContentSize();
+  return { x: displaySidebarW, y: 0, width: Math.max(0, width - displaySidebarW), height };
+}
+
 /** Brings the grid in line with the accounts (and, in grid mode, makes the active account one of
  * its cells). Called before every layout so that computing the layout changes nothing. */
 function syncGridState(): void {
@@ -619,8 +629,15 @@ function stopTween(): void {
 
 const lerp = (from: number, to: number, t: number): number => Math.round(from + (to - from) * t);
 
-/** Moves the cells from where they are to where they should be, in a few frames. */
-function startTween(from: Rect[], target: { rects: Rect[]; dividers: Divider[] }): void {
+/** Moves the cells from where they are to where they should be, in a few frames. The sidebar's own
+ * width glides the same way, in lockstep, so a reset looks like one motion rather than the content
+ * area sliding while the sidebar box itself jumps. */
+function startTween(
+  from: Rect[],
+  target: { rects: Rect[]; dividers: Divider[] },
+  fromSidebarW: number,
+  targetSidebarW: number
+): void {
   const began = Date.now();
   tween = setInterval(() => {
     const progress = Math.min(1, (Date.now() - began) / ANIMATION_MS);
@@ -628,6 +645,7 @@ function startTween(from: Rect[], target: { rects: Rect[]; dividers: Divider[] }
     if (progress >= 1) {
       stopTween();
       ({ rects, dividers } = target);
+      displaySidebarW = targetSidebarW;
     } else {
       rects = target.rects.map((r) => {
         const start = from.find((f) => f.id === r.id);
@@ -642,6 +660,7 @@ function startTween(from: Rect[], target: { rects: Rect[]; dividers: Divider[] }
       });
       // The resize handles come back when the cells have stopped moving.
       dividers = [];
+      displaySidebarW = lerp(fromSidebarW, targetSidebarW, eased);
     }
     placeViews(rects);
     notify();
@@ -652,13 +671,15 @@ function startTween(from: Rect[], target: { rects: Rect[]; dividers: Divider[] }
 function applyLayout({ animate = false } = {}): void {
   if (!win || win.isDestroyed()) return;
   const from = rects;
+  const fromSidebarW = displaySidebarW;
   const target = computeRects(win);
   stopTween();
   if (animate && !dragging && from.length > 0 && animationsEnabled()) {
-    startTween(from, target);
+    startTween(from, target, fromSidebarW, state.sidebarW);
     return;
   }
   ({ rects, dividers } = target);
+  displaySidebarW = state.sidebarW;
   // While dragging, the pages stay hidden and are not moved: they are placed once at the end.
   if (!dragging) placeViews(rects);
 }
@@ -681,11 +702,13 @@ function publicState(): PublicState {
     rects,
     dividers,
     grid: state.layout === 'grid' ? state.grid : null,
+    // Follows `displaySidebarW`, not `state.sidebarW`, so the content area (and the grid cells
+    // drawn in it) glides in lockstep with the sidebar box instead of jumping ahead of it.
     area:
       win && !win.isDestroyed()
-        ? contentArea(win)
-        : { x: state.sidebarW, y: 0, width: 0, height: 0 },
-    sidebarW: state.sidebarW,
+        ? displayArea(win)
+        : { x: displaySidebarW, y: 0, width: 0, height: 0 },
+    sidebarW: displaySidebarW,
     fullscreen: win && !win.isDestroyed() ? win.isFullScreen() : false,
     quotas: quota.snapshot(),
   };
@@ -829,6 +852,14 @@ function resizeSidebar(width: number): void {
   applyLayout();
   notify();
   scheduleSave();
+}
+
+/** Resets the sidebar to its default width, gliding there the way "double-click to equalize"
+ * does for a grid divider (a one-shot action, unlike the continuous `resizeSidebar` above). */
+function resetSidebar(): void {
+  if (state.sidebarW === SIDEBAR_DEFAULT_W) return;
+  state.sidebarW = SIDEBAR_DEFAULT_W;
+  refresh({ animate: true });
 }
 
 /** A reloaded or crashed interface cannot finish its drag: show the pages again. */
@@ -1060,6 +1091,7 @@ handle('grid:equalize', (path) => {
 });
 handle('grid:dragging', (active) => setDragging(active === true));
 handle('sidebar:resize', (width) => typeof width === 'number' && resizeSidebar(width));
+handle('sidebar:reset', () => resetSidebar());
 handle('settings:setLocale', (pref) => setLocaleOverride(pref));
 handle('settings:setTheme', (pref) => setTheme(pref));
 handle('settings:setOpen', (open) => setSettingsOpen(open === true));

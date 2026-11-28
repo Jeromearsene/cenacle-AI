@@ -100,6 +100,41 @@ test('the arrow keys resize the handle, and a double-click resets it', async ({ 
   await expect.poll(() => asideWidth(sidebar).then(Math.round)).toBe(SIDEBAR_DEFAULT_W);
 });
 
+/** The width of the sidebar on every frame during `ms` (to see whether it is in motion). */
+const watchAsideWidth = (sidebar: Page, ms: number) =>
+  sidebar.evaluate(
+    (duration) =>
+      new Promise<number[]>((resolve) => {
+        const widths: number[] = [];
+        const began = performance.now();
+        const sample = () => {
+          const aside = document.querySelector('aside');
+          widths.push(Math.round(aside?.getBoundingClientRect().width ?? 0));
+          if (performance.now() - began < duration) requestAnimationFrame(sample);
+          else resolve(widths);
+        };
+        sample();
+      }),
+    ms
+  );
+
+test('double-clicking the handle glides back to the default width, like a grid divider equalizing', async ({
+  launch,
+}) => {
+  const { sidebar } = await launch({ animations: true });
+  await dragHandle(sidebar, 150);
+  const widened = Math.round(await asideWidth(sidebar));
+  expect(widened).toBeGreaterThan(SIDEBAR_DEFAULT_W + 40);
+
+  const frames = watchAsideWidth(sidebar, 700);
+  await handleOf(sidebar).dblclick();
+  const widths = await frames;
+  const end = widths[widths.length - 1] as number;
+  expect(Math.abs(end - SIDEBAR_DEFAULT_W)).toBeLessThan(2);
+  const between = widths.filter((w) => w < widened - 1 && w > end + 1);
+  expect(between.length).toBeGreaterThan(0); // seen in motion, not only before and after
+});
+
 test('the sidebar width survives a restart', async ({ launch }) => {
   const { app, sidebar } = await launch();
   await dragHandle(sidebar, 80);

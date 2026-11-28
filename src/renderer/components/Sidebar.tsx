@@ -2,12 +2,7 @@ import { Fragment } from 'preact';
 import { useRef } from 'preact/hooks';
 import { stepSlot } from '../../shared/account-order';
 import { providersInUse, visibleAccounts } from '../../shared/provider-view';
-import {
-  clampSidebarW,
-  SIDEBAR_DEFAULT_W,
-  SIDEBAR_MAX_W,
-  SIDEBAR_MIN_W,
-} from '../../shared/sidebar';
+import { clampSidebarW, SIDEBAR_MAX_W, SIDEBAR_MIN_W } from '../../shared/sidebar';
 import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
 import type { DragState } from '../use-grid-drag';
@@ -192,7 +187,7 @@ export function Sidebar({
         }}
         onDblClick={() => {
           lastKey.current = null;
-          void api.resizeSidebar(SIDEBAR_DEFAULT_W);
+          void api.resetSidebar();
         }}
       />
     </aside>

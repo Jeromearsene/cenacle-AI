@@ -130,6 +130,8 @@ export interface MultiApi {
   resizeGrid(path: number[], index: number, size: number): Promise<void>;
   /** Sets the width of the sidebar (px), clamped to its bounds and kept between launches. */
   resizeSidebar(width: number): Promise<void>;
+  /** Resets the sidebar to its default width, with the same glide as `equalizeGrid`. */
+  resetSidebar(): Promise<void>;
   /** True while the interface is dragging or resizing: the service pages are hidden meanwhile. */
   setDragging(active: boolean): Promise<void>;
   setLocale(pref: Locale | 'system'): Promise<void>;

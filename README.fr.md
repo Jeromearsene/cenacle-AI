@@ -61,7 +61,7 @@ L'app n'est **pas encore signée** : macOS et Windows t'avertissent au premier l
 
 ## 📚 Documentation
 
-- [Installation](docs/fr/install.md) : plateformes, premier lancement sous macOS, mises à jour.
+- [Installation](docs/fr/install.md) : plateformes, Homebrew (macOS), premier lancement sous macOS, mises à jour.
 - [Utiliser Cénacle](docs/fr/usage.md) : comptes, raccourcis, notifications, limites d'utilisation, langue.
 - [La grille](docs/fr/grid.md) : organiser, redimensionner et retirer des cases.
 - [Services](docs/fr/services.md) : ce qui est pris en charge, ajouter un service, Gemini et la connexion Google, limites connues.

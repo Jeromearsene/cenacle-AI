@@ -61,7 +61,7 @@ The app is **not code-signed yet**, so macOS and Windows warn you at the first l
 
 ## 📚 Documentation
 
-- [Installation](docs/install.md): platforms, first launch on macOS, updates.
+- [Installation](docs/install.md): platforms, Homebrew (macOS), first launch on macOS, updates.
 - [Using Cénacle](docs/usage.md): accounts, shortcuts, notifications, usage limits, language.
 - [The grid](docs/grid.md): arrange, resize and remove cells.
 - [Services](docs/services.md): what is supported, adding a service, Gemini and Google sign-in, known limits.

@@ -20,9 +20,10 @@ Installers (macOS `.dmg`, Windows `.exe`, Linux AppImage and `.deb`) are attache
 
 ```bash
 brew tap Jeromearsene/cenacle https://github.com/Jeromearsene/cenacle-AI
-brew install --cask cenacle
+brew install --cask jeromearsene/cenacle/cenacle
 ```
 
+- **Use the full name** (`jeromearsene/cenacle/cenacle`): recent Homebrew versions only load a cask from a third-party tap when you install it by its full name (this is Homebrew's "tap trust"; `brew doctor` explains it).
 - **No warning at the first launch**: the app is signed ad hoc, not with an Apple Developer ID, so macOS would block a downloaded copy. The cask removes the quarantine flag after the install, which is why you can skip "First launch on macOS" below.
 - **Updates**: macOS cannot update the app by itself yet, so run `brew update && brew upgrade --cask cenacle`. A new version reaches Homebrew a little after the release: a pull request opened by the release workflow points the cask at it, and it is merged by hand.
 - **Uninstall**: `brew uninstall --cask cenacle` removes the app and keeps your accounts and settings. Add `--zap` to delete them too (the `Cénacle` folder in `~/Library/Application Support`, see [Privacy](privacy.md)).

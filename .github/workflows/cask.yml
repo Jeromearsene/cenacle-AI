@@ -29,6 +29,9 @@ env:
   HOMEBREW_NO_AUTO_UPDATE: "1"
   HOMEBREW_NO_ANALYTICS: "1"
   HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  # Recent Homebrew versions only load a cask from a third-party tap that was installed by its full
+  # name ("tap trust"). This will be the default: test the way users will get it.
+  HOMEBREW_REQUIRE_TAP_TRUST: "1"
 
 jobs:
   install:
@@ -51,13 +54,13 @@ jobs:
       - name: Tap this repository
         run: brew tap Jeromearsene/cenacle "$GITHUB_WORKSPACE"
 
+      - name: Install (by its full name, which trusts the cask)
+        run: brew install --cask "$CASK"
+
       - name: Style and audit
         run: |
           brew style --cask "$CASK"
           brew audit --cask --strict --online "$CASK"
-
-      - name: Install
-        run: brew install --cask "$CASK"
 
       - name: Check the installed app
         run: |

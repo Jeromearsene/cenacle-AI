@@ -81,7 +81,7 @@ test('arrow keys move the selection within a group', async ({ launch }) => {
   // Focus the Theme group directly (the Tab handoff from Language is its own test, above).
   await theme.getByRole('radio', { name: 'System' }).focus();
 
-  // THEMES is ['light', 'dark', 'system']: System (checked, focused) -> ArrowLeft -> Dark.
+  // THEMES is ['system', 'light', 'dark']: System (checked, focused) -> ArrowLeft wraps to Dark.
   await sidebar.keyboard.press('ArrowLeft');
   const dark = theme.getByRole('radio', { name: 'Dark' });
   await expect(dark).toHaveAttribute('aria-checked', 'true');

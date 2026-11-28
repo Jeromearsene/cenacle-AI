@@ -1,15 +1,18 @@
+import type { ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { LOCALE_LABELS, LOCALES, type MessageKey } from '../../shared/i18n';
 import type { PublicState, Theme } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { IconButton } from './IconButton';
+import { LanguageBadge, MoonIcon, SunIcon, SystemIcon } from './icons';
 import { SegmentedControl } from './SegmentedControl';
 
-const THEMES: { value: Theme; label: MessageKey }[] = [
-  { value: 'light', label: 'settings.themeLight' },
-  { value: 'dark', label: 'settings.themeDark' },
-  { value: 'system', label: 'settings.system' },
+// "System" comes first in both groups: it is the default, and the same place in each.
+const THEMES: { value: Theme; label: MessageKey; icon: ComponentType }[] = [
+  { value: 'system', label: 'settings.system', icon: SystemIcon },
+  { value: 'light', label: 'settings.themeLight', icon: SunIcon },
+  { value: 'dark', label: 'settings.themeDark', icon: MoonIcon },
 ];
 
 export function Settings({
@@ -121,15 +124,23 @@ export function Settings({
                 label={t('settings.language')}
                 value={state.localeOverride ?? 'system'}
                 options={[
-                  { value: 'system', label: t('settings.system') },
-                  ...LOCALES.map((l) => ({ value: l, label: LOCALE_LABELS[l] })),
+                  { value: 'system', label: t('settings.system'), icon: <SystemIcon /> },
+                  ...LOCALES.map((l) => ({
+                    value: l,
+                    label: LOCALE_LABELS[l],
+                    icon: <LanguageBadge code={l} />,
+                  })),
                 ]}
                 onChange={(pref) => void api.setLocale(pref)}
               />
               <SegmentedControl
                 label={t('settings.theme')}
                 value={state.theme}
-                options={THEMES.map(({ value, label }) => ({ value, label: t(label) }))}
+                options={THEMES.map(({ value, label, icon: Glyph }) => ({
+                  value,
+                  label: t(label),
+                  icon: <Glyph />,
+                }))}
                 onChange={(pref) => void api.setTheme(pref)}
               />
             </div>

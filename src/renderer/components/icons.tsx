@@ -99,3 +99,36 @@ export const GripIcon = () => (
     )}
   </Icon>
 );
+
+/** A screen on a stand: follow the system setting. */
+export const SystemIcon = () => (
+  <Icon size={14}>
+    <rect x="2.5" y="3.5" width="15" height="10" rx="1.5" />
+    <path d="M7 17h6M10 13.5V17" />
+  </Icon>
+);
+
+/** A sun: the light theme. */
+export const SunIcon = () => (
+  <Icon size={14}>
+    <circle cx="10" cy="10" r="3.2" />
+    <path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7l1.3 1.3M14 14l1.3 1.3M4.7 15.3L6 14M14 6l1.3-1.3" />
+  </Icon>
+);
+
+/** A crescent moon: the dark theme. */
+export const MoonIcon = () => (
+  <Icon size={14}>
+    <path d="M16.5 11.5A6.5 6.5 0 0 1 8.5 3.5a6.5 6.5 0 1 0 8 8z" />
+  </Icon>
+);
+
+/** The language tag (EN, FR…) in a small box. */
+export const LanguageBadge = ({ code }: { code: string }) => (
+  <span
+    aria-hidden="true"
+    class="rounded-[3px] border border-current px-[3px] text-[8px] font-semibold uppercase leading-[11px]"
+  >
+    {code}
+  </span>
+);

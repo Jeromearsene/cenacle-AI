@@ -1,5 +1,13 @@
 # cenacle-ai
 
+## 0.10.1
+
+### Patch Changes
+
+- [#64](https://github.com/Jeromearsene/cenacle-AI/pull/64) [`3c388e5`](https://github.com/Jeromearsene/cenacle-AI/commit/3c388e5cf30f9908868737990c176d4bd3b6d9eb) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - In the sidebar, the "back at" line and the progress bar of an account near its usage limit now use the full width of the row, starting under the logo.
+
+- [#67](https://github.com/Jeromearsene/cenacle-AI/pull/67) [`83228af`](https://github.com/Jeromearsene/cenacle-AI/commit/83228af24361e01ecb0fd5fcbbbcab20d6ee98c1) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Double-clicking the sidebar's resize handle now glides back to the default width, the same way double-clicking a grid divider glides to equal sizes, instead of snapping there instantly.
+
 ## 0.10.0
 
 ### Minor Changes

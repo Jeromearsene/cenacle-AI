@@ -16,15 +16,14 @@ cask "cenacle" do
     strategy :github_latest
   end
 
-  depends_on macos: ">= :ventura"
+  depends_on macos: :ventura
 
   app "Cenacle.app"
 
   # The app is signed ad hoc (no Apple Developer ID, no notarization). Gatekeeper would block the
   # first launch of a quarantined copy, so the quarantine flag is removed after the install.
-  postflight do
-    system_command "/usr/bin/xattr",
-                   args: ["-dr", "com.apple.quarantine", "#{appdir}/Cenacle.app"]
+  postflight_steps do
+    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/Cenacle.app"]
   end
 
   zap trash: [

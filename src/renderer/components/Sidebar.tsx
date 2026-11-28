@@ -1,4 +1,5 @@
 import { Fragment } from 'preact';
+import { useRef } from 'preact/hooks';
 import { providersInUse, visibleAccounts } from '../../shared/provider-view';
 import {
   clampSidebarW,
@@ -37,6 +38,8 @@ interface Props {
 
 /** Width moved by one press of an arrow key on the resize handle. */
 const SIDEBAR_KEY_STEP = 16;
+/** A press that comes sooner than this after the previous one builds on it (see `lastKey`). */
+const KEY_CHAIN_MS = 300;
 
 export function Sidebar({
   state,
@@ -51,6 +54,10 @@ export function Sidebar({
   resizing,
 }: Props) {
   const t = useT();
+  // The width asked by the last key press. The window answers a little later, and a held key
+  // repeats faster: a press must start from where the previous one went, not from the width
+  // still drawn, or the presses made in between are lost.
+  const lastKey = useRef<{ width: number; at: number } | null>(null);
   const gridIds = new Set(state.rects.map((r) => r.id));
   const unreadIds = new Set(state.unread);
   const now = useNow(30_000, Object.keys(state.quotas).length > 0);
@@ -151,7 +158,10 @@ export function Sidebar({
         tabIndex={0}
         title={t('sidebar.resizeHint')}
         class={`sidebar-handle absolute inset-y-0 right-0 w-[5px] cursor-col-resize [-webkit-app-region:no-drag] hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none ${resizing ? 'bg-accent/60' : ''}`}
-        onPointerDown={(e) => onResizeStart(state.sidebarW, e)}
+        onPointerDown={(e) => {
+          lastKey.current = null;
+          onResizeStart(state.sidebarW, e);
+        }}
         onKeyDown={(e) => {
           const step =
             e.key === 'ArrowRight'
@@ -161,9 +171,16 @@ export function Sidebar({
                 : 0;
           if (!step) return;
           e.preventDefault();
-          void api.resizeSidebar(clampSidebarW(state.sidebarW + step));
+          const last = lastKey.current;
+          const chained = last !== null && performance.now() - last.at < KEY_CHAIN_MS;
+          const width = clampSidebarW((chained ? last.width : state.sidebarW) + step);
+          lastKey.current = { width, at: performance.now() };
+          void api.resizeSidebar(width);
         }}
-        onDblClick={() => void api.resizeSidebar(SIDEBAR_DEFAULT_W)}
+        onDblClick={() => {
+          lastKey.current = null;
+          void api.resizeSidebar(SIDEBAR_DEFAULT_W);
+        }}
       />
     </aside>
   );

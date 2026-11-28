@@ -24,6 +24,7 @@ import {
   WebContentsView,
 } from 'electron';
 import { name as packageName } from '../../package.json';
+import { moveAccount } from '../shared/account-order';
 import {
   type Area,
   appendFitting,
@@ -741,6 +742,16 @@ function cycleAccount(step: number): void {
   if (next) selectAccount(next);
 }
 
+/** Puts an account just before (or after) another one. The shortcuts and the menu follow the new
+ * order; the pages, the grid and the active account stay as they are. */
+function reorderAccount(id: string, targetId: string, after: boolean): boolean {
+  const next = moveAccount(state.accounts, id, targetId, after);
+  if (!next) return false;
+  state.accounts = next;
+  refresh({ relayout: false });
+  return true;
+}
+
 function setLayout(mode: Layout): void {
   if (mode !== 'single' && mode !== 'grid') return;
   state.layout = mode;
@@ -1018,6 +1029,11 @@ handle('accounts:add', (providerId) =>
 handle('accounts:select', (id) => isId(id) && selectAccount(id));
 handle('accounts:rename', (id, name) => isId(id) && renameAccount(id, name));
 handle('accounts:remove', (id) => (isId(id) ? removeAccount(id) : false));
+handle(
+  'accounts:move',
+  (id, targetId, after) =>
+    isId(id) && isId(targetId) && typeof after === 'boolean' && reorderAccount(id, targetId, after)
+);
 handle('layout:set', (mode) => setLayout(mode as Layout));
 handle('view:set', (view) => {
   if (typeof view === 'object' && view !== null) {

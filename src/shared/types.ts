@@ -115,6 +115,8 @@ export interface MultiApi {
   selectAccount(id: string): Promise<boolean>;
   renameAccount(id: string, name: string): Promise<boolean>;
   removeAccount(id: string): Promise<boolean>;
+  /** Moves an account just before (or, with `after`, just after) another one in the list. */
+  moveAccount(id: string, targetId: string, after: boolean): Promise<boolean>;
   setLayout(mode: Layout): Promise<void>;
   /** Filters and groups the accounts of the sidebar (kept between launches). */
   setAccountView(view: AccountView): Promise<void>;

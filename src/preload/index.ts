@@ -11,6 +11,7 @@ const api: MultiApi = {
   selectAccount: (id: string) => ipcRenderer.invoke('accounts:select', id),
   renameAccount: (id: string, name: string) => ipcRenderer.invoke('accounts:rename', id, name),
   removeAccount: (id: string) => ipcRenderer.invoke('accounts:remove', id),
+  moveAccount: (id, targetId, after) => ipcRenderer.invoke('accounts:move', id, targetId, after),
   setLayout: (mode: Layout) => ipcRenderer.invoke('layout:set', mode),
   setAccountView: (view) => ipcRenderer.invoke('view:set', view),
   placeAccount: (id, targetId, zone) => ipcRenderer.invoke('grid:place', id, targetId, zone),

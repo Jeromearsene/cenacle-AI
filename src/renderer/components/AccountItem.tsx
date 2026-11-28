@@ -20,6 +20,12 @@ interface Props {
   /** Grid mode, and this account is not in the grid. */
   outsideGrid: boolean;
   onDragStart: (event: PointerEvent) => void;
+  /** This account is the one being dragged. */
+  dragging: boolean;
+  /** The drag would drop it just before or just after this row: a line shows it. */
+  dropEdge: 'before' | 'after' | null;
+  /** Alt+↑ / Alt+↓: moves the account one place up or down (resolves once it has moved). */
+  onMove: (step: -1 | 1) => Promise<unknown> | undefined;
   removable: boolean;
   editing: boolean;
   /** Usage limit state of the account, if it is close or reached. */
@@ -40,6 +46,9 @@ export function AccountItem({
   unread,
   outsideGrid,
   onDragStart,
+  dragging,
+  dropEdge,
+  onMove,
   removable,
   editing,
   quota,
@@ -65,8 +74,10 @@ export function AccountItem({
       role="button"
       tabIndex={0}
       aria-current={active}
+      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+      data-account-id={account.id}
       title={accountTitle}
-      class={`account group flex cursor-pointer flex-col justify-center rounded-[7px] px-2 hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${active ? 'active bg-active' : ''} ${outsideGrid ? 'outside opacity-60' : ''}`}
+      class={`account group relative flex cursor-pointer flex-col justify-center rounded-[7px] px-2 hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${active ? 'active bg-active' : ''} ${outsideGrid ? 'outside opacity-60' : ''} ${dragging ? 'dragging opacity-40' : ''}`}
       onPointerDown={(e) => {
         // A press on the buttons or the rename field stays a plain click.
         if (!editing && !(e.target as Element).closest('button, input')) onDragStart(e);
@@ -74,12 +85,27 @@ export function AccountItem({
       onClick={() => void api.selectAccount(account.id)}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
+        if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+          e.preventDefault();
+          // The row is moved in the DOM, which drops its focus: give it back once it has moved.
+          const row = e.currentTarget;
+          const moved = onMove(e.key === 'ArrowUp' ? -1 : 1);
+          void moved?.then(() => requestAnimationFrame(() => row.focus()));
+          return;
+        }
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           void api.selectAccount(account.id);
         }
       }}
     >
+      {dropEdge && (
+        <span
+          aria-hidden="true"
+          data-edge={dropEdge}
+          class={`drop-line pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-accent ${dropEdge === 'before' ? '-top-[2px]' : '-bottom-[2px]'}`}
+        />
+      )}
       <div class="flex h-9 items-center gap-2.5">
         {/* The service's icon, with the account's color as a badge on its corner. */}
         <span class="relative flex-none">

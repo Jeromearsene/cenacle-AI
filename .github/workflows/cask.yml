@@ -32,6 +32,9 @@ env:
   # Recent Homebrew versions only load a cask from a third-party tap that was installed by its full
   # name ("tap trust"). This will be the default: test the way users will get it.
   HOMEBREW_REQUIRE_TAP_TRUST: "1"
+  # Livecheck calls the GitHub API: without a token, the runner's shared IP quickly hits the
+  # 60 requests per hour limit and the job fails at random.
+  HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
   install:
@@ -58,8 +61,8 @@ jobs:
         run: brew install --cask "$CASK"
 
       # No `--online`: it fails whenever a newer release exists than the cask (the cask is updated
-      # by a pull request after each release) and it calls the GitHub API without a token. The
-      # install above already checks the URL and the SHA-256.
+      # by a pull request after each release). The install above already checks the URL and the
+      # SHA-256.
       - name: Style and audit
         run: |
           brew style --cask "$CASK"

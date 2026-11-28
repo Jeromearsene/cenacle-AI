@@ -1,5 +1,6 @@
 import { Fragment } from 'preact';
 import { useRef } from 'preact/hooks';
+import { stepSlot } from '../../shared/account-order';
 import { providersInUse, visibleAccounts } from '../../shared/provider-view';
 import {
   clampSidebarW,
@@ -9,6 +10,7 @@ import {
 } from '../../shared/sidebar';
 import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
+import type { DragState } from '../use-grid-drag';
 import { api } from '../use-multi';
 import { useNow } from '../use-now';
 import { AccountItem } from './AccountItem';
@@ -29,6 +31,8 @@ interface Props {
   shortcutOf: (id: string) => string | null;
   /** A press on an account: it may turn into a drag onto the grid. */
   onDragStart: (id: string, event: PointerEvent) => void;
+  /** The account being dragged, if any: the list shows where it would land. */
+  drag: DragState | null;
   openSettingsRequest: number | null;
   /** A press on the resize handle: it may turn into a drag of the sidebar's own width. */
   onResizeStart: (width: number, event: PointerEvent) => void;
@@ -49,6 +53,7 @@ export function Sidebar({
   providerLabel,
   shortcutOf,
   onDragStart,
+  drag,
   openSettingsRequest,
   onResizeStart,
   resizing,
@@ -115,6 +120,14 @@ export function Sidebar({
               unread={unreadIds.has(acc.id)}
               outsideGrid={state.layout === 'grid' && !gridIds.has(acc.id)}
               onDragStart={(e) => onDragStart(acc.id, e)}
+              dragging={drag?.id === acc.id}
+              dropEdge={
+                drag?.slot?.targetId === acc.id ? (drag.slot.after ? 'after' : 'before') : null
+              }
+              onMove={(step) => {
+                const slot = stepSlot(state.accounts, listed, sort, acc.id, step);
+                return slot ? api.moveAccount(acc.id, slot.targetId, slot.after) : undefined;
+              }}
               removable={state.accounts.length > 1}
               editing={renamingId === acc.id}
               quota={state.quotas[acc.id]}

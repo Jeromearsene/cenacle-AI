@@ -73,7 +73,8 @@ export function App() {
         setRenamingId={setRenamingId}
         providerLabel={providerLabel}
         shortcutOf={shortcutOf}
-        onDragStart={startAccountDrag}
+        onDragStart={(id, e) => startAccountDrag(id, e, true)}
+        drag={drag}
         openSettingsRequest={openSettingsRequest}
         onResizeStart={startSidebarDrag}
         resizing={resizingSidebar}

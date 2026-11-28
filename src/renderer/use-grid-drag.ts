@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { type ReorderSlot, reorderSlot } from '../shared/account-order';
 import { clampShare, type Divider, type DropPlan, planDrop } from '../shared/grid';
+import { visibleAccounts } from '../shared/provider-view';
 import { clampSidebarW } from '../shared/sidebar';
 import type { PublicState } from '../shared/types';
 import { api } from './use-multi';
@@ -12,7 +14,10 @@ export interface DragState {
   id: string;
   x: number;
   y: number;
+  /** Where it would land on the grid. */
   over: DropPlan | null;
+  /** Where it would land in the sidebar's list, when it was picked up from there. */
+  slot: ReorderSlot | null;
 }
 
 /** Runs `onMove` / `onEnd` for the pointer until it is released, Escape is pressed, the system
@@ -63,21 +68,42 @@ function swallowNextClick(): void {
   setTimeout(() => window.removeEventListener('click', block, { capture: true }), 50);
 }
 
-/** Dragging an account (from the sidebar or from a cell header) onto a cell of the grid. */
+/** The list row under the pointer, and which half of it the pointer is in: a drop in the upper
+ * half goes before the row, in the lower half after it. */
+function slotAt(s: PublicState, id: string, x: number, y: number): ReorderSlot | null {
+  const row = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-account-id]');
+  const targetId = row?.dataset.accountId;
+  if (!row || !targetId) return null;
+  const box = row.getBoundingClientRect();
+  const listed = visibleAccounts(s.accounts, s.providers, s.accountView);
+  const after = y > box.top + box.height / 2;
+  return reorderSlot(s.accounts, listed, s.accountView.sort, id, targetId, after);
+}
+
+/**
+ * Dragging an account onto a cell of the grid (from the sidebar or from a cell header), or, when
+ * it is picked up from the sidebar (`reorder`), to another place in the list.
+ */
 export function useAccountDrag(state: PublicState | null) {
   const [drag, setDrag] = useState<DragState | null>(null);
   const latest = useRef(state);
   latest.current = state;
 
-  const start = useCallback((id: string, down: PointerEvent) => {
-    if (down.button !== 0 || latest.current?.layout !== 'grid') return;
+  const start = useCallback((id: string, down: PointerEvent, reorder = false) => {
+    // Outside grid mode there is nothing to drop on, except the list itself.
+    if (down.button !== 0 || (latest.current?.layout !== 'grid' && !reorder)) return;
     const origin = { x: down.clientX, y: down.clientY };
     let active = false;
     let over: DropPlan | null = null;
+    let slot: ReorderSlot | null = null;
 
     const targetAt = (x: number, y: number): DropPlan | null => {
       const s = latest.current;
-      return s ? planDrop(s.grid, s.area, s.rects, id, x, y) : null;
+      return s?.layout === 'grid' ? planDrop(s.grid, s.area, s.rects, id, x, y) : null;
+    };
+    const slotFor = (x: number, y: number): ReorderSlot | null => {
+      const s = latest.current;
+      return reorder && s ? slotAt(s, id, x, y) : null;
     };
 
     trackPointer(
@@ -88,12 +114,18 @@ export function useAccountDrag(state: PublicState | null) {
           void api.setDragging(true);
         }
         over = targetAt(e.clientX, e.clientY);
-        setDrag({ id, x: e.clientX, y: e.clientY, over });
+        slot = slotFor(e.clientX, e.clientY);
+        setDrag({ id, x: e.clientX, y: e.clientY, over, slot });
       },
       (e, cancelled) => {
         if (active) {
-          if (!cancelled && e) over = targetAt(e.clientX, e.clientY);
+          if (!cancelled && e) {
+            over = targetAt(e.clientX, e.clientY);
+            slot = slotFor(e.clientX, e.clientY);
+          }
+          // The pointer is over the grid or over the list, never both.
           if (!cancelled && over?.allowed) void api.placeAccount(id, over.target, over.zone);
+          else if (!cancelled && slot) void api.moveAccount(id, slot.targetId, slot.after);
           void api.setDragging(false);
           swallowNextClick();
         }

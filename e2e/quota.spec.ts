@@ -1,4 +1,13 @@
-import { formatRemaining, parseBanner, quotaTone, remainingRatio } from '../src/shared/quota';
+import { mock } from 'node:test';
+import { createQuotaTracker } from '../src/main/quota';
+import {
+  formatRemaining,
+  openSession,
+  parseBanner,
+  quotaTone,
+  remainingRatio,
+  WINDOW_MS,
+} from '../src/shared/quota';
 import { evalIn, expect, test, waitForServices } from './fixtures';
 
 // Reading the banner: a pure function, no app needed.
@@ -41,6 +50,165 @@ test.describe('usage banner parsing', () => {
     expect(quotaTone(info, info.resetsAt - 5 * 60e3)).toBe('ok');
     expect(formatRemaining(3 * 3600e3 + 40 * 60e3)).toBe('3 h 40');
     expect(formatRemaining(45 * 60e3)).toBe('45 min');
+  });
+});
+
+// Deducing the next reset from the first message sent after the previous window ended: the
+// tracker alone, with a fake clock and fake timers, no app needed.
+test.describe('next reset deduced from the first message', () => {
+  const HOUR = 3600e3;
+  const MIN = 60e3;
+  // 14:00 local time; "until 18:00" is the next reset.
+  const start = new Date(2026, 10, 28, 14, 0).getTime();
+  const limitReached = 'You are out of free messages until 18:00.';
+
+  /** Runs `body` with a tracker whose clock and timers are driven by `advance`. */
+  function withTracker(
+    body: (ctx: {
+      tracker: ReturnType<typeof createQuotaTracker>;
+      advance: (ms: number) => void;
+      now: () => number;
+      resets: string[];
+      changes: () => number;
+    }) => void
+  ): void {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    let clock = start;
+    let changes = 0;
+    const resets: string[] = [];
+    const tracker = createQuotaTracker({
+      now: () => clock,
+      onChange: () => {
+        changes++;
+      },
+      onReset: (id, previous) => resets.push(`${id}:${previous.level}`),
+    });
+    try {
+      body({
+        tracker,
+        advance: (ms) => {
+          clock += ms;
+          mock.timers.tick(ms);
+        },
+        now: () => clock,
+        resets,
+        changes: () => changes,
+      });
+    } finally {
+      tracker.dispose();
+      mock.timers.reset();
+    }
+  }
+
+  test('a window lasts 5 hours from the message that opens it', () => {
+    expect(openSession(start)).toEqual({ startedAt: start, resetsAt: start + WINDOW_MS });
+    expect(WINDOW_MS).toBe(5 * HOUR);
+  });
+
+  test('the first message after a limit is reset opens the next window', () => {
+    withTracker(({ tracker, advance, now, resets }) => {
+      tracker.report('a', limitReached); // limit reached at 14:00, back at 18:00
+      advance(4 * HOUR);
+      expect(resets).toEqual(['a:reached']);
+      expect(tracker.snapshot()).toEqual({});
+      expect(tracker.sessions()).toEqual({});
+
+      advance(72 * MIN); // the user comes back at 19:12 and sends a message
+      const sentAt = now();
+      expect(tracker.messageSent('a')).toBe(true);
+      const session = tracker.sessions().a;
+      expect(session).toEqual({ startedAt: sentAt, resetsAt: sentAt + 5 * HOUR });
+      // 19:12 + 5 h = 00:12 the next day
+      expect(new Date(session?.resetsAt ?? 0).getHours()).toBe(0);
+      expect(new Date(session?.resetsAt ?? 0).getMinutes()).toBe(12);
+    });
+  });
+
+  test('later messages in the same window do not move its end', () => {
+    withTracker(({ tracker, advance }) => {
+      tracker.report('a', limitReached);
+      advance(4 * HOUR);
+      expect(tracker.messageSent('a')).toBe(true);
+      const first = tracker.sessions().a;
+      advance(2 * HOUR);
+      expect(tracker.messageSent('a')).toBe(false);
+      expect(tracker.sessions().a).toEqual(first);
+    });
+  });
+
+  test('a message while the limit is still reached opens nothing', () => {
+    withTracker(({ tracker, advance }) => {
+      tracker.report('a', limitReached);
+      advance(1 * HOUR);
+      expect(tracker.messageSent('a')).toBe(false);
+      expect(tracker.sessions()).toEqual({});
+    });
+  });
+
+  test('without a known reset, a message is not turned into a guess', () => {
+    withTracker(({ tracker }) => {
+      expect(tracker.messageSent('a')).toBe(false);
+      expect(tracker.sessions()).toEqual({});
+    });
+  });
+
+  test('the window ends after 5 hours and the next message opens another', () => {
+    withTracker(({ tracker, advance, now, resets }) => {
+      tracker.report('a', limitReached);
+      advance(4 * HOUR);
+      tracker.messageSent('a');
+      advance(5 * HOUR - 1);
+      expect(Object.keys(tracker.sessions())).toEqual(['a']);
+      advance(1);
+      expect(tracker.sessions()).toEqual({});
+      // an estimated window that ends is not a "limit is back" event
+      expect(resets).toEqual(['a:reached']);
+
+      const sentAt = now() + 20 * MIN;
+      advance(20 * MIN);
+      expect(tracker.messageSent('a')).toBe(true);
+      expect(tracker.sessions().a?.startedAt).toBe(sentAt);
+    });
+  });
+
+  test('the banner replaces the estimate with the exact time', () => {
+    withTracker(({ tracker, advance }) => {
+      tracker.report('a', limitReached);
+      advance(4 * HOUR);
+      tracker.messageSent('a'); // estimated: ends at 23:00
+      expect(tracker.sessions().a).toBeDefined();
+      // 90 % used, the page says the window resets at 22:30 (messages were sent elsewhere too)
+      tracker.report('a', 'You have used over 90% of your 5-hour limit · Resets at 22:30');
+      expect(tracker.sessions()).toEqual({});
+      expect(tracker.snapshot().a?.level).toBe('warning');
+      expect(new Date(tracker.snapshot().a?.resetsAt ?? 0).getHours()).toBe(22);
+    });
+  });
+
+  test('a window that ended with a warning (not the limit) also reopens', () => {
+    withTracker(({ tracker, advance, resets }) => {
+      tracker.report('a', 'You have used over 90% of your 5-hour limit · Resets at 16:00');
+      advance(2 * HOUR);
+      expect(resets).toEqual(['a:warning']);
+      expect(tracker.messageSent('a')).toBe(true);
+    });
+  });
+
+  test('accounts are independent, and a deleted account is forgotten', () => {
+    withTracker(({ tracker, advance, changes }) => {
+      tracker.report('a', limitReached);
+      tracker.report('b', limitReached);
+      advance(4 * HOUR);
+      expect(tracker.messageSent('a')).toBe(true);
+      expect(Object.keys(tracker.sessions())).toEqual(['a']);
+      const before = changes();
+      tracker.forget('a');
+      expect(tracker.sessions()).toEqual({});
+      expect(changes()).toBe(before + 1);
+      // 'b' was reset too and can still open its window; 'a', forgotten, cannot
+      expect(tracker.messageSent('a')).toBe(false);
+      expect(tracker.messageSent('b')).toBe(true);
+    });
   });
 });
 

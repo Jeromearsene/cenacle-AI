@@ -5,8 +5,7 @@ cask "cenacle" do
   sha256 arm:   "556ae14116ba7d8a218126c882a403974a187865c068525682aae7b37d69784a",
          intel: "86ea65c1aa7fca6d5cabd659b2377022e59e0297858e5ba03042d46a69d05e9c"
 
-  url "https://github.com/Jeromearsene/cenacle-AI/releases/download/v#{version}/Cenacle-#{version}-mac-#{arch}.dmg",
-      verified: "github.com/Jeromearsene/cenacle-AI/"
+  url "https://github.com/Jeromearsene/cenacle-AI/releases/download/v#{version}/Cenacle-#{version}-mac-#{arch}.dmg"
   name "Cénacle"
   desc "Use several Claude, ChatGPT, Gemini and Perplexity accounts in one window"
   homepage "https://jeromearsene.github.io/cenacle-AI/"

@@ -170,7 +170,7 @@ export function AccountItem({
         )}
       </div>
       {quota && !editing && tone && (
-        <div class="quota-detail flex flex-col gap-1.5 pr-0.5 pb-1.5 pl-[32px]">
+        <div class="quota-detail flex flex-col gap-1.5 pb-1.5">
           <span class={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] ${tone.text}`}>
             <span class="quota-at">
               {t('quota.backAt', { time: formatTime(quota.resetsAt, locale) })}

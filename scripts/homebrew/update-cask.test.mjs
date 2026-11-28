@@ -47,6 +47,12 @@ function fakeFetch(body, status = 200) {
   return { impl, calls };
 }
 
+/** The real cask, set to the v0.8.0 values of the fixtures whatever release it points at today. */
+async function seededCask() {
+  const real = await readFile(caskPath, 'utf8');
+  return updateCask(real, { version: '0.8.0', arm64: ARM64, x64: X64 });
+}
+
 async function tempCask(text) {
   const dir = await mkdtemp(path.join(tmpdir(), 'cenacle-cask-'));
   const file = path.join(dir, 'cenacle.rb');
@@ -87,7 +93,7 @@ test('findDigests refuses a missing or malformed digest', () => {
 });
 
 test('updateCask changes the version and both checksums, and nothing else', async () => {
-  const before = await readFile(caskPath, 'utf8');
+  const before = await seededCask();
   const after = updateCask(before, { version: '0.9.0', arm64: NEW_ARM64, x64: NEW_X64 });
 
   const changed = before
@@ -102,7 +108,7 @@ test('updateCask changes the version and both checksums, and nothing else', asyn
 });
 
 test('updateCask is idempotent', async () => {
-  const before = await readFile(caskPath, 'utf8');
+  const before = await seededCask();
   const once = updateCask(before, { version: '0.9.0', arm64: NEW_ARM64, x64: NEW_X64 });
   const twice = updateCask(once, { version: '0.9.0', arm64: NEW_ARM64, x64: NEW_X64 });
   assert.equal(twice, once);
@@ -156,7 +162,7 @@ test('the cask is valid Ruby', (t) => {
 });
 
 test('run writes the new version and checksums into the cask', async () => {
-  const file = await tempCask(await readFile(caskPath, 'utf8'));
+  const file = await tempCask(await seededCask());
   const { impl, calls } = fakeFetch(release('0.9.0', { arm64: `sha256:${NEW_ARM64}` }));
 
   const changed = await run(['--tag', 'v0.9.0', '--cask', file], { GITHUB_TOKEN: 't0k3n' }, impl);
@@ -174,7 +180,7 @@ test('run writes the new version and checksums into the cask', async () => {
 });
 
 test('run leaves the cask alone when it is already up to date', async () => {
-  const original = await readFile(caskPath, 'utf8');
+  const original = await seededCask();
   const file = await tempCask(original);
   const changed = await run(['--tag', 'v0.8.0', '--cask', file], {}, fakeFetch(release()).impl);
   assert.equal(changed, false);
@@ -182,7 +188,7 @@ test('run leaves the cask alone when it is already up to date', async () => {
 });
 
 test('run uses the repository of the workflow and sends no token when there is none', async () => {
-  const file = await tempCask(await readFile(caskPath, 'utf8'));
+  const file = await tempCask(await seededCask());
   const { impl, calls } = fakeFetch(release());
   await run(['--tag', '0.8.0', '--cask', file], { GITHUB_REPOSITORY: 'someone/fork' }, impl);
   assert.match(calls[0].url, /\/repos\/someone\/fork\/releases\/tags\/v0\.8\.0$/);
@@ -190,7 +196,7 @@ test('run uses the repository of the workflow and sends no token when there is n
 });
 
 test('run fails clearly and keeps the cask when something is wrong', async () => {
-  const original = await readFile(caskPath, 'utf8');
+  const original = await seededCask();
   const file = await tempCask(original);
 
   await assert.rejects(run(['--cask', file], {}, fakeFetch(release()).impl), /Missing --tag/);

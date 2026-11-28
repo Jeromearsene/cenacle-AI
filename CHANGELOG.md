@@ -1,5 +1,11 @@
 # cenacle-ai
 
+## 0.9.0
+
+### Minor Changes
+
+- [#56](https://github.com/Jeromearsene/cenacle-AI/pull/56) [`180b7a4`](https://github.com/Jeromearsene/cenacle-AI/commit/180b7a4281467f61279447babecb4a3994e0251e) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The sidebar can now be resized: drag the thin handle at its right edge (or use the arrow keys once it is focused, and double-click to reset it). Its width is kept between launches.
+
 ## 0.8.1
 
 ### Patch Changes

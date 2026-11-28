@@ -1,5 +1,11 @@
 # cenacle-ai
 
+## 0.10.0
+
+### Minor Changes
+
+- [#61](https://github.com/Jeromearsene/cenacle-AI/pull/61) [`28095b5`](https://github.com/Jeromearsene/cenacle-AI/commit/28095b52fa183a0e79f37b8d03cf3dac1457f4ff) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Accounts can now be reordered in the sidebar: drag one up or down (a line shows where it will land), or press Alt+↑ / Alt+↓ on a focused account. The order is kept between launches and the account shortcuts follow it.
+
 ## 0.9.0
 
 ### Minor Changes

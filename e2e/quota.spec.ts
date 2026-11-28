@@ -76,6 +76,21 @@ test('limit reached: pill, countdown and hourglass bar in the sidebar', async ({
   expect(now).toBeLessThan(50);
 });
 
+test('limit reached: the reset line and the bar start under the logo', async ({
+  launch,
+  service,
+}) => {
+  const { app, sidebar } = await launch();
+  const [id] = await waitForServices(app, service.url, 1);
+  await evalIn(app, id as number, showBanner(`You are out of free messages until ${clockIn(2)}.`));
+  await expect(sidebar.locator('.account .quota-bar')).toBeVisible();
+  const logo = (await sidebar.locator('.account .provider-logo').boundingBox()) as { x: number };
+  const at = (await sidebar.locator('.account .quota-at').boundingBox()) as { x: number };
+  const bar = (await sidebar.locator('.account .quota-bar').boundingBox()) as { x: number };
+  expect(at.x).toBeCloseTo(logo.x, 0);
+  expect(bar.x).toBeCloseTo(logo.x, 0);
+});
+
 test('more than 90 % used: warning pill', async ({ launch, service }) => {
   const { app, sidebar } = await launch();
   const [id] = await waitForServices(app, service.url, 1);

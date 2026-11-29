@@ -51,6 +51,9 @@ const en = {
   'quota.tooltipFull': '{name} · usage limit reached',
   'quota.tooltipWarning': '{name} · over 90% of the usage limit used',
   'quota.tooltipDetail': '{left} left out of 5 h · resets at {time}',
+  'quota.sessionAt': 'resets ≈ {time}',
+  'quota.sessionTooltip': '{name} · usage window opened at {start}',
+  'quota.sessionTooltipDetail': '{left} left out of 5 h · resets around {time} (estimated)',
   'quota.notifyTitle': 'Usage limit is back',
   'quota.notifyBody': 'Your usage limit has been reset. You can resume your conversation.',
 
@@ -174,6 +177,9 @@ const fr: Record<MessageKey, string> = {
   'quota.tooltipFull': '{name} · limite d’utilisation atteinte',
   'quota.tooltipWarning': '{name} · plus de 90 % de la limite d’utilisation consommés',
   'quota.tooltipDetail': '{left} restantes sur 5 h · réinitialisation à {time}',
+  'quota.sessionAt': 'réinit. ≈ {time}',
+  'quota.sessionTooltip': '{name} · fenêtre d’utilisation ouverte à {start}',
+  'quota.sessionTooltipDetail': '{left} restantes sur 5 h · réinitialisation vers {time} (estimée)',
   'quota.notifyTitle': 'Quota de retour',
   'quota.notifyBody':
     'Votre limite d’utilisation a été réinitialisée. Vous pouvez reprendre la conversation.',

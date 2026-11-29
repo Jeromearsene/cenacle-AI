@@ -83,6 +83,7 @@ import {
   providerOf,
 } from './providers';
 import { createQuotaTracker } from './quota';
+import { watchSentMessages } from './sent-message';
 import { createShortcutHint, type KeyInput, shortcutModifierFor } from './shortcut-hint';
 import { MAX_NAME, makeAccount, readState, writeStateFile } from './state';
 import { createUnread } from './unread';
@@ -462,6 +463,15 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
   // 'native': leave Electron's identifier as is (see providers.ts).
   restrictPermissions(session.fromPartition(partition));
   if (provider.ua === 'clean') session.fromPartition(partition).setUserAgent(CLEAN_USER_AGENT);
+  // A message accepted by the service opens a usage window when the previous one has ended.
+  if (provider.sentMessagePath) {
+    watchSentMessages(
+      session.fromPartition(partition),
+      new URL(urlOf(acc)).origin,
+      provider.sentMessagePath,
+      () => quota.messageSent(acc.id)
+    );
+  }
 
   const view = new WebContentsView({
     webPreferences: {
@@ -688,6 +698,7 @@ function publicState(): PublicState {
     sidebarW: state.sidebarW,
     fullscreen: win && !win.isDestroyed() ? win.isFullScreen() : false,
     quotas: quota.snapshot(),
+    sessions: quota.sessions(),
   };
 }
 

@@ -1,5 +1,7 @@
 import { mock } from 'node:test';
+import { PROVIDERS } from '../src/main/providers';
 import { createQuotaTracker } from '../src/main/quota';
+import { isAcceptedMessage } from '../src/main/sent-message';
 import {
   formatRemaining,
   openSession,
@@ -212,6 +214,36 @@ test.describe('next reset deduced from the first message', () => {
   });
 });
 
+// Telling that a message was sent: only the request is looked at, a pure function.
+test.describe('message sent detection', () => {
+  const origin = 'https://claude.ai';
+  const path = PROVIDERS.claude?.sentMessagePath as RegExp;
+  const conversation = `${origin}/api/organizations/o1/chat_conversations/c1`;
+  const accepted = (url: string, method = 'POST', statusCode = 200) =>
+    isAcceptedMessage({ method, url, statusCode }, origin, path);
+
+  test('a message accepted by the service', () => {
+    expect(accepted(`${conversation}/completion`)).toBe(true);
+    expect(accepted(`${conversation}/retry_completion`)).toBe(true);
+  });
+
+  test('a message refused (limit reached, error) is not a message sent', () => {
+    expect(accepted(`${conversation}/completion`, 'POST', 429)).toBe(false);
+    expect(accepted(`${conversation}/completion`, 'POST', 500)).toBe(false);
+  });
+
+  test('other requests of the page are not messages', () => {
+    expect(accepted(`${conversation}/completion`, 'GET')).toBe(false);
+    expect(accepted(`${conversation}/title`)).toBe(false);
+    expect(accepted(`${origin}/api/organizations/o1/chat_conversations`)).toBe(false);
+    expect(accepted(`${conversation}/completion/extra`)).toBe(false);
+    expect(
+      accepted('https://example.com/api/organizations/o1/chat_conversations/c1/completion')
+    ).toBe(false);
+    expect(accepted('not a url')).toBe(false);
+  });
+});
+
 // A banner shown by the (fake) service page appears in the interface.
 const clockIn = (hours: number): string => {
   const d = new Date(Date.now() + hours * 3600e3);
@@ -318,4 +350,67 @@ test('a time in a conversation is not mistaken for a banner', async ({ launch, s
   );
   await sidebar.waitForTimeout(1200);
   await expect(sidebar.locator('.quota-pill')).toHaveCount(0);
+});
+
+// The clock reading of the minute that starts 30 to 90 seconds from now: a reset that soon.
+const soon = (): string => {
+  const d = new Date(Date.now() + 90_000);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+const ACCEPTED = '/api/organizations/o1/chat_conversations/c1/completion';
+const REFUSED = '/api/organizations/o1/chat_conversations/refused/completion';
+
+test('the first message after a reset opens a window and shows the next reset', async ({
+  launch,
+  service,
+}) => {
+  // Waits for a real reset: up to 90 s.
+  test.setTimeout(180_000);
+  const { app, sidebar } = await launch();
+  const [id] = await waitForServices(app, service.url, 1);
+  const send = (path: string) =>
+    evalIn<number>(
+      app,
+      id as number,
+      `fetch(${JSON.stringify(path)}, { method: 'POST', body: '{}' }).then((r) => r.status)`
+    );
+
+  // No reset seen yet: the window may have been opened elsewhere, so nothing is guessed.
+  expect(await send(ACCEPTED)).toBe(200);
+  await sidebar.waitForTimeout(600);
+  await expect(sidebar.locator('.session-detail')).toHaveCount(0);
+
+  // The limit is reached, then reset.
+  await evalIn(app, id as number, showBanner(`You are out of free messages until ${soon()}.`));
+  await expect(sidebar.locator('.account .quota-pill')).toHaveText('Full');
+  expect(await send(ACCEPTED)).toBe(200);
+  await sidebar.waitForTimeout(600);
+  await expect(sidebar.locator('.session-detail')).toHaveCount(0);
+  await expect(sidebar.locator('.account .quota-pill')).toHaveCount(0, { timeout: 120_000 });
+
+  // A message the service refuses opens nothing; the first one it accepts opens the window.
+  expect(await send(REFUSED)).toBe(429);
+  await sidebar.waitForTimeout(600);
+  await expect(sidebar.locator('.session-detail')).toHaveCount(0);
+  expect(await send(ACCEPTED)).toBe(200);
+  await expect(sidebar.locator('.account .session-detail')).toBeVisible();
+  await expect(sidebar.locator('.account .session-at')).toContainText('resets ≈');
+  await expect(sidebar.locator('.account .session-left')).toHaveText(/^in 5 h 0\d$/);
+  const percent = Number(
+    await sidebar.locator('.account .session-bar').getAttribute('aria-valuenow')
+  );
+  expect(percent).toBeGreaterThan(95);
+  // The estimate is not a limit: no pill, and the provider tag stays.
+  await expect(sidebar.locator('.account .quota-pill')).toHaveCount(0);
+
+  // A second message does not move the end of the window.
+  const end = await sidebar.locator('.account .session-at').textContent();
+  expect(await send(ACCEPTED)).toBe(200);
+  await sidebar.waitForTimeout(600);
+  expect(await sidebar.locator('.account .session-at').textContent()).toBe(end);
+
+  // The cell header of the grid shows it too.
+  await sidebar.getByRole('radio', { name: 'Grid' }).click();
+  await expect(sidebar.locator('.cell-head .session-at')).toContainText('resets ≈');
 });

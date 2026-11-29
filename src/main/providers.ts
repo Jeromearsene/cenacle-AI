@@ -10,6 +10,10 @@
 // usageBanner (optional): the service shows a usage-limit banner in its page that Cénacle can
 // read (see quota.ts). Only Claude for now.
 //
+// sentMessagePath (optional): the path of the request the page makes to send a message. Cénacle
+// only looks at the request (its method, its address and whether it was accepted), never at what
+// it carries, to tell when a usage window opens (see sent-message.ts). Only Claude for now.
+//
 // authHosts (optional): sign-in domains specific to the service, in addition to the common
 // identity providers (Google, Microsoft, Apple) already known to every service.
 
@@ -20,6 +24,7 @@ export interface Provider {
   ua: 'clean' | 'native';
   authHosts?: string[];
   usageBanner?: boolean;
+  sentMessagePath?: RegExp;
 }
 
 export const PROVIDERS: Record<string, Provider> = {
@@ -29,6 +34,9 @@ export const PROVIDERS: Record<string, Provider> = {
     url: 'https://claude.ai/',
     ua: 'clean',
     usageBanner: true,
+    // POST /api/organizations/{id}/chat_conversations/{id}/completion (or retry_completion)
+    sentMessagePath:
+      /^\/api\/organizations\/[^/]+\/chat_conversations\/[^/]+\/(?:retry_)?completion$/,
   },
   chatgpt: {
     id: 'chatgpt',

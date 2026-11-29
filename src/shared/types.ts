@@ -3,7 +3,7 @@
 import type { Area, Divider, DropZone, GridNode } from './grid';
 import type { Locale } from './i18n';
 import type { ResourceUsage } from './metrics';
-import type { QuotaInfo } from './quota';
+import type { QuotaInfo, QuotaSession } from './quota';
 
 export type Layout = 'single' | 'grid';
 
@@ -105,6 +105,11 @@ export interface PublicState {
   fullscreen: boolean;
   /** Accounts whose usage limit is close or reached, by account id. */
   quotas: Record<string, QuotaInfo>;
+  /**
+   * Accounts with a usage window whose end is deduced (the first message after a reset), by
+   * account id. An account in `quotas` has the exact time from the page: that one wins.
+   */
+  sessions: Record<string, QuotaSession>;
 }
 
 /** API exposed by the preload as `window.multi`. */

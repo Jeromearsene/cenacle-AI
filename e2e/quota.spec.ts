@@ -13,7 +13,7 @@ import {
   remainingRatio,
   WINDOW_MS,
 } from '../src/shared/quota';
-import { evalIn, expect, test, waitForServices } from './fixtures';
+import { evalIn, expect, type Launched, test, waitForServices } from './fixtures';
 
 // Reading the banner: a pure function, no app needed.
 test.describe('usage banner parsing', () => {
@@ -626,10 +626,27 @@ const soon = (): string => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-const ACCEPTED = '/api/organizations/o1/chat_conversations/c1/completion';
-const REFUSED = '/api/organizations/o1/chat_conversations/refused/completion';
-// Answered with plain JSON, not a stream: not a message.
-const TITLE = '/api/organizations/o1/chat_conversations/c1/title';
+// What the service's page shows when a message is sent (markup as captured on the real page, see
+// View → Development → Capture conversation DOM): the user's message, then a reply that is
+// `data-is-streaming="true"` while it is written.
+const userMessage = (key: string) =>
+  `(() => { const el = document.createElement('div');
+    el.setAttribute('data-testid', 'user-message');
+    el.setAttribute('data-turn-key', ${JSON.stringify(key)});
+    document.body.append(el); })()`;
+
+const reply = (key: string, streaming: boolean) =>
+  `(() => {
+    const key = ${JSON.stringify(`${key}-hub-reply`)};
+    let el = document.querySelector('[data-turn-key="' + key + '"]');
+    if (!el) {
+      el = document.createElement('div');
+      el.setAttribute('data-testid', 'assistant-message');
+      el.setAttribute('data-turn-key', key);
+      document.body.append(el);
+    }
+    el.setAttribute('data-is-streaming', ${JSON.stringify(String(streaming))});
+  })()`;
 
 test('the first message after a reset opens a window and shows the next reset', async ({
   launch,
@@ -639,33 +656,31 @@ test('the first message after a reset opens a window and shows the next reset', 
   test.setTimeout(180_000);
   const { app, sidebar } = await launch();
   const [id] = await waitForServices(app, service.url, 1);
-  const send = (path: string) =>
-    evalIn<number>(
-      app,
-      id as number,
-      `fetch(${JSON.stringify(path)}, { method: 'POST', body: '{}' }).then((r) => r.status)`
-    );
+  const page = (script: string) => evalIn(app, id as number, script);
 
   // No reset seen yet: the window may have been opened elsewhere, so nothing is guessed.
-  expect(await send(ACCEPTED)).toBe(200);
-  await sidebar.waitForTimeout(600);
+  await page(userMessage('a'));
+  await page(reply('a', true));
+  await sidebar.waitForTimeout(800);
   await expect(sidebar.locator('.session-detail')).toHaveCount(0);
+  await page(reply('a', false));
 
   // The limit is reached, then reset.
-  await evalIn(app, id as number, showBanner(`You are out of free messages until ${soon()}.`));
+  await page(showBanner(`You are out of free messages until ${soon()}.`));
   await expect(sidebar.locator('.account .quota-pill')).toHaveText('Full');
-  expect(await send(ACCEPTED)).toBe(200);
-  await sidebar.waitForTimeout(600);
+  await page(reply('b', true));
+  await sidebar.waitForTimeout(800);
   await expect(sidebar.locator('.session-detail')).toHaveCount(0);
+  await page(reply('b', false));
   await expect(sidebar.locator('.account .quota-pill')).toHaveCount(0, { timeout: 120_000 });
 
-  // A message the service refuses, or a request that is not a message, opens nothing; the first
-  // message it accepts opens the window.
-  expect(await send(REFUSED)).toBe(429);
-  expect(await send(TITLE)).toBe(200);
-  await sidebar.waitForTimeout(600);
+  // A message the service refuses (the user's message, but no reply that streams) opens nothing,
+  // and neither does a reply that is already complete; the first reply that streams opens the window.
+  await page(userMessage('c'));
+  await page(reply('old', false));
+  await sidebar.waitForTimeout(800);
   await expect(sidebar.locator('.session-detail')).toHaveCount(0);
-  expect(await send(ACCEPTED)).toBe(200);
+  await page(reply('d', true));
   await expect(sidebar.locator('.account .session-detail')).toBeVisible();
   await expect(sidebar.locator('.account .session-at')).toContainText('resets ≈');
   await expect(sidebar.locator('.account .session-left')).toHaveText(/^in 5 h 0\d$/);
@@ -678,8 +693,9 @@ test('the first message after a reset opens a window and shows the next reset', 
 
   // A second message does not move the end of the window.
   const end = await sidebar.locator('.account .session-at').textContent();
-  expect(await send(ACCEPTED)).toBe(200);
-  await sidebar.waitForTimeout(600);
+  await page(reply('d', false));
+  await page(reply('e', true));
+  await sidebar.waitForTimeout(800);
   expect(await sidebar.locator('.account .session-at').textContent()).toBe(end);
 
   // The cell header of the grid shows it too.
@@ -705,11 +721,7 @@ test('the estimated window and the end of a limit survive a restart of the app',
   // So the first message sent now opens a window…
   const second = await launch({ lang: 'fr' });
   const [view] = await waitForServices(second.app, service.url, 1);
-  await evalIn(
-    second.app,
-    view as number,
-    `fetch(${JSON.stringify(ACCEPTED)}, { method: 'POST', body: '{}' }).then((r) => r.status)`
-  );
+  await evalIn(second.app, view as number, reply('a', true));
   const reset = second.sidebar.locator('.account .session-at');
   await expect(reset).toContainText('réinit. ≈');
   const text = await reset.textContent();
@@ -726,4 +738,69 @@ test('the estimated window and the end of a limit survive a restart of the app',
   await expect(third.sidebar.locator('.account .session-at')).toHaveText(text ?? '');
   const left = third.sidebar.locator('.account .session-left');
   await expect(left).toHaveText(/^dans (5 h 0\d|4 h 5\d)$/);
+});
+
+// A window that ended is known from the state saved at the last launch: no need to wait for a reset.
+test.describe('a reply that streams opens the window', () => {
+  const launchReopenable = async (
+    launch: () => Promise<Launched>,
+    userDataDir: string
+  ): Promise<Launched> => {
+    const first = await launch();
+    await first.app.close();
+    const file = path.join(userDataDir, 'state.json');
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    saved.usage = { [saved.accounts[0].id]: { reopenable: true } };
+    fs.writeFileSync(file, JSON.stringify(saved));
+    return launch();
+  };
+
+  test('a retried reply counts, and only the first one sets the end', async ({
+    launch,
+    service,
+    userDataDir,
+  }) => {
+    const { app, sidebar } = await launchReopenable(launch, userDataDir);
+    const [id] = await waitForServices(app, service.url, 1);
+    const page = (script: string) => evalIn(app, id as number, script);
+
+    // A conversation opened: its replies are complete, and the user's messages are just there.
+    await page(userMessage('a'));
+    await page(reply('a', false));
+    await sidebar.waitForTimeout(800);
+    await expect(sidebar.locator('.session-detail')).toHaveCount(0);
+
+    // A message is sent: the reply streams.
+    await page(userMessage('b'));
+    await page(reply('b', true));
+    await expect(sidebar.locator('.account .session-detail')).toBeVisible();
+    const end = await sidebar.locator('.account .session-at').textContent();
+
+    // The reply ends, and is retried (the same reply streams again): the end does not move.
+    await page(reply('b', false));
+    await sidebar.waitForTimeout(800);
+    await page(reply('b', true));
+    await sidebar.waitForTimeout(800);
+    expect(await sidebar.locator('.account .session-at').textContent()).toBe(end);
+  });
+
+  test('a page that is not a conversation says nothing', async ({
+    launch,
+    service,
+    userDataDir,
+  }) => {
+    const { app, sidebar } = await launchReopenable(launch, userDataDir);
+    const [id] = await waitForServices(app, service.url, 1);
+    // Something else that streams, which is not a reply.
+    await evalIn(
+      app,
+      id as number,
+      `(() => { const el = document.createElement('div');
+        el.setAttribute('data-testid', 'status-line');
+        el.setAttribute('data-is-streaming', 'true');
+        document.body.append(el); })()`
+    );
+    await sidebar.waitForTimeout(800);
+    await expect(sidebar.locator('.session-detail')).toHaveCount(0);
+  });
 });

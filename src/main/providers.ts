@@ -10,6 +10,9 @@
 // usageBanner (optional): the service shows a usage-limit banner in its page that Cénacle can
 // read (see quota.ts). Only Claude for now.
 //
+// sentMessageInPage (optional): the page tells when a reply starts to stream, which is how a message
+// sent from it is told (see preload/service.ts and quota.ts). Only Claude for now.
+//
 // sentMessage (optional): how the request the page makes to send a message looks like. Cénacle
 // only looks at the request (its method, its address, whether it was accepted and the type of the
 // answer), never at what it carries, to tell when a usage window opens (see sent-message.ts).
@@ -28,6 +31,7 @@ export interface Provider {
   ua: 'clean' | 'native';
   authHosts?: string[];
   usageBanner?: boolean;
+  sentMessageInPage?: boolean;
   sentMessage?: SentMessageShape;
 }
 
@@ -38,6 +42,7 @@ export const PROVIDERS: Record<string, Provider> = {
     url: 'https://claude.ai/',
     ua: 'clean',
     usageBanner: true,
+    sentMessageInPage: true,
     // A message is a POST in a conversation, answered by a server-sent events stream. The route
     // as the web client calls it today is .../chat_conversations/{id}/completion.
     sentMessage: {

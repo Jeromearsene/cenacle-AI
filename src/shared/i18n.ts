@@ -158,6 +158,16 @@ const en = {
     '{count} POST requests since the last capture, {recognized} taken for a message sent.\n\nThe list is copied to the clipboard, and saved to:\n{path}',
   'sendCapture.notFound':
     '{count} POST requests, none taken for a message sent: the way the service takes a message has probably changed. Paste the list in the chat to adjust `sentMessage` in providers.ts.\n\nThe list is copied to the clipboard, and saved to:\n{path}',
+
+  // conversation DOM capture (see src/main/dom-capture.ts) — dev builds only
+  'menu.captureConversationDom': 'Capture conversation DOM (dev)…',
+  'domCapture.title': 'Conversation DOM capture',
+  'domCapture.noAccount': 'No account page to capture.',
+  'domCapture.notFound': 'Nothing to capture in this page.',
+  'domCapture.ok':
+    '{provider}: {length} characters copied to the clipboard, and saved to:\n{path}\n\nTexts are cut to 40 characters. Use a short test conversation, and paste the clipboard content in the chat.',
+  'domCapture.okTruncated':
+    '{provider}: the page is large, the first {length} characters were copied to the clipboard, and saved to:\n{path}\n\nTexts are cut to 40 characters. Try again from a shorter test conversation.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -298,6 +308,15 @@ const fr: Record<MessageKey, string> = {
     '{count} requêtes POST depuis la dernière capture, {recognized} prises pour un message envoyé.\n\nLa liste est copiée dans le presse-papiers, et enregistrée dans :\n{path}',
   'sendCapture.notFound':
     '{count} requêtes POST, aucune prise pour un message envoyé : la façon dont le service reçoit un message a sans doute changé. Colle la liste dans le chat pour ajuster `sentMessage` dans providers.ts.\n\nLa liste est copiée dans le presse-papiers, et enregistrée dans :\n{path}',
+
+  'menu.captureConversationDom': 'Capturer le DOM de la conversation (dev)…',
+  'domCapture.title': 'Capture du DOM de la conversation',
+  'domCapture.noAccount': 'Aucune page de compte à capturer.',
+  'domCapture.notFound': 'Rien à capturer dans cette page.',
+  'domCapture.ok':
+    '{provider} : {length} caractères copiés dans le presse-papiers, et enregistrés dans :\n{path}\n\nLes textes sont coupés à 40 caractères. Utilise une courte conversation de test, et colle le contenu du presse-papiers dans le chat.',
+  'domCapture.okTruncated':
+    '{provider} : la page est grande, les {length} premiers caractères ont été copiés dans le presse-papiers, et enregistrés dans :\n{path}\n\nLes textes sont coupés à 40 caractères. Réessaie depuis une conversation de test plus courte.',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, fr };

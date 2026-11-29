@@ -60,6 +60,7 @@ import {
 } from '../shared/types';
 import { dotDataUrl, identityArgument } from './account-notifications';
 import { attachContextMenu } from './context-menu';
+import { conversationScript, parseConversationOutcome } from './dom-capture';
 import { OAUTH_PATH, restorableUrl } from './last-url';
 import {
   formatReport,
@@ -1065,6 +1066,42 @@ async function captureSendRequests(): Promise<void> {
   );
 }
 
+// View → Development → Capture conversation DOM (dev builds only, see dom-capture.ts): grabs the
+// cleaned markup of the conversation open in the active account's page, copies it to the clipboard
+// and saves it next to state.json.
+async function captureConversationDom(): Promise<void> {
+  const acc = findAccount(state.activeId);
+  const wc = activeContents();
+  const info = async (detail: string) => {
+    const options = { type: 'info' as const, message: t('domCapture.title'), detail };
+    if (win && !win.isDestroyed()) await dialog.showMessageBox(win, options);
+    else await dialog.showMessageBox(options);
+  };
+  if (!acc || !wc) {
+    await info(t('domCapture.noAccount'));
+    return;
+  }
+  const outcome = parseConversationOutcome(
+    await wc.executeJavaScript(conversationScript()).catch(() => null)
+  );
+  if (outcome.status === 'not-found' || !outcome.html) {
+    await info(t('domCapture.notFound'));
+    return;
+  }
+  const dir = path.join(app.getPath('userData'), 'dom-captures');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${acc.provider}-${Date.now()}.html`);
+  fs.writeFileSync(file, outcome.html, 'utf8');
+  clipboard.writeText(outcome.html);
+  await info(
+    t(outcome.truncated ? 'domCapture.okTruncated' : 'domCapture.ok', {
+      provider: acc.provider,
+      length: String(outcome.length),
+      path: file,
+    })
+  );
+}
+
 function zoomActive(delta: number): void {
   const wc = activeContents();
   if (!wc) return;
@@ -1346,6 +1383,11 @@ function buildMenu(): void {
                     id: 'capture-send-requests',
                     label: t('menu.captureSendRequests'),
                     click: () => void captureSendRequests(),
+                  },
+                  {
+                    id: 'capture-conversation-dom',
+                    label: t('menu.captureConversationDom'),
+                    click: () => void captureConversationDom(),
                   },
                 ]),
           ],

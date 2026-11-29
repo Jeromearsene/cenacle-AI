@@ -49,7 +49,7 @@ export function SidebarRail({
   const nextLayout = state.layout === 'grid' ? 'single' : 'grid';
   return (
     <aside
-      class="absolute inset-y-0 left-0 flex flex-col items-center border-r border-line bg-panel pb-3"
+      class="absolute inset-y-0 left-0 flex flex-col bg-panel"
       style={{ width: `${state.sidebarW}px` }}
     >
       {/* Same height and color as the cell headers: with them it reads as one top bar, and on
@@ -58,56 +58,59 @@ export function SidebarRail({
         aria-hidden="true"
         class="h-8 w-full flex-none border-b border-line bg-bg [-webkit-app-region:drag]"
       />
-      <button
-        type="button"
-        title={t('sidebar.toHidden')}
-        aria-label={t('sidebar.toHidden')}
-        class="sidebar-mode mt-2 mb-2 grid size-[30px] flex-none cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-muted hover:bg-active hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
-        onClick={() => void api.cycleSidebarMode()}
-      >
-        <SidebarIcon />
-      </button>
-      <nav
-        id="accounts"
-        aria-label={t('sidebar.accounts')}
-        class="flex min-h-0 flex-col items-center gap-1.5 overflow-y-auto px-2"
-      >
-        {listed.map((acc) => (
-          <RailItem
-            key={acc.id}
-            account={acc}
-            providerLabel={providerLabel(acc.provider)}
-            providerIcon={state.providers.find((p) => p.id === acc.provider)?.icon}
-            shortcut={shortcutOf(acc.id)}
-            active={acc.id === state.activeId}
-            unread={unreadIds.has(acc.id)}
-            outsideGrid={state.layout === 'grid' && !gridIds.has(acc.id)}
-            onDragStart={(e) => onDragStart(acc.id, e)}
-            dragging={drag?.id === acc.id}
-            dropEdge={
-              drag?.slot?.targetId === acc.id ? (drag.slot.after ? 'after' : 'before') : null
-            }
-            onMove={(step) => {
-              const slot = stepSlot(state.accounts, listed, sort, acc.id, step);
-              return slot ? api.moveAccount(acc.id, slot.targetId, slot.after) : undefined;
-            }}
-            state={state}
-            now={now}
-          />
-        ))}
-      </nav>
-      <AddAccount providers={state.providers} compact />
-      <div class="flex-1" />
-      <button
-        type="button"
-        title={t(nextLayout === 'grid' ? 'layout.grid' : 'layout.single')}
-        aria-label={t(nextLayout === 'grid' ? 'layout.grid' : 'layout.single')}
-        class="layout-toggle mb-1 grid size-10 flex-none cursor-pointer place-items-center rounded-[10px] border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
-        onClick={() => void api.setLayout(nextLayout)}
-      >
-        {nextLayout === 'grid' ? <GridLayoutIcon /> : <SingleLayoutIcon />}
-      </button>
-      <SettingsButton variant="icon" open={settingsOpen} onToggle={onToggleSettings} />
+      {/* The divider starts under the strip, so the top bar runs across without a line in it. */}
+      <div class="flex min-h-0 flex-1 flex-col items-center border-r border-line pb-3">
+        <button
+          type="button"
+          title={t('sidebar.toHidden')}
+          aria-label={t('sidebar.toHidden')}
+          class="sidebar-mode mt-2 mb-2 grid size-[30px] flex-none cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-muted hover:bg-active hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+          onClick={() => void api.cycleSidebarMode()}
+        >
+          <SidebarIcon />
+        </button>
+        <nav
+          id="accounts"
+          aria-label={t('sidebar.accounts')}
+          class="flex min-h-0 flex-col items-center gap-1.5 overflow-y-auto px-2"
+        >
+          {listed.map((acc) => (
+            <RailItem
+              key={acc.id}
+              account={acc}
+              providerLabel={providerLabel(acc.provider)}
+              providerIcon={state.providers.find((p) => p.id === acc.provider)?.icon}
+              shortcut={shortcutOf(acc.id)}
+              active={acc.id === state.activeId}
+              unread={unreadIds.has(acc.id)}
+              outsideGrid={state.layout === 'grid' && !gridIds.has(acc.id)}
+              onDragStart={(e) => onDragStart(acc.id, e)}
+              dragging={drag?.id === acc.id}
+              dropEdge={
+                drag?.slot?.targetId === acc.id ? (drag.slot.after ? 'after' : 'before') : null
+              }
+              onMove={(step) => {
+                const slot = stepSlot(state.accounts, listed, sort, acc.id, step);
+                return slot ? api.moveAccount(acc.id, slot.targetId, slot.after) : undefined;
+              }}
+              state={state}
+              now={now}
+            />
+          ))}
+        </nav>
+        <AddAccount providers={state.providers} compact />
+        <div class="flex-1" />
+        <button
+          type="button"
+          title={t(nextLayout === 'grid' ? 'layout.grid' : 'layout.single')}
+          aria-label={t(nextLayout === 'grid' ? 'layout.grid' : 'layout.single')}
+          class="layout-toggle mb-1 grid size-10 flex-none cursor-pointer place-items-center rounded-[10px] border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+          onClick={() => void api.setLayout(nextLayout)}
+        >
+          {nextLayout === 'grid' ? <GridLayoutIcon /> : <SingleLayoutIcon />}
+        </button>
+        <SettingsButton variant="icon" open={settingsOpen} onToggle={onToggleSettings} />
+      </div>
     </aside>
   );
 }

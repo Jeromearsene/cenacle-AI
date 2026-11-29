@@ -71,7 +71,7 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
               width: `${r.width}px`,
               height: `${r.headerH}px`,
               boxShadow: current ? `inset 0 -2px 0 ${acc.color}` : undefined,
-              paddingLeft: windowButtons ? '78px' : undefined,
+              paddingLeft: windowButtons ? '84px' : undefined,
             }}
           >
             {quota && (
@@ -84,7 +84,7 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
                 type="button"
                 title={t('sidebar.toFull')}
                 aria-label={t('sidebar.toFull')}
-                class="sidebar-mode -ml-1 grid size-[22px] flex-none cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-muted [-webkit-app-region:no-drag] hover:bg-active hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+                class="sidebar-mode grid size-[22px] flex-none cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-muted [-webkit-app-region:no-drag] hover:bg-active hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
                 onClick={() => void api.cycleSidebarMode()}
               >
                 <SidebarIcon />

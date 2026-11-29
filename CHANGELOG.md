@@ -1,5 +1,11 @@
 # cenacle-ai
 
+## 0.11.1
+
+### Patch Changes
+
+- [#77](https://github.com/Jeromearsene/cenacle-AI/pull/77) [`0b74600`](https://github.com/Jeromearsene/cenacle-AI/commit/0b74600b190df2e11742d7675a4422874a406ba4) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Recognize a message sent from a Claude account by the way the service answers it (a stream) rather than by the name of its route, so the estimated reset time keeps working if the route is renamed.
+
 ## 0.11.0
 
 ### Minor Changes

@@ -16,9 +16,8 @@ export function ShortcutField({ accelerator }: { accelerator: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const button = useRef<HTMLButtonElement>(null);
 
+  // The listener is always there; the field only shows the answers while it is recording.
   useEffect(() => {
-    if (!recording) return;
-    void api.captureSidebarShortcut(true);
     const off = api.onShortcutCapture((result) => {
       if (result.status === 'invalid') {
         setProblem(t('settings.shortcutInvalid'));
@@ -31,11 +30,24 @@ export function ShortcutField({ accelerator }: { accelerator: string }) {
         button.current?.focus();
       }
     });
-    return () => {
-      off();
-      void api.captureSidebarShortcut(false);
-    };
-  }, [recording, t]);
+    return off;
+  }, [t]);
+
+  // Closing the dialog while it waits for a combination gives the keys back to the menu.
+  useEffect(() => () => void api.captureSidebarShortcut(false), []);
+
+  const toggle = async () => {
+    setProblem(null);
+    if (recording) {
+      setRecording(false);
+      await api.captureSidebarShortcut(false);
+      return;
+    }
+    // "Recording" is shown once the main process takes the keys: a combination pressed right
+    // after it appears must not reach the menu.
+    await api.captureSidebarShortcut(true);
+    setRecording(true);
+  };
 
   return (
     <div>
@@ -51,10 +63,7 @@ export function ShortcutField({ accelerator }: { accelerator: string }) {
           ref={button}
           type="button"
           class="h-7 cursor-pointer rounded-md border border-line bg-transparent px-2.5 text-muted hover:bg-hover hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
-          onClick={() => {
-            setProblem(null);
-            setRecording((v) => !v);
-          }}
+          onClick={() => void toggle()}
         >
           {recording ? t('settings.shortcutRecording') : t('settings.shortcutChange')}
         </button>

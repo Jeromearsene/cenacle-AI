@@ -428,7 +428,7 @@ test.describe('saved usage in state.json', () => {
     expect(parseUsage(null, [account])).toEqual({});
     const old = parseState({ version: 4, accounts: [account], sidebarW: 220 });
     expect(old.usage).toEqual({});
-    expect(old.version).toBe(5);
+    expect(old.version).toBe(6);
   });
 });
 

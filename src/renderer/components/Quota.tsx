@@ -3,10 +3,12 @@ import {
   formatRemaining,
   formatTime,
   type QuotaInfo,
+  type QuotaSession,
   type QuotaTone,
   quotaTone,
   remainingRatio,
 } from '../../shared/quota';
+import { ClockIcon } from './icons';
 
 // One color family per tone (see --color-quota-* in styles.css). Full class names, so that
 // Tailwind can see them.
@@ -96,6 +98,76 @@ export function QuotaBar({
     >
       <div
         class={`h-full rounded-full transition-[width] duration-1000 ease-linear ${toneClasses(info, now).bar}`}
+        style={{ width: `${percent}%` }}
+      />
+    </div>
+  );
+}
+
+// A usage window whose end is deduced (the first message after a reset), not read from the page.
+// It is shown the way an exact one is, but in gray and hatched: it reads as an estimate.
+
+/** Hover text: when the window opened, how long is left, when it resets (about). */
+export function sessionTooltip(
+  t: Translate,
+  locale: string,
+  name: string,
+  session: QuotaSession,
+  now: number
+): string {
+  const head = t('quota.sessionTooltip', { name, start: formatTime(session.startedAt, locale) });
+  const detail = t('quota.sessionTooltipDetail', {
+    left: formatRemaining(session.resetsAt - now),
+    time: formatTime(session.resetsAt, locale),
+  });
+  return `${head}\n${detail}`;
+}
+
+/** "resets ≈ 00:12" with a clock, and the time left when `withLeft` is set. */
+export function SessionAt({
+  session,
+  now,
+  t,
+  locale,
+  withLeft = false,
+}: {
+  session: QuotaSession;
+  now: number;
+  t: Translate;
+  locale: string;
+  withLeft?: boolean;
+}) {
+  const at = t('quota.sessionAt', { time: formatTime(session.resetsAt, locale) });
+  return (
+    <span class="session-at inline-flex items-center gap-[5px] whitespace-nowrap tabular-nums">
+      <ClockIcon />
+      {at}
+      {withLeft && ` · ${t('quota.left', { left: formatRemaining(session.resetsAt - now) })}`}
+    </span>
+  );
+}
+
+/** Hourglass bar of a deduced window: hatched, full when it opens, empty at the reset. */
+export function SessionBar({
+  session,
+  now,
+  class: className = '',
+}: {
+  session: QuotaSession;
+  now: number;
+  class?: string;
+}) {
+  const percent = Math.round(remainingRatio(session, now) * 100);
+  return (
+    <div
+      class={`session-bar overflow-hidden rounded-full bg-ink/10 ${className}`}
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+    >
+      <div
+        class="quota-hatch h-full rounded-full transition-[width] duration-1000 ease-linear"
         style={{ width: `${percent}%` }}
       />
     </div>

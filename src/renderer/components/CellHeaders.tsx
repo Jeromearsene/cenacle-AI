@@ -4,7 +4,15 @@ import { api } from '../use-multi';
 import { useNow } from '../use-now';
 import { IconButton } from './IconButton';
 import { GripIcon } from './icons';
-import { QuotaBar, QuotaPill, quotaTooltip, toneClasses } from './Quota';
+import {
+  QuotaBar,
+  QuotaPill,
+  quotaTooltip,
+  SessionAt,
+  SessionBar,
+  sessionTooltip,
+  toneClasses,
+} from './Quota';
 
 interface Props {
   state: PublicState;
@@ -18,7 +26,10 @@ interface Props {
 /** A header above each cell; the service views are placed by the main process. */
 export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragStart }: Props) {
   const t = useT();
-  const now = useNow(30_000, Object.keys(state.quotas).length > 0);
+  const now = useNow(
+    30_000,
+    Object.keys(state.quotas).length > 0 || Object.keys(state.sessions).length > 0
+  );
   const grid = state.layout === 'grid';
   // With a single cell there is nothing to rearrange and the last one cannot be removed.
   const editable = grid && state.rects.length > 1;
@@ -29,6 +40,8 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
         if (!acc) return null;
         const current = grid && acc.id === state.activeId;
         const quota = state.quotas[acc.id];
+        // The exact time from the page wins over the deduced one.
+        const session = quota ? undefined : state.sessions[acc.id];
         // On macOS the top row of headers is the title bar: it moves the window, so only the grip
         // starts a drag there. Everywhere else the whole header does.
         const titleBar = isMac && r.y === 0;
@@ -41,7 +54,13 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
             onPointerDown={(e) => {
               if (headerDrag && !(e.target as Element).closest('button')) onDragStart(acc.id, e);
             }}
-            title={quota ? quotaTooltip(t, state.locale, acc.name, quota, now) : undefined}
+            title={
+              quota
+                ? quotaTooltip(t, state.locale, acc.name, quota, now)
+                : session
+                  ? sessionTooltip(t, state.locale, acc.name, session, now)
+                  : undefined
+            }
             style={{
               left: `${r.x}px`,
               top: `${r.y}px`,
@@ -81,6 +100,10 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
             )}
             {quota && !shortcutOf(acc.id) ? (
               <QuotaPill info={quota} now={now} t={t} locale={state.locale} withTime />
+            ) : session && !shortcutOf(acc.id) ? (
+              <span class="flex-none text-[11px] text-quota-est">
+                <SessionAt session={session} now={now} t={t} locale={state.locale} withLeft />
+              </span>
             ) : shortcutOf(acc.id) ? (
               <kbd class="shortcut flex-none rounded-full border border-line bg-panel px-2 font-sans text-[11px] font-medium text-muted">
                 {shortcutOf(acc.id)}
@@ -100,6 +123,13 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
                 label={t('cell.remove')}
                 glyph="✕"
                 onClick={() => void api.removeFromGrid(acc.id)}
+              />
+            )}
+            {session && (
+              <SessionBar
+                session={session}
+                now={now}
+                class={`pointer-events-none absolute right-0 left-0 rounded-none ${current ? 'bottom-[2px] h-[2px]' : 'bottom-0 h-[3px]'}`}
               />
             )}
             {quota && (

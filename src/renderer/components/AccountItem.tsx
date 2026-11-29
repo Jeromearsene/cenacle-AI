@@ -1,10 +1,18 @@
-import { formatRemaining, formatTime, type QuotaInfo } from '../../shared/quota';
+import { formatRemaining, formatTime, type QuotaInfo, type QuotaSession } from '../../shared/quota';
 import type { Account } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { IconButton } from './IconButton';
 import { ProviderLogo } from './ProviderLogo';
-import { QuotaBar, QuotaPill, quotaTooltip, toneClasses } from './Quota';
+import {
+  QuotaBar,
+  QuotaPill,
+  quotaTooltip,
+  SessionAt,
+  SessionBar,
+  sessionTooltip,
+  toneClasses,
+} from './Quota';
 import { RenameInput } from './RenameInput';
 
 interface Props {
@@ -30,6 +38,8 @@ interface Props {
   editing: boolean;
   /** Usage limit state of the account, if it is close or reached. */
   quota?: QuotaInfo;
+  /** Usage window whose end is deduced; unused when `quota` (the exact time) is known. */
+  session?: QuotaSession;
   now: number;
   locale: string;
   onStartRename: () => void;
@@ -52,6 +62,7 @@ export function AccountItem({
   removable,
   editing,
   quota,
+  session,
   now,
   locale,
   onStartRename,
@@ -64,7 +75,11 @@ export function AccountItem({
   const accountTitle =
     [
       outsideGrid ? t('account.notInGrid') : null,
-      quota ? quotaTooltip(t, locale, account.name, quota, now) : null,
+      quota
+        ? quotaTooltip(t, locale, account.name, quota, now)
+        : session
+          ? sessionTooltip(t, locale, account.name, session, now)
+          : null,
     ]
       .filter(Boolean)
       .join('\n') || undefined;
@@ -182,6 +197,17 @@ export function AccountItem({
             </span>
           </span>
           <QuotaBar info={quota} now={now} class="h-1" />
+        </div>
+      )}
+      {!quota && session && !editing && (
+        <div class="session-detail flex flex-col gap-1.5 pr-0.5 pb-1.5 pl-[32px]">
+          <span class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-quota-est">
+            <SessionAt session={session} now={now} t={t} locale={locale} />
+            <span class="session-left whitespace-nowrap rounded-full bg-quota-est/10 px-1.5 py-px font-medium tabular-nums">
+              {t('quota.left', { left: formatRemaining(session.resetsAt - now) })}
+            </span>
+          </span>
+          <SessionBar session={session} now={now} class="h-1" />
         </div>
       )}
     </div>

@@ -123,6 +123,14 @@ export const MoonIcon = () => (
   </Icon>
 );
 
+/** A clock face: a time of day (the estimated reset). */
+export const ClockIcon = ({ size = 12 }: { size?: number }) => (
+  <Icon size={size}>
+    <circle cx="10" cy="10" r="8" />
+    <path d="M10 5.5V10l3 1.8" />
+  </Icon>
+);
+
 /** The language tag (EN, FR…) in a small box. */
 export const LanguageBadge = ({ code }: { code: string }) => (
   <span

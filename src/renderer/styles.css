@@ -16,6 +16,7 @@
   --palette-light-quota-warn: #9a6b00;
   --palette-light-quota-full: #b5473a;
   --palette-light-quota-ok: #3f7d3a;
+  --palette-light-quota-est: #5f5c52;
 
   --palette-dark-bg: #1f1e1d;
   --palette-dark-panel: #262523;
@@ -28,6 +29,7 @@
   --palette-dark-quota-warn: #e3b94a;
   --palette-dark-quota-full: #ee9686;
   --palette-dark-quota-ok: #8fc48a;
+  --palette-dark-quota-est: #b4b0a4;
 }
 
 /* Tailwind generates the utilities (bg-panel, text-muted, border-line…) from these. Light is the
@@ -46,6 +48,7 @@
   --color-quota-warn: var(--palette-light-quota-warn);
   --color-quota-full: var(--palette-light-quota-full);
   --color-quota-ok: var(--palette-light-quota-ok);
+  --color-quota-est: var(--palette-light-quota-est);
   --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -64,6 +67,7 @@
     --color-quota-warn: var(--palette-dark-quota-warn);
     --color-quota-full: var(--palette-dark-quota-full);
     --color-quota-ok: var(--palette-dark-quota-ok);
+    --color-quota-est: var(--palette-dark-quota-est);
   }
 }
 
@@ -84,6 +88,7 @@
   --color-quota-warn: var(--palette-dark-quota-warn);
   --color-quota-full: var(--palette-dark-quota-full);
   --color-quota-ok: var(--palette-dark-quota-ok);
+  --color-quota-est: var(--palette-dark-quota-est);
 }
 
 :root[data-theme="light"] {
@@ -98,6 +103,7 @@
   --color-quota-warn: var(--palette-light-quota-warn);
   --color-quota-full: var(--palette-light-quota-full);
   --color-quota-ok: var(--palette-light-quota-ok);
+  --color-quota-est: var(--palette-light-quota-est);
 }
 
 @layer base {
@@ -126,4 +132,14 @@
     font: inherit;
     color: inherit;
   }
+}
+
+/* A usage window whose end is deduced (the first message after a reset), not read from the page:
+   its bar is hatched instead of plain, so it reads as an estimate next to an exact one. */
+.quota-hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-quota-est) 0 4px,
+    color-mix(in srgb, var(--color-quota-est) 40%, transparent) 4px 7px
+  );
 }

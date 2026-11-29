@@ -60,7 +60,10 @@ export function Sidebar({
   const lastKey = useRef<{ width: number; at: number } | null>(null);
   const gridIds = new Set(state.rects.map((r) => r.id));
   const unreadIds = new Set(state.unread);
-  const now = useNow(30_000, Object.keys(state.quotas).length > 0);
+  const now = useNow(
+    30_000,
+    Object.keys(state.quotas).length > 0 || Object.keys(state.sessions).length > 0
+  );
   const { filter, sort } = state.accountView;
   const inUse = providersInUse(state.accounts, state.providers);
   // The filter and the grouping only matter once there are several services to tell apart.
@@ -126,6 +129,7 @@ export function Sidebar({
               removable={state.accounts.length > 1}
               editing={renamingId === acc.id}
               quota={state.quotas[acc.id]}
+              session={state.sessions[acc.id]}
               now={now}
               locale={state.locale}
               onStartRename={() => setRenamingId(acc.id)}

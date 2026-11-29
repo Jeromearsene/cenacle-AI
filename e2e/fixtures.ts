@@ -50,6 +50,15 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
       res.end(FAVICON);
       return;
     }
+    // The request a service page makes to send a message (see providers.ts): accepted, or refused
+    // (the limit is reached) when the conversation is called "refused".
+    if (req.method === 'POST' && req.url?.startsWith('/api/organizations/')) {
+      req.resume();
+      res.statusCode = req.url.includes('/refused/') ? 429 : 200;
+      res.setHeader('content-type', 'application/json');
+      res.end('{}');
+      return;
+    }
     // Only the pages shown to the user: the app also fetches the start page to find the icon.
     if (req.url === '/' && req.headers['sec-fetch-dest'] !== 'empty') {
       pageUserAgents.push(String(req.headers['user-agent'] ?? ''));

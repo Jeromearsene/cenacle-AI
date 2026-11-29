@@ -55,7 +55,8 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
     // other request of a conversation (its title, say) is answered with plain JSON.
     if (req.method === 'POST' && req.url?.startsWith('/api/organizations/')) {
       req.resume();
-      const message = req.url.endsWith('/completion') || req.url.endsWith('/retry_completion');
+      const route = req.url.split('?')[0] ?? '';
+      const message = route.endsWith('/completion') || route.endsWith('/retry_completion');
       res.statusCode = req.url.includes('/refused/') ? 429 : 200;
       res.setHeader(
         'content-type',

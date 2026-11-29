@@ -59,12 +59,16 @@ export function watchSentMessages(
   ses: Session,
   origin: string,
   shape: SentMessageShape,
-  onSent: () => void
+  onSent: () => void,
+  /** Told of every POST request, and whether it was taken for a message (dev tool). */
+  onRequest?: (request: RequestInfo, recognized: boolean) => void
 ): void {
   // The answer starts (headers received) as soon as the service has accepted the message, long
   // before a long answer is over. A session has a single listener for this event: calling this
   // again for the same session replaces the previous one.
   ses.webRequest.onResponseStarted({ urls: [`${origin}/*`] }, (details) => {
-    if (isAcceptedMessage(details, origin, shape)) onSent();
+    const recognized = isAcceptedMessage(details, origin, shape);
+    onRequest?.(details, recognized);
+    if (recognized) onSent();
   });
 }

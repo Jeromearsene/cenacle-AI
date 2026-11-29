@@ -86,6 +86,7 @@ import {
 } from './providers';
 import { createQuotaTracker } from './quota';
 import { captureScript, parseCaptureOutcome } from './search-capture';
+import { countRecognized, createRequestLog, formatRequests, type RequestLog } from './send-capture';
 import { watchSentMessages } from './sent-message';
 import { createShortcutHint, type KeyInput, shortcutModifierFor } from './shortcut-hint';
 import { MAX_NAME, makeAccount, readState, writeStateFile } from './state';
@@ -179,6 +180,15 @@ let settingsOpen = false;
 let saveTimer: NodeJS.Timeout | null = null;
 // Accounts that raised a notification nobody has looked at yet (see unread.ts).
 const unread = createUnread(onUnreadChange);
+// Dev builds only: the POST requests each account's page made (see send-capture.ts).
+const requestLogs = new Map<string, RequestLog>();
+function requestLogOf(id: string): RequestLog {
+  const known = requestLogs.get(id);
+  if (known) return known;
+  const log = createRequestLog();
+  requestLogs.set(id, log);
+  return log;
+}
 
 // The "claude-" prefix is historical (the tool only handled Claude): it names the session
 // folder of every account, whatever the service. Changing it would lose the sign-ins.
@@ -475,11 +485,14 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
   if (provider.ua === 'clean') session.fromPartition(partition).setUserAgent(CLEAN_USER_AGENT);
   // A message accepted by the service opens a usage window when the previous one has ended.
   if (provider.sentMessage) {
+    // Dev builds keep the POST requests of the page for View → Development → Capture send requests.
+    const log = app.isPackaged ? null : requestLogOf(acc.id);
     watchSentMessages(
       session.fromPartition(partition),
       new URL(urlOf(acc)).origin,
       provider.sentMessage,
-      () => quota.messageSent(acc.id)
+      () => quota.messageSent(acc.id),
+      log ? (request, recognized) => log.add(request, recognized, Date.now()) : undefined
     );
   }
 
@@ -938,6 +951,7 @@ async function removeAccount(id: string): Promise<boolean> {
 
   destroyView(id);
   quota.forget(id);
+  requestLogs.delete(id);
   unread.forget(id);
   const ses = session.fromPartition(partitionOf(id));
   await ses.clearStorageData().catch(() => {});
@@ -1010,6 +1024,44 @@ async function captureSearchDom(): Promise<void> {
   clipboard.writeText(outcome.html);
   await info(
     t('searchCapture.ok', { provider: acc.provider, length: String(outcome.length), path: file })
+  );
+}
+
+// View → Development → Capture send requests (dev builds only, see send-capture.ts): lists the POST
+// requests the active account's page made since the last capture and which of them were taken for
+// a message sent, copies the list to the clipboard and saves it next to state.json.
+async function captureSendRequests(): Promise<void> {
+  const acc = findAccount(state.activeId);
+  const info = async (detail: string) => {
+    const options = { type: 'info' as const, message: t('sendCapture.title'), detail };
+    if (win && !win.isDestroyed()) await dialog.showMessageBox(win, options);
+    else await dialog.showMessageBox(options);
+  };
+  const log = acc ? requestLogs.get(acc.id) : undefined;
+  if (!acc || !log) {
+    await info(t('sendCapture.noAccount'));
+    return;
+  }
+  const requests = log.list();
+  if (requests.length === 0) {
+    await info(t('sendCapture.none'));
+    return;
+  }
+  const report = formatRequests(new URL(urlOf(acc)).origin, requests);
+  const dir = path.join(app.getPath('userData'), 'send-captures');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${acc.provider}-${Date.now()}.txt`);
+  fs.writeFileSync(file, report, 'utf8');
+  clipboard.writeText(report);
+  // The next capture only covers what happens from now on, not what this one already showed.
+  log.clear();
+  const recognized = countRecognized(requests);
+  await info(
+    t(recognized > 0 ? 'sendCapture.found' : 'sendCapture.notFound', {
+      count: String(requests.length),
+      recognized: String(recognized),
+      path: file,
+    })
   );
 }
 
@@ -1280,8 +1332,8 @@ function buildMenu(): void {
               label: t('menu.testNotifications'),
               click: () => void testNotifications(),
             },
-            // Dev/maintenance tool for the global-search feature's fixtures, not meant for end
-            // users: left out of packaged builds (see search-capture.ts).
+            // Dev/maintenance tools for the global-search fixtures and the estimated reset time, not
+            // meant for end users: left out of packaged builds (see search-capture.ts, send-capture.ts).
             ...(app.isPackaged
               ? []
               : [
@@ -1289,6 +1341,11 @@ function buildMenu(): void {
                     id: 'capture-search-dom',
                     label: t('menu.captureSearchDom'),
                     click: () => void captureSearchDom(),
+                  },
+                  {
+                    id: 'capture-send-requests',
+                    label: t('menu.captureSendRequests'),
+                    click: () => void captureSendRequests(),
                   },
                 ]),
           ],

@@ -188,8 +188,13 @@ test('the icon rail selects, adds accounts and shows the numbers while ⌘ / Ctr
       { type, modifier }
     );
   await expect(sidebar.locator('#accounts .shortcut')).toHaveCount(0);
-  await press('keyDown');
-  await expect(sidebar.locator('#accounts .shortcut')).toHaveText(['1', '2']);
+  // Selecting an account moves the focus to its page, and that blur cancels a hold in progress:
+  // press again until the numbers show, instead of racing it.
+  await expect(async () => {
+    await press('keyUp');
+    await press('keyDown');
+    await expect(sidebar.locator('#accounts .shortcut')).toHaveText(['1', '2'], { timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
   await press('keyUp');
   await expect(sidebar.locator('#accounts .shortcut')).toHaveCount(0);
 });

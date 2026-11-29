@@ -1,7 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { mock } from 'node:test';
 import { PROVIDERS } from '../src/main/providers';
-import { createQuotaTracker } from '../src/main/quota';
+import { createQuotaTracker, type QuotaTracker } from '../src/main/quota';
 import { isAcceptedMessage } from '../src/main/sent-message';
+import { parseState, parseUsage } from '../src/main/state';
 import {
   formatRemaining,
   openSession,
@@ -211,6 +214,221 @@ test.describe('next reset deduced from the first message', () => {
       expect(tracker.messageSent('a')).toBe(false);
       expect(tracker.messageSent('b')).toBe(true);
     });
+  });
+
+  // What must outlive the app: a tracker is saved, thrown away, and a new one restores it after
+  // some time with the app closed (no timer runs while it is closed).
+  function withClock(
+    body: (ctx: {
+      create: () => QuotaTracker;
+      advance: (ms: number) => void;
+      now: () => number;
+      resets: string[];
+    }) => void
+  ): void {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    let clock = start;
+    const resets: string[] = [];
+    const created: QuotaTracker[] = [];
+    const create = () => {
+      const tracker = createQuotaTracker({
+        now: () => clock,
+        onChange: () => {},
+        onReset: (id, previous) => resets.push(`${id}:${previous.level}`),
+      });
+      created.push(tracker);
+      return tracker;
+    };
+    try {
+      body({
+        create,
+        advance: (ms) => {
+          clock += ms;
+          mock.timers.tick(ms);
+        },
+        now: () => clock,
+        resets,
+      });
+    } finally {
+      for (const tracker of created) tracker.dispose();
+      mock.timers.reset();
+    }
+  }
+
+  test('a deduced window survives a restart, then ends on time', () => {
+    withClock(({ create, advance, now }) => {
+      const before = create();
+      before.report('a', limitReached);
+      advance(4 * HOUR);
+      before.messageSent('a'); // the limit ended at 18:00: this message opens the window
+      const startedAt = now();
+      const saved = before.save();
+      expect(saved).toEqual({ a: { windowStartedAt: startedAt } });
+      before.dispose();
+
+      advance(2 * HOUR); // the app stays closed for 2 hours
+      const after = create();
+      after.restore(saved);
+      expect(after.sessions().a).toEqual({ startedAt, resetsAt: startedAt + 5 * HOUR });
+      expect(after.messageSent('a')).toBe(false); // the window is still open
+
+      advance(3 * HOUR);
+      expect(after.sessions()).toEqual({});
+      expect(after.messageSent('a')).toBe(true);
+    });
+  });
+
+  test('a window that ended while the app was closed lets the next message open another', () => {
+    withClock(({ create, advance, now }) => {
+      const before = create();
+      before.report('a', limitReached);
+      advance(4 * HOUR);
+      before.messageSent('a');
+      const saved = before.save();
+      before.dispose();
+
+      advance(6 * HOUR);
+      const after = create();
+      after.restore(saved);
+      expect(after.sessions()).toEqual({});
+      expect(after.messageSent('a')).toBe(true);
+      expect(after.sessions().a?.startedAt).toBe(now());
+    });
+  });
+
+  test('a limit that ended while the app was closed lets the next message open a window', () => {
+    withClock(({ create, advance, now, resets }) => {
+      const before = create();
+      before.report('a', limitReached); // back at 18:00
+      const saved = before.save();
+      expect(saved.a?.limitEndsAt).toBe(start + 4 * HOUR);
+      before.dispose();
+
+      advance(5 * HOUR); // reopened at 19:00
+      const after = create();
+      after.restore(saved);
+      expect(after.messageSent('a')).toBe(true);
+      expect(after.sessions().a?.startedAt).toBe(now());
+      // the user was not there to be told: no "limit is back" notification
+      expect(resets).toEqual([]);
+    });
+  });
+
+  test('a limit still standing at launch ends on time, without a banner to confirm it', () => {
+    withClock(({ create, advance, resets }) => {
+      const before = create();
+      before.report('a', limitReached);
+      const saved = before.save();
+      before.dispose();
+
+      advance(2 * HOUR); // reopened at 16:00, the limit stands until 18:00
+      const after = create();
+      after.restore(saved);
+      expect(after.snapshot()).toEqual({}); // only the end is known, not what the page shows
+      expect(after.save().a).toEqual({ limitEndsAt: start + 4 * HOUR });
+      expect(after.messageSent('a')).toBe(false);
+
+      advance(2 * HOUR);
+      expect(after.messageSent('a')).toBe(true);
+      expect(resets).toEqual([]);
+    });
+  });
+
+  test('the banner shown again when the page loads takes over from what was restored', () => {
+    withClock(({ create, advance, resets }) => {
+      const before = create();
+      before.report('a', limitReached);
+      const saved = before.save();
+      before.dispose();
+
+      advance(2 * HOUR);
+      const after = create();
+      after.restore(saved);
+      after.report('a', limitReached); // the page loads and shows its banner
+      expect(after.snapshot().a?.level).toBe('reached');
+      expect(after.messageSent('a')).toBe(false);
+
+      advance(2 * HOUR); // now the limit really ends, and the user is told
+      expect(resets).toEqual(['a:reached']);
+      expect(after.messageSent('a')).toBe(true);
+    });
+  });
+
+  test('nothing is kept for an account with nothing to remember, or one that was deleted', () => {
+    withClock(({ create, advance }) => {
+      const tracker = create();
+      expect(tracker.save()).toEqual({});
+      tracker.report('a', limitReached);
+      tracker.forget('a');
+      expect(tracker.save()).toEqual({});
+
+      tracker.report('b', limitReached);
+      advance(4 * HOUR); // 'b' is known to have ended
+      expect(tracker.save()).toEqual({ b: { reopenable: true } });
+      tracker.forget('b');
+      expect(tracker.save()).toEqual({});
+    });
+  });
+
+  test('a save that comes after the app stopped (quitting) still has everything', () => {
+    withClock(({ create, advance }) => {
+      const tracker = create();
+      tracker.report('a', limitReached);
+      advance(4 * HOUR);
+      tracker.messageSent('a');
+      const saved = tracker.save();
+      tracker.dispose();
+      expect(tracker.save()).toEqual(saved);
+      expect(Object.keys(saved)).toEqual(['a']);
+    });
+  });
+
+  test('times that cannot come from the page are not trusted', () => {
+    withClock(({ create, now }) => {
+      const tracker = create();
+      tracker.restore({
+        a: { windowStartedAt: now() + HOUR }, // a clock that moved back
+        b: { limitEndsAt: now() + 30 * HOUR }, // a banner never gives a time that far
+      });
+      expect(tracker.sessions()).toEqual({});
+      expect(tracker.messageSent('a')).toBe(false);
+      expect(tracker.messageSent('b')).toBe(false);
+      expect(tracker.save()).toEqual({});
+    });
+  });
+});
+
+// What the state file keeps of it: only valid times, only for accounts that still exist.
+test.describe('saved usage in state.json', () => {
+  const account = { id: 'abcd1234', name: 'Claude 1', color: '#d97757', provider: 'claude' };
+  const parse = (usage: unknown) => parseState({ accounts: [account], usage }).usage;
+
+  test('keeps the times and the flag', () => {
+    const saved = { windowStartedAt: 1_000, limitEndsAt: 2_000, reopenable: true };
+    expect(parse({ abcd1234: saved })).toEqual({ abcd1234: saved });
+  });
+
+  test('drops what is not a valid time, an unknown account and empty entries', () => {
+    expect(parse({ ffff0000: { reopenable: true } })).toEqual({});
+    expect(
+      parse({
+        abcd1234: { windowStartedAt: '1000', limitEndsAt: -5, reopenable: 'yes' },
+      })
+    ).toEqual({});
+    expect(parse({ abcd1234: { windowStartedAt: Number.NaN, limitEndsAt: 0 } })).toEqual({});
+    expect(parse({ abcd1234: 42 })).toEqual({});
+    expect(parse({ abcd1234: { windowStartedAt: 5, other: 'ignored' } })).toEqual({
+      abcd1234: { windowStartedAt: 5 },
+    });
+  });
+
+  test('a state saved before this existed has none', () => {
+    expect(parse(undefined)).toEqual({});
+    expect(parse('nope')).toEqual({});
+    expect(parseUsage(null, [account])).toEqual({});
+    const old = parseState({ version: 4, accounts: [account], sidebarW: 220 });
+    expect(old.usage).toEqual({});
+    expect(old.version).toBe(5);
   });
 });
 
@@ -428,4 +646,45 @@ test('the first message after a reset opens a window and shows the next reset', 
   // The cell header of the grid shows it too.
   await sidebar.getByRole('radio', { name: 'Grid' }).click();
   await expect(sidebar.locator('.cell-head .session-at')).toContainText('resets ≈');
+});
+
+test('the estimated window and the end of a limit survive a restart of the app', async ({
+  launch,
+  service,
+  userDataDir,
+}) => {
+  // A first launch only creates state.json; its account is the one used below.
+  const first = await launch();
+  await first.app.close();
+  const file = path.join(userDataDir, 'state.json');
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const id = saved.accounts[0].id as string;
+  // The app was closed while the account was at its limit, which ended an hour ago.
+  saved.usage = { [id]: { limitEndsAt: Date.now() - 3600e3 } };
+  fs.writeFileSync(file, JSON.stringify(saved));
+
+  // So the first message sent now opens a window…
+  const second = await launch({ lang: 'fr' });
+  const [view] = await waitForServices(second.app, service.url, 1);
+  await evalIn(
+    second.app,
+    view as number,
+    `fetch(${JSON.stringify(ACCEPTED)}, { method: 'POST', body: '{}' }).then((r) => r.status)`
+  );
+  const reset = second.sidebar.locator('.account .session-at');
+  await expect(reset).toContainText('réinit. ≈');
+  const text = await reset.textContent();
+  // …which is kept: written to state.json, and shown again after another restart.
+  await expect
+    .poll(() => {
+      const usage = JSON.parse(fs.readFileSync(file, 'utf8')).usage?.[id];
+      return typeof usage?.windowStartedAt;
+    })
+    .toBe('number');
+  await second.app.close();
+
+  const third = await launch({ lang: 'fr' });
+  await expect(third.sidebar.locator('.account .session-at')).toHaveText(text ?? '');
+  const left = third.sidebar.locator('.account .session-left');
+  await expect(left).toHaveText(/^dans (5 h 0\d|4 h 5\d)$/);
 });

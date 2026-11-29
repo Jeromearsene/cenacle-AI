@@ -28,6 +28,19 @@ export interface QuotaSession {
   resetsAt: number;
 }
 
+/**
+ * What the tracker keeps in state.json for an account, so that an estimate and the knowledge of a
+ * reset do not vanish when the app is closed. Only times: the rest is rebuilt from them.
+ */
+export interface SavedUsage {
+  /** Start of a deduced window (`openSession` gives its end). */
+  windowStartedAt?: number;
+  /** End of a limit read from the page: past it, the next message opens a window. */
+  limitEndsAt?: number;
+  /** The previous window is known to have ended: the next message opens one. */
+  reopenable?: true;
+}
+
 interface Clock {
   hours: number;
   minutes: number;

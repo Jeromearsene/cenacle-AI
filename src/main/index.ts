@@ -204,6 +204,7 @@ function writeState(): void {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = null;
   try {
+    state.usage = quota.save();
     writeStateFile(stateFile(), state);
   } catch (err) {
     console.error('Could not save the state:', err);
@@ -220,7 +221,10 @@ function scheduleSave(): void {
 // The service pages report the usage banner they show (see preload/service.ts); the tracker
 // turns it into a state per account and wakes up when the limit is reset.
 const quota = createQuotaTracker({
-  onChange: () => notify(),
+  onChange: () => {
+    notify();
+    scheduleSave();
+  },
   onReset: (id, previous) => notifyQuotaBack(id, previous),
 });
 
@@ -1343,6 +1347,7 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     state = readState(stateFile());
+    quota.restore(state.usage);
     bundledIcons = readBundledIcons(iconsDir(), isProviderId);
     applyLocale();
     applyTheme();

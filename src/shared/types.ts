@@ -3,7 +3,7 @@
 import type { Area, Divider, DropZone, GridNode } from './grid';
 import type { Locale } from './i18n';
 import type { ResourceUsage } from './metrics';
-import type { QuotaInfo, QuotaSession } from './quota';
+import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
 
 export type Layout = 'single' | 'grid';
 
@@ -41,7 +41,7 @@ export interface Bounds {
 
 /** What is written to state.json. */
 export interface PersistedState {
-  version: 4;
+  version: 5;
   accounts: Account[];
   activeId: string;
   layout: Layout;
@@ -58,6 +58,8 @@ export interface PersistedState {
   theme: Theme;
   /** Width of the sidebar (px), dragged by the user; see shared/sidebar.ts for the bounds. */
   sidebarW: number;
+  /** What the usage tracker keeps between launches, by account id (see main/quota.ts). */
+  usage: Record<string, SavedUsage>;
 }
 
 /** Position of a cell (header + service view below it), in window pixels. */

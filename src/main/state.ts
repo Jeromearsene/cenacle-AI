@@ -5,6 +5,7 @@ import { parseGrid, pruneTo } from '../shared/grid';
 import { isLocale } from '../shared/i18n';
 import { isId } from '../shared/id';
 import { activeFilter } from '../shared/provider-view';
+import type { SavedUsage } from '../shared/quota';
 import { clampSidebarW, SIDEBAR_DEFAULT_W } from '../shared/sidebar';
 import {
   type Account,
@@ -44,7 +45,7 @@ export function makeAccount(existing: Account[], providerId: string = DEFAULT_PR
 export function defaultState(): PersistedState {
   const first = makeAccount([]);
   return {
-    version: 4,
+    version: 5,
     accounts: [first],
     activeId: first.id,
     layout: 'single',
@@ -57,6 +58,7 @@ export function defaultState(): PersistedState {
     localeOverride: null,
     theme: 'system',
     sidebarW: SIDEBAR_DEFAULT_W,
+    usage: {},
   };
 }
 
@@ -88,6 +90,25 @@ export function parseAccountView(v: unknown, accounts: Account[]): AccountView {
   };
 }
 
+const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+/** What the usage tracker saved: only accounts that still exist, only times and the one flag. */
+export function parseUsage(raw: unknown, accounts: Account[]): Record<string, SavedUsage> {
+  if (!isRecord(raw)) return {};
+  const known = new Set(accounts.map((a) => a.id));
+  const usage: Record<string, SavedUsage> = {};
+  for (const [id, value] of Object.entries(raw)) {
+    if (!known.has(id) || !isRecord(value)) continue;
+    const saved: SavedUsage = {
+      ...(isTime(value.windowStartedAt) ? { windowStartedAt: value.windowStartedAt } : {}),
+      ...(isTime(value.limitEndsAt) ? { limitEndsAt: value.limitEndsAt } : {}),
+      ...(value.reopenable === true ? { reopenable: true as const } : {}),
+    };
+    if (Object.keys(saved).length > 0) usage[id] = saved;
+  }
+  return usage;
+}
+
 function parseBounds(b: unknown): Bounds | null {
   if (!isRecord(b)) return null;
   const { x, y, width, height } = b;
@@ -96,7 +117,7 @@ function parseBounds(b: unknown): Bounds | null {
   return { x, y, width, height } as Bounds;
 }
 
-/** Validates the content of state.json (v1 to v4); falls back to the default state if unusable. */
+/** Validates the content of state.json (v1 to v5); falls back to the default state if unusable. */
 export function parseState(raw: unknown): PersistedState {
   if (!isRecord(raw) || !Array.isArray(raw.accounts)) return defaultState();
   const accounts = raw.accounts.map(parseAccount).filter((a): a is Account => a !== null);
@@ -105,7 +126,7 @@ export function parseState(raw: unknown): PersistedState {
   // Accounts that no longer exist leave the grid; an empty grid (null) is rebuilt when shown.
   const grid = pruneTo(parseGrid(raw.grid), new Set(accounts.map((a) => a.id)));
   return {
-    version: 4,
+    version: 5,
     accounts,
     activeId: accounts.some((a) => a.id === raw.activeId) ? (raw.activeId as string) : first.id,
     // "columns" is the former name of the grid mode
@@ -123,6 +144,8 @@ export function parseState(raw: unknown): PersistedState {
       typeof raw.sidebarW === 'number' && Number.isFinite(raw.sidebarW)
         ? clampSidebarW(raw.sidebarW)
         : SIDEBAR_DEFAULT_W,
+    // state v1 to v4: no "usage" field
+    usage: parseUsage(raw.usage, accounts),
   };
 }
 

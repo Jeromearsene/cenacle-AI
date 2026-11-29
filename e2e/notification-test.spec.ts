@@ -139,6 +139,7 @@ test.describe('View → Development submenu', () => {
       'test-notifications',
       'capture-search-dom',
       'capture-send-requests',
+      'capture-conversation-dom',
     ]);
   });
 });

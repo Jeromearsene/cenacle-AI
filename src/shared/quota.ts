@@ -16,6 +16,18 @@ export interface QuotaInfo {
   resetsAt: number;
 }
 
+/**
+ * A usage window whose end is deduced instead of read from the page: it opened with the first
+ * message sent after the previous window ended, and lasts WINDOW_MS. Only an estimate: messages
+ * sent from another device or browser are not seen, and may have opened the window earlier.
+ */
+export interface QuotaSession {
+  /** When the window opened: the first message sent after the previous window ended. */
+  startedAt: number;
+  /** When it ends (epoch milliseconds): `startedAt` + WINDOW_MS. */
+  resetsAt: number;
+}
+
 interface Clock {
   hours: number;
   minutes: number;
@@ -76,8 +88,13 @@ export function parseBanner(text: string, now: number): QuotaInfo | null {
   return { level, resetsAt: nextOccurrence(clock, now) };
 }
 
+/** The window that a message sent at `at` opens. */
+export function openSession(at: number): QuotaSession {
+  return { startedAt: at, resetsAt: at + WINDOW_MS };
+}
+
 /** Share of the window left before the reset: 1 right after it opens, 0 at the reset. */
-export function remainingRatio(info: QuotaInfo, now: number): number {
+export function remainingRatio(info: Pick<QuotaInfo, 'resetsAt'>, now: number): number {
   return Math.min(1, Math.max(0, (info.resetsAt - now) / WINDOW_MS));
 }
 

@@ -120,7 +120,7 @@ test.describe('notification test: the page', () => {
 });
 
 test.describe('View → Development submenu', () => {
-  test('groups the developer tools, the resource usage and the notification test', async ({
+  test('groups the developer tools, the resource usage, the notification test and the search capture tool', async ({
     launch,
   }) => {
     const { app } = await launch();
@@ -131,11 +131,13 @@ test.describe('View → Development submenu', () => {
         .filter((item) => item.type !== 'separator')
         .map((item) => item.id || item.label);
     });
-    // An entry without an `id` is told by its label.
+    // An entry without an `id` is told by its label. `capture-search-dom` is left out of packaged
+    // builds (see search-capture.ts), but the app under test here always runs unpackaged.
     expect(entries).toEqual([
       'Developer tools (active account)',
       'resource-usage',
       'test-notifications',
+      'capture-search-dom',
     ]);
   });
 });

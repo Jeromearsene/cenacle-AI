@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import type {
   HandlerDetails,
@@ -10,6 +11,7 @@ import type {
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -83,6 +85,7 @@ import {
   providerOf,
 } from './providers';
 import { createQuotaTracker } from './quota';
+import { captureScript, parseCaptureOutcome } from './search-capture';
 import { watchSentMessages } from './sent-message';
 import { createShortcutHint, type KeyInput, shortcutModifierFor } from './shortcut-hint';
 import { MAX_NAME, makeAccount, readState, writeStateFile } from './state';
@@ -978,6 +981,38 @@ async function testNotifications(): Promise<void> {
   else await dialog.showMessageBox(options);
 }
 
+// View → Development → Capture search DOM (dev builds only, see search-capture.ts): grabs the
+// search-results panel open in the active account's page and copies it to the clipboard, so it
+// can be pasted into the conversation building the global search feature.
+async function captureSearchDom(): Promise<void> {
+  const acc = findAccount(state.activeId);
+  const wc = activeContents();
+  const info = async (detail: string) => {
+    const options = { type: 'info' as const, message: t('searchCapture.title'), detail };
+    if (win && !win.isDestroyed()) await dialog.showMessageBox(win, options);
+    else await dialog.showMessageBox(options);
+  };
+  if (!acc || !wc) {
+    await info(t('searchCapture.noAccount'));
+    return;
+  }
+  const outcome = parseCaptureOutcome(
+    await wc.executeJavaScript(captureScript()).catch(() => null)
+  );
+  if (outcome.status === 'not-found' || !outcome.html) {
+    await info(t('searchCapture.notFound'));
+    return;
+  }
+  const dir = path.join(app.getPath('userData'), 'search-captures');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${acc.provider}-${Date.now()}.html`);
+  fs.writeFileSync(file, outcome.html, 'utf8');
+  clipboard.writeText(outcome.html);
+  await info(
+    t('searchCapture.ok', { provider: acc.provider, length: String(outcome.length), path: file })
+  );
+}
+
 function zoomActive(delta: number): void {
   const wc = activeContents();
   if (!wc) return;
@@ -1245,6 +1280,17 @@ function buildMenu(): void {
               label: t('menu.testNotifications'),
               click: () => void testNotifications(),
             },
+            // Dev/maintenance tool for the global-search feature's fixtures, not meant for end
+            // users: left out of packaged builds (see search-capture.ts).
+            ...(app.isPackaged
+              ? []
+              : [
+                  {
+                    id: 'capture-search-dom',
+                    label: t('menu.captureSearchDom'),
+                    click: () => void captureSearchDom(),
+                  },
+                ]),
           ],
         },
       ],

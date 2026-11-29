@@ -138,6 +138,15 @@ const en = {
   'notifTest.webNone': 'no account page to test',
   'notifTest.hintSigning':
     'On macOS, the system only displays notifications of a signed app (an ad-hoc signature is enough). See “Testing notifications on macOS” in CONTRIBUTING.md.',
+
+  // search DOM capture (see src/main/search-capture.ts) — dev builds only, temporary tool
+  'menu.captureSearchDom': 'Capture search DOM (dev)…',
+  'searchCapture.title': 'Search DOM capture',
+  'searchCapture.noAccount': 'No account page to capture.',
+  'searchCapture.notFound':
+    'No search panel found with the known selectors. Open DevTools (⌘⌥I / Ctrl+Alt+I), right-click the results list → Inspect, then in the console run: copy($0)',
+  'searchCapture.ok':
+    '{provider}: {length} characters copied to the clipboard, and saved to:\n{path}\n\nPaste the clipboard content in the chat.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -260,6 +269,14 @@ const fr: Record<MessageKey, string> = {
   'notifTest.webNone': 'aucune page de compte à tester',
   'notifTest.hintSigning':
     'Sur macOS, le système n’affiche que les notifications d’une app signée (une signature ad hoc suffit). Voir « Testing notifications on macOS » dans CONTRIBUTING.md.',
+
+  'menu.captureSearchDom': 'Capturer le DOM de recherche (dev)…',
+  'searchCapture.title': 'Capture du DOM de recherche',
+  'searchCapture.noAccount': 'Aucune page de compte à capturer.',
+  'searchCapture.notFound':
+    'Aucun panneau de recherche trouvé avec les sélecteurs connus. Ouvre les DevTools (⌘⌥I / Ctrl+Alt+I), clic droit sur la liste de résultats → Inspecter, puis dans la console lance : copy($0)',
+  'searchCapture.ok':
+    '{provider} : {length} caractères copiés dans le presse-papiers, et enregistrés dans :\n{path}\n\nColle le contenu du presse-papiers dans le chat.',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, fr };

@@ -1171,15 +1171,28 @@ ipcMain.on('account:notification-click', (event) => {
   selectAccount(sender.id);
 });
 
+// The account whose service page (main frame) sent this message, if any.
+function accountOfPage(event: IpcMainEvent): Account | undefined {
+  const entry = [...views].find(([, view]) => view.webContents === event.sender);
+  if (!entry || event.senderFrame !== event.sender.mainFrame) return undefined;
+  return findAccount(entry[0]);
+}
+
 // The usage banner read in a service page. Only the main frame of a service that has such a
 // banner is listened to, and the text is bounded: it is parsed, never displayed or stored.
 ipcMain.on('account:quota-banner', (event, text: unknown) => {
-  const entry = [...views].find(([, view]) => view.webContents === event.sender);
-  if (!entry || event.senderFrame !== event.sender.mainFrame) return;
-  const acc = findAccount(entry[0]);
+  const acc = accountOfPage(event);
   if (!acc || !providerOf(acc.provider).usageBanner) return;
   if (typeof text !== 'string' || text.length === 0 || text.length > 500) return;
   quota.report(acc.id, text);
+});
+
+// A reply started to stream in a service page: the service accepted a message, which opens a usage
+// window when the previous one has ended (see preload/service.ts). Only the fact is told.
+ipcMain.on('account:message-sent', (event) => {
+  const acc = accountOfPage(event);
+  if (!acc || !providerOf(acc.provider).sentMessageInPage) return;
+  quota.messageSent(acc.id);
 });
 
 function handle(channel: string, fn: (...args: unknown[]) => unknown): void {

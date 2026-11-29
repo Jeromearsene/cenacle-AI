@@ -3,9 +3,10 @@ import { ipcRenderer, webFrame } from 'electron';
 
 // Preload for service pages (Claude, ChatGPT, Gemini…). It exposes NOTHING to the page: it
 // dresses up web notifications with the account's name and color dot, so you can tell which
-// account they come from, and it reports the text of the service's usage-limit banner to the
-// app (nothing else is read, nothing leaves the machine). This file is self-contained (no local imports): a sandboxed preload
-// cannot load other modules.
+// account they come from, and it reports two things to the app: the text of the service's
+// usage-limit banner, and the fact that a reply started to stream (nothing else is read, nothing
+// leaves the machine). This file is self-contained (no local imports): a sandboxed preload cannot
+// load other modules.
 
 const ARG_PREFIX = '--cenacle-notifications=';
 const CLICK_EVENT = 'cenacle:notification-click';
@@ -117,11 +118,36 @@ function findBanner(): string | null {
   return null;
 }
 
+// A message sent (Claude): a reply that starts to stream means the service accepted a message and
+// is answering it, so the usage window is open. Sent, retried or edited, it all uses the quota the
+// same way. The page is observed, never modified, and only the fact is reported: no text of the
+// conversation leaves the page.
+//
+// This is read in the page because the requests cannot say it: the web client sends a message
+// through a request that is the same as other actions of the page (see View → Development →
+// Capture send requests). The markup is the service's to change: it is recaptured with View →
+// Development → Capture conversation DOM (see src/main/dom-capture.ts) when this stops working.
+const STREAMING_REPLY = '[data-testid="assistant-message"][data-is-streaming="true"]';
+
+// The replies that were streaming at the last look: a reply that was not is a new one.
+let streamingReplies = new Set<string>();
+
+function reportStartedReplies(): void {
+  const now = new Set<string>();
+  let started = false;
+  document.querySelectorAll(STREAMING_REPLY).forEach((reply, index) => {
+    const key = reply.getAttribute('data-turn-key') || reply.id || String(index);
+    now.add(key);
+    if (!streamingReplies.has(key)) started = true;
+  });
+  streamingReplies = now;
+  if (started) ipcRenderer.send('account:message-sent');
+}
+
 let lastBanner: string | null = null;
-let bannerTimer: ReturnType<typeof setTimeout> | undefined;
+let scanTimer: ReturnType<typeof setTimeout> | undefined;
 
 function reportBanner(): void {
-  bannerTimer = undefined;
   const text = findBanner();
   if (text === lastBanner) return;
   lastBanner = text;
@@ -129,15 +155,24 @@ function reportBanner(): void {
   if (text) ipcRenderer.send('account:quota-banner', text);
 }
 
-function scheduleBannerReport(): void {
-  if (bannerTimer === undefined) bannerTimer = setTimeout(reportBanner, 400);
+function scan(): void {
+  scanTimer = undefined;
+  reportBanner();
+  reportStartedReplies();
+}
+
+function scheduleScan(): void {
+  if (scanTimer === undefined) scanTimer = setTimeout(scan, 400);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  new MutationObserver(scheduleBannerReport).observe(document.documentElement, {
+  new MutationObserver(scheduleScan).observe(document.documentElement, {
     childList: true,
     subtree: true,
     characterData: true,
+    // A reply starts to stream when its attribute changes.
+    attributes: true,
+    attributeFilter: ['data-is-streaming'],
   });
-  reportBanner();
+  scan();
 });

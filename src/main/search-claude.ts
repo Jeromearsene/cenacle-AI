@@ -79,6 +79,9 @@ export function toSearchHits(accountId: string, raw: ClaudeRawHit[]): SearchHit[
   return raw.flatMap((hit) => {
     const target = claudeTarget(hit.id);
     if (!target) return [];
-    return [{ accountId, provider: 'claude', title: hit.title, date: hit.date, target }];
+    // Claude's panel is title-only (confirmed by the capture): no excerpt to carry over.
+    return [
+      { accountId, provider: 'claude', title: hit.title, snippet: null, date: hit.date, target },
+    ];
   });
 }

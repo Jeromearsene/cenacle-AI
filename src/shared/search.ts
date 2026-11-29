@@ -18,6 +18,11 @@ export interface SearchHit {
   provider: string;
   /** Result title, as the service shows it. */
   title: string;
+  /** An excerpt around the matched text, as the service's own search already shows it (which may
+   * include its own ellipsis marking a cut), or null when that service's panel has no excerpt at
+   * all (a title-only result, e.g. Claude's). Never built by Cénacle itself from a full
+   * conversation — only what the service already renders. */
+  snippet: string | null;
   /** Date or time as the service's own search UI displays it. Free text: the format is whatever
    * that service uses (a relative phrase, an absolute date, or none at all) and is shown as is,
    * not reparsed into a common format. */

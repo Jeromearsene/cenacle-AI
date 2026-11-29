@@ -3,7 +3,7 @@ import path from 'node:path';
 import { mock } from 'node:test';
 import { PROVIDERS } from '../src/main/providers';
 import { createQuotaTracker, type QuotaTracker } from '../src/main/quota';
-import { isAcceptedMessage } from '../src/main/sent-message';
+import { isAcceptedMessage, responseType, type SentMessageShape } from '../src/main/sent-message';
 import { parseState, parseUsage } from '../src/main/state';
 import {
   formatRemaining,
@@ -435,30 +435,65 @@ test.describe('saved usage in state.json', () => {
 // Telling that a message was sent: only the request is looked at, a pure function.
 test.describe('message sent detection', () => {
   const origin = 'https://claude.ai';
-  const path = PROVIDERS.claude?.sentMessagePath as RegExp;
+  const shape = PROVIDERS.claude?.sentMessage as SentMessageShape;
   const conversation = `${origin}/api/organizations/o1/chat_conversations/c1`;
-  const accepted = (url: string, method = 'POST', statusCode = 200) =>
-    isAcceptedMessage({ method, url, statusCode }, origin, path);
+  const stream: Record<string, string[]> = { 'Content-Type': ['text/event-stream; charset=utf-8'] };
+  const accepted = (
+    url: string,
+    {
+      method = 'POST',
+      statusCode = 200,
+      responseHeaders = stream,
+    }: { method?: string; statusCode?: number; responseHeaders?: Record<string, string[]> } = {}
+  ) => isAcceptedMessage({ method, url, statusCode, responseHeaders }, origin, shape);
 
   test('a message accepted by the service', () => {
     expect(accepted(`${conversation}/completion`)).toBe(true);
     expect(accepted(`${conversation}/retry_completion`)).toBe(true);
   });
 
+  test('a renamed route is still a message: the answer is a stream', () => {
+    expect(accepted(`${conversation}/chat`)).toBe(true);
+  });
+
+  test('the type of the answer is read whatever the case of the header and its parameters', () => {
+    expect(
+      accepted(`${conversation}/completion`, {
+        responseHeaders: { 'content-type': ['TEXT/event-stream'] },
+      })
+    ).toBe(true);
+  });
+
   test('a message refused (limit reached, error) is not a message sent', () => {
-    expect(accepted(`${conversation}/completion`, 'POST', 429)).toBe(false);
-    expect(accepted(`${conversation}/completion`, 'POST', 500)).toBe(false);
+    expect(accepted(`${conversation}/completion`, { statusCode: 429 })).toBe(false);
+    expect(accepted(`${conversation}/completion`, { statusCode: 500 })).toBe(false);
+  });
+
+  test('a request that is not answered by a stream is not a message', () => {
+    const json = { 'content-type': ['application/json'] };
+    expect(accepted(`${conversation}/title`, { responseHeaders: json })).toBe(false);
+    expect(accepted(`${conversation}/completion`, { responseHeaders: json })).toBe(false);
+    expect(accepted(`${conversation}/completion`, { responseHeaders: {} })).toBe(false);
   });
 
   test('other requests of the page are not messages', () => {
-    expect(accepted(`${conversation}/completion`, 'GET')).toBe(false);
-    expect(accepted(`${conversation}/title`)).toBe(false);
+    expect(accepted(`${conversation}/completion`, { method: 'GET' })).toBe(false);
     expect(accepted(`${origin}/api/organizations/o1/chat_conversations`)).toBe(false);
+    expect(accepted(`${conversation}`)).toBe(false);
     expect(accepted(`${conversation}/completion/extra`)).toBe(false);
+    expect(accepted(`${origin}/api/stream`)).toBe(false);
     expect(
       accepted('https://example.com/api/organizations/o1/chat_conversations/c1/completion')
     ).toBe(false);
     expect(accepted('not a url')).toBe(false);
+  });
+
+  test('responseType', () => {
+    expect(responseType(undefined)).toBeNull();
+    expect(responseType({ 'Content-Type': [] })).toBeNull();
+    expect(responseType({ 'Content-Type': ['text/event-stream; charset=utf-8'] })).toBe(
+      'text/event-stream'
+    );
   });
 });
 
@@ -578,6 +613,8 @@ const soon = (): string => {
 
 const ACCEPTED = '/api/organizations/o1/chat_conversations/c1/completion';
 const REFUSED = '/api/organizations/o1/chat_conversations/refused/completion';
+// Answered with plain JSON, not a stream: not a message.
+const TITLE = '/api/organizations/o1/chat_conversations/c1/title';
 
 test('the first message after a reset opens a window and shows the next reset', async ({
   launch,
@@ -607,8 +644,10 @@ test('the first message after a reset opens a window and shows the next reset', 
   await expect(sidebar.locator('.session-detail')).toHaveCount(0);
   await expect(sidebar.locator('.account .quota-pill')).toHaveCount(0, { timeout: 120_000 });
 
-  // A message the service refuses opens nothing; the first one it accepts opens the window.
+  // A message the service refuses, or a request that is not a message, opens nothing; the first
+  // message it accepts opens the window.
   expect(await send(REFUSED)).toBe(429);
+  expect(await send(TITLE)).toBe(200);
   await sidebar.waitForTimeout(600);
   await expect(sidebar.locator('.session-detail')).toHaveCount(0);
   expect(await send(ACCEPTED)).toBe(200);

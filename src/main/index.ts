@@ -468,11 +468,11 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
   restrictPermissions(session.fromPartition(partition));
   if (provider.ua === 'clean') session.fromPartition(partition).setUserAgent(CLEAN_USER_AGENT);
   // A message accepted by the service opens a usage window when the previous one has ended.
-  if (provider.sentMessagePath) {
+  if (provider.sentMessage) {
     watchSentMessages(
       session.fromPartition(partition),
       new URL(urlOf(acc)).origin,
-      provider.sentMessagePath,
+      provider.sentMessage,
       () => quota.messageSent(acc.id)
     );
   }

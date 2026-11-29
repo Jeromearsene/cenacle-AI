@@ -147,6 +147,17 @@ const en = {
     'No search panel found with the known selectors. Open DevTools (⌘⌥I / Ctrl+Alt+I), right-click the results list → Inspect, then in the console run: copy($0)',
   'searchCapture.ok':
     '{provider}: {length} characters copied to the clipboard, and saved to:\n{path}\n\nPaste the clipboard content in the chat.',
+
+  // send requests capture (see src/main/send-capture.ts) — dev builds only
+  'menu.captureSendRequests': 'Capture send requests (dev)…',
+  'sendCapture.title': 'Send requests capture',
+  'sendCapture.noAccount': 'No account page to capture.',
+  'sendCapture.none':
+    'No POST request seen yet in this account’s page (only the requests made since it was opened are kept). Send a message from the page, then try again.',
+  'sendCapture.found':
+    '{count} POST requests, {recognized} taken for a message sent.\n\nThe list is copied to the clipboard, and saved to:\n{path}',
+  'sendCapture.notFound':
+    '{count} POST requests, none taken for a message sent: the way the service takes a message has probably changed. Paste the list in the chat to adjust `sentMessage` in providers.ts.\n\nThe list is copied to the clipboard, and saved to:\n{path}',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -277,6 +288,16 @@ const fr: Record<MessageKey, string> = {
     'Aucun panneau de recherche trouvé avec les sélecteurs connus. Ouvre les DevTools (⌘⌥I / Ctrl+Alt+I), clic droit sur la liste de résultats → Inspecter, puis dans la console lance : copy($0)',
   'searchCapture.ok':
     '{provider} : {length} caractères copiés dans le presse-papiers, et enregistrés dans :\n{path}\n\nColle le contenu du presse-papiers dans le chat.',
+
+  'menu.captureSendRequests': 'Capturer les requêtes d’envoi (dev)…',
+  'sendCapture.title': 'Capture des requêtes d’envoi',
+  'sendCapture.noAccount': 'Aucune page de compte à capturer.',
+  'sendCapture.none':
+    'Aucune requête POST vue pour l’instant dans la page de ce compte (seules celles faites depuis son ouverture sont gardées). Envoie un message depuis la page, puis réessaie.',
+  'sendCapture.found':
+    '{count} requêtes POST, {recognized} prises pour un message envoyé.\n\nLa liste est copiée dans le presse-papiers, et enregistrée dans :\n{path}',
+  'sendCapture.notFound':
+    '{count} requêtes POST, aucune prise pour un message envoyé : la façon dont le service reçoit un message a sans doute changé. Colle la liste dans le chat pour ajuster `sentMessage` dans providers.ts.\n\nLa liste est copiée dans le presse-papiers, et enregistrée dans :\n{path}',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, fr };

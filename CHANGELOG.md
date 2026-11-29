@@ -1,5 +1,15 @@
 # cenacle-ai
 
+## 0.11.2
+
+### Patch Changes
+
+- [#84](https://github.com/Jeromearsene/cenacle-AI/pull/84) [`a13f8e5`](https://github.com/Jeromearsene/cenacle-AI/commit/a13f8e59e87029f2c1bb3058405118f49bf9e3fa) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Add a development tool (View → Development → Capture conversation DOM, left out of packaged builds) that copies the cleaned markup of the conversation open in an account's page, to build the detection of a sent message on the real page.
+
+- [#82](https://github.com/Jeromearsene/cenacle-AI/pull/82) [`78e2b2c`](https://github.com/Jeromearsene/cenacle-AI/commit/78e2b2cd7e6c5c670b7878ccdf5940b78a8ae2d7) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Add a development tool (View → Development → Capture send requests, left out of packaged builds) that lists the POST requests an account's page made and which of them were taken for a message sent, to check or adjust how a message is recognized.
+
+- [#86](https://github.com/Jeromearsene/cenacle-AI/pull/86) [`af72255`](https://github.com/Jeromearsene/cenacle-AI/commit/af722555dfd80f413010de56331d026e90f53e38) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Tell that a message was sent from a Claude account by the page itself (a reply starts to stream), since the requests of the current claude.ai no longer say it. The estimated reset time of the next usage window shows again after a limit was reset.
+
 ## 0.11.1
 
 ### Patch Changes

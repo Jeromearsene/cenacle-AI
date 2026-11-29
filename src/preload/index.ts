@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { Locale } from '../shared/i18n';
-import type { Layout, MultiApi, PublicState, Theme } from '../shared/types';
+import type { Layout, MultiApi, PublicState, ShortcutCapture, Theme } from '../shared/types';
 
 // Minimal surface exposed to the interface (sidebar). Service pages see none of it: their
 // preload (service.ts) exposes nothing.
@@ -24,6 +24,15 @@ const api: MultiApi = {
   setLocale: (pref: Locale | 'system') => ipcRenderer.invoke('settings:setLocale', pref),
   setTheme: (pref: Theme) => ipcRenderer.invoke('settings:setTheme', pref),
   setSettingsOpen: (open: boolean) => ipcRenderer.invoke('settings:setOpen', open),
+  setSidebarMode: (mode) => ipcRenderer.invoke('sidebar:setMode', mode),
+  cycleSidebarMode: () => ipcRenderer.invoke('sidebar:cycle'),
+  captureSidebarShortcut: (active) => ipcRenderer.invoke('settings:captureShortcut', active),
+  resetSidebarShortcut: () => ipcRenderer.invoke('settings:resetShortcut'),
+  onShortcutCapture: (cb) => {
+    const listener = (_event: unknown, result: ShortcutCapture) => cb(result);
+    ipcRenderer.on('shortcut-capture', listener);
+    return () => ipcRenderer.removeListener('shortcut-capture', listener);
+  },
   reloadAccount: (id: string) => ipcRenderer.invoke('account:reload', id),
   onState: (cb) => {
     const listener = (_event: unknown, s: PublicState) => cb(s);

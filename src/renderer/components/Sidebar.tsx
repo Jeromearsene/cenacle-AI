@@ -10,12 +10,12 @@ import { api } from '../use-multi';
 import { useNow } from '../use-now';
 import { AccountItem } from './AccountItem';
 import { AddAccount } from './AddAccount';
-import { CenacleMark, EqualizeIcon } from './icons';
+import { CenacleMark, EqualizeIcon, SidebarIcon } from './icons';
 import { LayoutToggle } from './LayoutToggle';
 import { ProviderFilter } from './ProviderFilter';
 import { ProviderGroupHead } from './ProviderGroupHead';
 import { ResourceUsagePanel } from './ResourceUsagePanel';
-import { Settings } from './Settings';
+import { SettingsButton } from './Settings';
 
 interface Props {
   state: PublicState;
@@ -28,7 +28,8 @@ interface Props {
   onDragStart: (id: string, event: PointerEvent) => void;
   /** The account being dragged, if any: the list shows where it would land. */
   drag: DragState | null;
-  openSettingsRequest: number | null;
+  settingsOpen: boolean;
+  onToggleSettings: () => void;
   /** A press on the resize handle: it may turn into a drag of the sidebar's own width. */
   onResizeStart: (width: number, event: PointerEvent) => void;
   /** The resize handle is the one being dragged right now. */
@@ -49,7 +50,8 @@ export function Sidebar({
   shortcutOf,
   onDragStart,
   drag,
-  openSettingsRequest,
+  settingsOpen,
+  onToggleSettings,
   onResizeStart,
   resizing,
 }: Props) {
@@ -81,9 +83,18 @@ export function Sidebar({
       >
         {isMac && !state.fullscreen && <span class="w-[58px] flex-none" aria-hidden="true" />}
         <CenacleMark />
-        <h1 class="brand m-0 truncate font-serif text-[20px] leading-none font-medium tracking-[-0.01em]">
+        <h1 class="brand m-0 min-w-0 flex-1 truncate font-serif text-[20px] leading-none font-medium tracking-[-0.01em]">
           {state.appName}
         </h1>
+        <button
+          type="button"
+          title={t('sidebar.toIcons')}
+          aria-label={t('sidebar.toIcons')}
+          class="sidebar-mode grid size-[26px] flex-none cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-muted [-webkit-app-region:no-drag] hover:bg-active hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+          onClick={() => void api.cycleSidebarMode()}
+        >
+          <SidebarIcon />
+        </button>
       </header>
       {several && (
         <ProviderFilter
@@ -157,7 +168,7 @@ export function Sidebar({
       )}
       <LayoutToggle layout={state.layout} />
       <ResourceUsagePanel accounts={state.accounts} locale={state.locale} />
-      <Settings state={state} openRequest={openSettingsRequest} />
+      <SettingsButton variant="bar" open={settingsOpen} onToggle={onToggleSettings} />
       {/* biome-ignore lint/a11y/useSemanticElements: a focusable "window splitter" (WAI-ARIA); an <hr> cannot take the pointer or the arrow keys */}
       <div
         role="separator"

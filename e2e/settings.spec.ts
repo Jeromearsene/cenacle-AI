@@ -6,7 +6,7 @@ import { addAccount, expect, test } from './fixtures';
 // exactly what changes.
 async function openSettings(sidebar: Page) {
   await sidebar.locator('#settings > button').click();
-  return sidebar.locator('#settings [role="dialog"]');
+  return sidebar.locator('[role="dialog"]');
 }
 
 test('System is selected by default for both language and theme', async ({ launch }) => {
@@ -241,7 +241,7 @@ test('reachable from the application menu, under ⌘, / Ctrl,', async ({ launch 
       if (hit) hit.click();
     }
   });
-  await expect(sidebar.locator('#settings [role="dialog"]')).toBeVisible();
+  await expect(sidebar.locator('[role="dialog"]')).toBeVisible();
 });
 
 // Native side: the service pages are separate views placed by the main process (see grid.spec.ts),

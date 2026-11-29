@@ -140,3 +140,35 @@ export const LanguageBadge = ({ code }: { code: string }) => (
     {code}
   </span>
 );
+
+/** A window with a panel on its left: the sidebar. */
+export const SidebarIcon = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
+    <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" />
+    <path d="M8 3.5v13" />
+  </Icon>
+);
+
+/** A plus sign: add something. */
+export const PlusIcon = () => (
+  <Icon>
+    <path d="M10 4v12M4 10h12" />
+  </Icon>
+);
+
+/** Four cells: the grid layout. */
+export const GridLayoutIcon = () => (
+  <Icon>
+    <rect x="3" y="3" width="6" height="6" rx="1.2" />
+    <rect x="11" y="3" width="6" height="6" rx="1.2" />
+    <rect x="3" y="11" width="6" height="6" rx="1.2" />
+    <rect x="11" y="11" width="6" height="6" rx="1.2" />
+  </Icon>
+);
+
+/** One big cell: the single-account layout. */
+export const SingleLayoutIcon = () => (
+  <Icon>
+    <rect x="3" y="3" width="14" height="14" rx="2" />
+  </Icon>
+);

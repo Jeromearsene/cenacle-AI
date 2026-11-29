@@ -4,6 +4,7 @@ import type { Area, Divider, DropZone, GridNode } from './grid';
 import type { Locale } from './i18n';
 import type { ResourceUsage } from './metrics';
 import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
+import type { SidebarMode } from './sidebar';
 
 export type Layout = 'single' | 'grid';
 
@@ -41,7 +42,7 @@ export interface Bounds {
 
 /** What is written to state.json. */
 export interface PersistedState {
-  version: 5;
+  version: 6;
   accounts: Account[];
   activeId: string;
   layout: Layout;
@@ -58,6 +59,10 @@ export interface PersistedState {
   theme: Theme;
   /** Width of the sidebar (px), dragged by the user; see shared/sidebar.ts for the bounds. */
   sidebarW: number;
+  /** How the sidebar is shown (see shared/sidebar.ts); `sidebarW` is the width of `full`. */
+  sidebarMode: SidebarMode;
+  /** Accelerator that switches the sidebar mode (see shared/shortcuts.ts). */
+  sidebarShortcut: string;
   /** What the usage tracker keeps between launches, by account id (see main/quota.ts). */
   usage: Record<string, SavedUsage>;
 }
@@ -101,8 +106,11 @@ export interface PublicState {
   /** The grid tree (grid mode only) and the area its cells are drawn in. */
   grid: GridNode | null;
   area: Area;
-  /** Width of the sidebar (px); dragging it sends `resizeSidebar` (kept between launches). */
+  /** Width the sidebar takes right now (px): 0 when hidden, the rail's width in `icons` mode. */
   sidebarW: number;
+  sidebarMode: SidebarMode;
+  /** Accelerator that switches the sidebar mode, as written in the application menu. */
+  sidebarShortcut: string;
   /** The window is in full screen (on macOS, the window buttons are then hidden). */
   fullscreen: boolean;
   /** Accounts whose usage limit is close or reached, by account id. */
@@ -113,6 +121,15 @@ export interface PublicState {
    */
   sessions: Record<string, QuotaSession>;
 }
+
+/** The outcome of a shortcut capture (see `MultiApi.captureSidebarShortcut`). */
+export type ShortcutCapture =
+  | { status: 'saved' }
+  | { status: 'cancelled' }
+  /** Not a usable shortcut (for example a letter alone): keep capturing. */
+  | { status: 'invalid' }
+  /** Already used by the application menu: keep capturing. */
+  | { status: 'taken'; shortcut: string };
 
 /** API exposed by the preload as `window.multi`. */
 export interface MultiApi {
@@ -139,6 +156,20 @@ export interface MultiApi {
   resizeSidebar(width: number): Promise<void>;
   /** Resets the sidebar to its default width, with the same glide as `equalizeGrid`. */
   resetSidebar(): Promise<void>;
+  /** Shows the sidebar in this mode (kept between launches). */
+  setSidebarMode(mode: SidebarMode): Promise<void>;
+  /** Goes to the next mode: full, icons, hidden, then full again. */
+  cycleSidebarMode(): Promise<void>;
+  /**
+   * Starts or stops capturing the next key combination as the sidebar shortcut. While capturing,
+   * the menu shortcuts are off (a press must not reload a page or close the window), and the
+   * outcome comes back through `onShortcutCapture`.
+   */
+  captureSidebarShortcut(active: boolean): Promise<void>;
+  /** Restores the default sidebar shortcut. */
+  resetSidebarShortcut(): Promise<void>;
+  /** A key combination was captured: it became the shortcut, or it was refused (and why). */
+  onShortcutCapture(cb: (result: ShortcutCapture) => void): () => void;
   /** True while the interface is dragging or resizing: the service pages are hidden meanwhile. */
   setDragging(active: boolean): Promise<void>;
   setLocale(pref: Locale | 'system'): Promise<void>;

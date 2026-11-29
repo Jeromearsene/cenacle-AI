@@ -1,12 +1,14 @@
 import type { ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { LOCALE_LABELS, LOCALES, type MessageKey } from '../../shared/i18n';
+import type { SidebarMode } from '../../shared/sidebar';
 import type { PublicState, Theme } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { IconButton } from './IconButton';
 import { LanguageBadge, MoonIcon, SunIcon, SystemIcon } from './icons';
 import { SegmentedControl } from './SegmentedControl';
+import { ShortcutField } from './ShortcutField';
 
 // "System" comes first in both groups: it is the default, and the same place in each.
 const THEMES: { value: Theme; label: MessageKey; icon: ComponentType }[] = [
@@ -15,24 +17,63 @@ const THEMES: { value: Theme; label: MessageKey; icon: ComponentType }[] = [
   { value: 'dark', label: 'settings.themeDark', icon: MoonIcon },
 ];
 
-export function Settings({
-  state,
-  openRequest,
+const SIDEBAR_MODES: { value: SidebarMode; label: MessageKey }[] = [
+  { value: 'full', label: 'settings.sidebarFull' },
+  { value: 'icons', label: 'settings.sidebarIcons' },
+  { value: 'hidden', label: 'settings.sidebarHidden' },
+];
+
+/** The button that opens the settings: wide in the full sidebar, a small icon in the rail. */
+export function SettingsButton({
+  variant,
+  open,
+  onToggle,
 }: {
-  state: PublicState;
-  openRequest: number | null;
+  variant: 'bar' | 'icon';
+  open: boolean;
+  onToggle: () => void;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const dialog = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <div id="settings" class="relative mt-2">
+      <button
+        id="settings-button"
+        type="button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-label={t('settings.title')}
+        title={variant === 'icon' ? t('settings.title') : undefined}
+        class={`cursor-pointer border border-line bg-transparent text-muted hover:bg-hover hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${variant === 'icon' ? 'grid size-10 place-items-center rounded-[10px] border-0 p-0 text-[16px]' : 'h-8 w-full rounded-[7px]'}`}
+        onClick={onToggle}
+      >
+        {variant === 'icon' ? (
+          <span aria-hidden="true">⚙</span>
+        ) : (
+          <>
+            <span aria-hidden="true">⚙</span> {t('settings.title')}
+          </>
+        )}
+      </button>
+    </div>
+  );
+}
 
-  // ⌘, / Ctrl, or the "Settings" menu item (main process): openRequest is null until the first
-  // one, so this never fires on mount, only on an actual request.
-  useEffect(() => {
-    if (openRequest != null) setOpen(true);
-  }, [openRequest]);
+/**
+ * The settings dialog. It is mounted once, by the app, whatever the sidebar looks like: changing
+ * the sidebar mode from here swaps the sidebar for another one, and must not close the dialog.
+ * ⌘, / Ctrl+, (and the menu) open it even when there is no button on screen.
+ */
+export function Settings({
+  state,
+  open,
+  onClose,
+}: {
+  state: PublicState;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const dialog = useRef<HTMLDivElement>(null);
 
   // The service pages are WebContentsViews, native layers the main process stacks above this
   // window's own page (see main/index.ts), so this dialog can only ever appear to cover them if
@@ -52,12 +93,12 @@ export function Settings({
     // "Outside" means outside the panel itself: the backdrop behind it (and, incidentally, the
     // gear button, which already toggles via its own onClick) both count as outside.
     const onClick = (e: MouseEvent) => {
-      if (!dialog.current?.contains(e.target as Node)) setOpen(false);
+      if (!dialog.current?.contains(e.target as Node)) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setOpen(false);
-        button.current?.focus();
+        onClose();
+        document.getElementById('settings-button')?.focus();
         return;
       }
       // Keep Tab inside the open panel: nothing behind it should be reachable while it's shown,
@@ -83,70 +124,63 @@ export function Settings({
       document.removeEventListener('click', onClick);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, onClose]);
 
+  if (!open) return null;
+  // Full-window backdrop: a big, centered dialog (⌘, is a "stop and configure the app" moment, not
+  // a quick tweak), closer to VS Code's or Discord's preferences than to the small anchored
+  // popover this used to be.
   return (
-    <div ref={wrap} id="settings" class="relative mt-2">
-      <button
-        ref={button}
-        type="button"
-        aria-haspopup="true"
-        aria-expanded={open}
-        aria-label={t('settings.title')}
-        class="h-8 w-full cursor-pointer rounded-[7px] border border-line bg-transparent text-muted hover:bg-hover hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
-        onClick={() => setOpen((v) => !v)}
+    <div
+      data-testid="settings-backdrop"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-6"
+    >
+      <div
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-heading"
+        class="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-line bg-bg shadow-2xl"
       >
-        <span aria-hidden="true">⚙</span> {t('settings.title')}
-      </button>
-      {open && (
-        // Full-window backdrop: a big, centered dialog (⌘, is a "stop and configure the app"
-        // moment, not a quick tweak), closer to VS Code's or Discord's preferences than to the
-        // small anchored popover this used to be.
-        <div
-          data-testid="settings-backdrop"
-          class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-6"
-        >
-          <div
-            ref={dialog}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="settings-heading"
-            class="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-line bg-bg shadow-2xl"
-          >
-            <div class="flex items-center justify-between border-b border-line px-5 py-4">
-              <h2 id="settings-heading" class="text-[15px] font-semibold text-ink">
-                {t('settings.title')}
-              </h2>
-              <IconButton label={t('settings.close')} glyph="✕" onClick={() => setOpen(false)} />
-            </div>
-            <div class="flex flex-col gap-6 overflow-y-auto p-5">
-              <SegmentedControl
-                label={t('settings.language')}
-                value={state.localeOverride ?? 'system'}
-                options={[
-                  { value: 'system', label: t('settings.system'), icon: <SystemIcon /> },
-                  ...LOCALES.map((l) => ({
-                    value: l,
-                    label: LOCALE_LABELS[l],
-                    icon: <LanguageBadge code={l} />,
-                  })),
-                ]}
-                onChange={(pref) => void api.setLocale(pref)}
-              />
-              <SegmentedControl
-                label={t('settings.theme')}
-                value={state.theme}
-                options={THEMES.map(({ value, label, icon: Glyph }) => ({
-                  value,
-                  label: t(label),
-                  icon: <Glyph />,
-                }))}
-                onChange={(pref) => void api.setTheme(pref)}
-              />
-            </div>
-          </div>
+        <div class="flex items-center justify-between border-b border-line px-5 py-4">
+          <h2 id="settings-heading" class="text-[15px] font-semibold text-ink">
+            {t('settings.title')}
+          </h2>
+          <IconButton label={t('settings.close')} glyph="✕" onClick={onClose} />
         </div>
-      )}
+        <div class="flex flex-col gap-6 overflow-y-auto p-5">
+          <SegmentedControl
+            label={t('settings.language')}
+            value={state.localeOverride ?? 'system'}
+            options={[
+              { value: 'system', label: t('settings.system'), icon: <SystemIcon /> },
+              ...LOCALES.map((l) => ({
+                value: l,
+                label: LOCALE_LABELS[l],
+                icon: <LanguageBadge code={l} />,
+              })),
+            ]}
+            onChange={(pref) => void api.setLocale(pref)}
+          />
+          <SegmentedControl
+            label={t('settings.theme')}
+            value={state.theme}
+            options={THEMES.map(({ value, label, icon: Glyph }) => ({
+              value,
+              label: t(label),
+              icon: <Glyph />,
+            }))}
+            onChange={(pref) => void api.setTheme(pref)}
+          />
+          <SegmentedControl
+            label={t('settings.sidebar')}
+            value={state.sidebarMode}
+            options={SIDEBAR_MODES.map(({ value, label }) => ({ value, label: t(label) }))}
+            onChange={(mode) => void api.setSidebarMode(mode)}
+          />
+          <ShortcutField accelerator={state.sidebarShortcut} />
+        </div>
+      </div>
     </div>
   );
 }

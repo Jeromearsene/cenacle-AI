@@ -1,5 +1,15 @@
 # cenacle-ai
 
+## 0.11.0
+
+### Minor Changes
+
+- [#74](https://github.com/Jeromearsene/cenacle-AI/pull/74) [`a6613ff`](https://github.com/Jeromearsene/cenacle-AI/commit/a6613ff6e8a7528fbc79885990b9614a616758f5) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Show when a Claude account's usage window will reset, even when the page does not say. After a limit is reset, the first message sent opens a new 5-hour window: the sidebar and the grid headers show the estimated reset time, the time left and a hatched bar. The exact time read from the page replaces the estimate when it appears.
+
+### Patch Changes
+
+- [#75](https://github.com/Jeromearsene/cenacle-AI/pull/75) [`3e891f4`](https://github.com/Jeromearsene/cenacle-AI/commit/3e891f43e1586da52f973542042e6e7c0c77aa0f) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Keep the estimated reset time of a Claude account when the app is closed and opened again. A window that ended, or a limit that was reset, while the app was closed is known too, so the first message sent after it still opens the next window.
+
 ## 0.10.1
 
 ### Patch Changes

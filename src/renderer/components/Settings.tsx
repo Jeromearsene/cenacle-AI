@@ -1,5 +1,5 @@
 import type { ComponentType } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { LOCALE_LABELS, LOCALES, type MessageKey } from '../../shared/i18n';
 import type { SidebarMode } from '../../shared/sidebar';
 import type { PublicState, Theme } from '../../shared/types';

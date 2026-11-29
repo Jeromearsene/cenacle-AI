@@ -29,7 +29,7 @@ Sur macOS, ⌘ est la touche Commande ; sous Windows et Linux, utilise Ctrl à l
 | ⌘1 … ⌘9 / Ctrl+1 … 9    | Aller au compte n                       |
 | Ctrl+Tab / Ctrl+Maj+Tab | Compte suivant / précédent              |
 | ⌘Maj+L / Ctrl+Maj+L     | Basculer un seul / grille               |
-| ⌘Maj+B / Ctrl+Maj+B     | Changer le mode de la barre latérale (modifiable dans les paramètres) |
+| ⌘Maj+B / Ctrl+Maj+B     | Changer le mode de la barre latérale    |
 | ⌘R / Ctrl+R             | Recharger le compte actif               |
 | ⌘+ ⌘- ⌘0 / Ctrl+ + - 0  | Zoom du compte actif                    |
 | ⌘⌥I / Ctrl+Alt+I        | Outils de développement du compte actif |

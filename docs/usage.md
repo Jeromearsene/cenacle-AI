@@ -30,7 +30,7 @@ On macOS ⌘ is the Command key; on Windows and Linux use Ctrl instead.
 | ⌘1 … ⌘9 / Ctrl+1 … 9      | Go to account n                       |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous account               |
 | ⌘⇧L / Ctrl+Shift+L        | Toggle single / grid                  |
-| ⌘⇧B / Ctrl+Shift+B        | Switch the sidebar mode (can be changed in Settings) |
+| ⌘⇧B / Ctrl+Shift+B        | Cycle the sidebar mode                |
 | ⌘R / Ctrl+R               | Reload the active account             |
 | ⌘+ ⌘- ⌘0 / Ctrl+ + - 0    | Zoom the active account               |
 | ⌘⌥I / Ctrl+Alt+I          | Developer tools of the active account |

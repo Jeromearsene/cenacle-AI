@@ -45,6 +45,8 @@ test.describe('send requests capture', () => {
       type: 'text/event-stream',
     });
     expect(countRecognized(kept)).toBe(1);
+    log.clear();
+    expect(log.list()).toEqual([]);
   });
 
   test('the report names the origin, the type of each answer and the message', () => {
@@ -103,7 +105,7 @@ test.describe('View → Development → Capture send requests', () => {
     // Nothing sent yet: the tool says so.
     await trigger(app);
     await expect.poll(async () => (await shown(app)).length).toBe(1);
-    expect((await shown(app))[0]).toContain('No POST request seen yet');
+    expect((await shown(app))[0]).toContain('No POST request seen');
 
     const send = (path: string) =>
       evalIn<number>(
@@ -117,7 +119,7 @@ test.describe('View → Development → Capture send requests', () => {
     await trigger(app);
     await expect.poll(async () => (await shown(app)).length).toBe(2);
     const detail = (await shown(app))[1] as string;
-    expect(detail).toContain('2 POST requests, 1 taken for a message sent');
+    expect(detail).toContain('2 POST requests since the last capture, 1 taken for a message sent');
 
     const report = await app.evaluate(({ clipboard }) => clipboard.readText());
     expect(report).toContain('POST /api/organizations/o1/chat_conversations/c1/title');
@@ -129,5 +131,10 @@ test.describe('View → Development → Capture send requests', () => {
 
     const file = detail.split('\n').pop() as string;
     expect(fs.readFileSync(file, 'utf8')).toBe(report);
+
+    // A capture only covers what happened since the previous one.
+    await trigger(app);
+    await expect.poll(async () => (await shown(app)).length).toBe(3);
+    expect((await shown(app))[2]).toContain('No POST request seen');
   });
 });

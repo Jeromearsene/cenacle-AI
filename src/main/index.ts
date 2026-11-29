@@ -1028,8 +1028,8 @@ async function captureSearchDom(): Promise<void> {
 }
 
 // View → Development → Capture send requests (dev builds only, see send-capture.ts): lists the POST
-// requests the active account's page made and which of them were taken for a message sent, copies
-// the list to the clipboard and saves it next to state.json.
+// requests the active account's page made since the last capture and which of them were taken for
+// a message sent, copies the list to the clipboard and saves it next to state.json.
 async function captureSendRequests(): Promise<void> {
   const acc = findAccount(state.activeId);
   const info = async (detail: string) => {
@@ -1053,6 +1053,8 @@ async function captureSendRequests(): Promise<void> {
   const file = path.join(dir, `${acc.provider}-${Date.now()}.txt`);
   fs.writeFileSync(file, report, 'utf8');
   clipboard.writeText(report);
+  // The next capture only covers what happens from now on, not what this one already showed.
+  log.clear();
   const recognized = countRecognized(requests);
   await info(
     t(recognized > 0 ? 'sendCapture.found' : 'sendCapture.notFound', {

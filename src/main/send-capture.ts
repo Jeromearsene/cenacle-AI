@@ -27,6 +27,8 @@ export interface LoggedRequest {
 export interface RequestLog {
   add(request: RequestInfo, recognized: boolean, at: number): void;
   list(): LoggedRequest[];
+  /** Forgets what was seen: the next capture only covers what happens from now on. */
+  clear(): void;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -50,7 +52,7 @@ export function maskPath(url: string): string {
     .join('/');
 }
 
-/** The last POST requests of a page, oldest dropped first. */
+/** The last POST requests of a page since the log was last cleared, oldest dropped first. */
 export function createRequestLog(limit = 40): RequestLog {
   const requests: LoggedRequest[] = [];
   return {
@@ -66,6 +68,9 @@ export function createRequestLog(limit = 40): RequestLog {
       if (requests.length > limit) requests.shift();
     },
     list: () => [...requests],
+    clear: () => {
+      requests.length = 0;
+    },
   };
 }
 

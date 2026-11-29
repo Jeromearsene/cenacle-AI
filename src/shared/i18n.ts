@@ -153,9 +153,9 @@ const en = {
   'sendCapture.title': 'Send requests capture',
   'sendCapture.noAccount': 'No account page to capture.',
   'sendCapture.none':
-    'No POST request seen yet in this account’s page (only the requests made since it was opened are kept). Send a message from the page, then try again.',
+    'No POST request seen in this account’s page since the last capture (or since it was opened). Send a message from the page, then try again.',
   'sendCapture.found':
-    '{count} POST requests, {recognized} taken for a message sent.\n\nThe list is copied to the clipboard, and saved to:\n{path}',
+    '{count} POST requests since the last capture, {recognized} taken for a message sent.\n\nThe list is copied to the clipboard, and saved to:\n{path}',
   'sendCapture.notFound':
     '{count} POST requests, none taken for a message sent: the way the service takes a message has probably changed. Paste the list in the chat to adjust `sentMessage` in providers.ts.\n\nThe list is copied to the clipboard, and saved to:\n{path}',
 } as const;
@@ -293,9 +293,9 @@ const fr: Record<MessageKey, string> = {
   'sendCapture.title': 'Capture des requêtes d’envoi',
   'sendCapture.noAccount': 'Aucune page de compte à capturer.',
   'sendCapture.none':
-    'Aucune requête POST vue pour l’instant dans la page de ce compte (seules celles faites depuis son ouverture sont gardées). Envoie un message depuis la page, puis réessaie.',
+    'Aucune requête POST vue dans la page de ce compte depuis la dernière capture (ou depuis son ouverture). Envoie un message depuis la page, puis réessaie.',
   'sendCapture.found':
-    '{count} requêtes POST, {recognized} prises pour un message envoyé.\n\nLa liste est copiée dans le presse-papiers, et enregistrée dans :\n{path}',
+    '{count} requêtes POST depuis la dernière capture, {recognized} prises pour un message envoyé.\n\nLa liste est copiée dans le presse-papiers, et enregistrée dans :\n{path}',
   'sendCapture.notFound':
     '{count} requêtes POST, aucune prise pour un message envoyé : la façon dont le service reçoit un message a sans doute changé. Colle la liste dans le chat pour ajuster `sentMessage` dans providers.ts.\n\nLa liste est copiée dans le presse-papiers, et enregistrée dans :\n{path}',
 };

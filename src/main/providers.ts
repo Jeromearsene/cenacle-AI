@@ -10,12 +10,16 @@
 // usageBanner (optional): the service shows a usage-limit banner in its page that Cénacle can
 // read (see quota.ts). Only Claude for now.
 //
-// sentMessagePath (optional): the path of the request the page makes to send a message. Cénacle
-// only looks at the request (its method, its address and whether it was accepted), never at what
-// it carries, to tell when a usage window opens (see sent-message.ts). Only Claude for now.
+// sentMessage (optional): how the request the page makes to send a message looks like. Cénacle
+// only looks at the request (its method, its address, whether it was accepted and the type of the
+// answer), never at what it carries, to tell when a usage window opens (see sent-message.ts).
+// `path` matches the requests of one conversation, `type` is the type of the streamed answer to a
+// message. Only Claude for now.
 //
 // authHosts (optional): sign-in domains specific to the service, in addition to the common
 // identity providers (Google, Microsoft, Apple) already known to every service.
+
+import type { SentMessageShape } from './sent-message';
 
 export interface Provider {
   id: string;
@@ -24,7 +28,7 @@ export interface Provider {
   ua: 'clean' | 'native';
   authHosts?: string[];
   usageBanner?: boolean;
-  sentMessagePath?: RegExp;
+  sentMessage?: SentMessageShape;
 }
 
 export const PROVIDERS: Record<string, Provider> = {
@@ -34,9 +38,12 @@ export const PROVIDERS: Record<string, Provider> = {
     url: 'https://claude.ai/',
     ua: 'clean',
     usageBanner: true,
-    // POST /api/organizations/{id}/chat_conversations/{id}/completion (or retry_completion)
-    sentMessagePath:
-      /^\/api\/organizations\/[^/]+\/chat_conversations\/[^/]+\/(?:retry_)?completion$/,
+    // A message is a POST in a conversation, answered by a server-sent events stream. The route
+    // as the web client calls it today is .../chat_conversations/{id}/completion.
+    sentMessage: {
+      path: /^\/api\/organizations\/[^/]+\/chat_conversations\/[^/]+\/[^/]+$/,
+      type: 'text/event-stream',
+    },
   },
   chatgpt: {
     id: 'chatgpt',

@@ -3,7 +3,7 @@ import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { useNow } from '../use-now';
 import { IconButton } from './IconButton';
-import { GripIcon } from './icons';
+import { GripIcon, SidebarIcon } from './icons';
 import {
   QuotaBar,
   QuotaPill,
@@ -47,6 +47,10 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
         const titleBar = isMac && r.y === 0;
         const windowDrag = titleBar ? '[-webkit-app-region:drag]' : '';
         const headerDrag = editable && !titleBar;
+        // With the sidebar hidden the top left cell starts at the window's edge: it holds the
+        // button that brings the sidebar back, and on macOS it leaves room for the window buttons.
+        const corner = state.sidebarMode === 'hidden' && r.x === 0 && r.y === 0;
+        const windowButtons = corner && isMac && !state.fullscreen;
         return (
           <div
             key={r.id}
@@ -67,12 +71,24 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
               width: `${r.width}px`,
               height: `${r.headerH}px`,
               boxShadow: current ? `inset 0 -2px 0 ${acc.color}` : undefined,
+              paddingLeft: windowButtons ? '84px' : undefined,
             }}
           >
             {quota && (
               <span
                 class={`pointer-events-none absolute inset-0 ${toneClasses(quota, now).tint}`}
               />
+            )}
+            {corner && (
+              <button
+                type="button"
+                title={t('sidebar.toFull')}
+                aria-label={t('sidebar.toFull')}
+                class="sidebar-mode grid size-[22px] flex-none cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-muted [-webkit-app-region:no-drag] hover:bg-active hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+                onClick={() => void api.cycleSidebarMode()}
+              >
+                <SidebarIcon />
+              </button>
             )}
             {editable && (
               <button

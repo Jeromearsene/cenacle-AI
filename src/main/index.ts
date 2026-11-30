@@ -43,13 +43,33 @@ import {
   resizeSplit,
   syncGrid,
 } from '../shared/grid';
-import { isLocale, type Locale, resolveLocale, type Translate, translator } from '../shared/i18n';
+import {
+  isLocale,
+  type Locale,
+  type MessageKey,
+  resolveLocale,
+  type Translate,
+  translator,
+} from '../shared/i18n';
 import { isId } from '../shared/id';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
 import { activeFilter } from '../shared/provider-view';
 import type { QuotaInfo } from '../shared/quota';
-import { MAX_ACCOUNT_SHORTCUTS } from '../shared/shortcuts';
-import { clampSidebarW, SIDEBAR_DEFAULT_W } from '../shared/sidebar';
+import {
+  acceleratorFromChord,
+  DEFAULT_SIDEBAR_SHORTCUT,
+  formatAccelerator,
+  MAX_ACCOUNT_SHORTCUTS,
+  reservedAccelerators,
+} from '../shared/shortcuts';
+import {
+  clampSidebarW,
+  isSidebarMode,
+  nextSidebarMode,
+  SIDEBAR_DEFAULT_W,
+  type SidebarMode,
+  sidebarWidthFor,
+} from '../shared/sidebar';
 import {
   type Account,
   isTheme,
@@ -57,6 +77,7 @@ import {
   type PersistedState,
   type PublicState,
   type Rect,
+  type ShortcutCapture,
 } from '../shared/types';
 import { dotDataUrl, identityArgument } from './account-notifications';
 import { attachContextMenu } from './context-menu';
@@ -178,6 +199,9 @@ let dragging = false;
 // "centered") can never paint over them on its own. Hiding them is the only way a dialog in the
 // window's own page can appear to cover the whole window.
 let settingsOpen = false;
+// True while the Settings dialog waits for the next key combination to make it the sidebar
+// shortcut: every key press is then taken by `captureShortcut` instead of the menu or the page.
+let capturingShortcut = false;
 let saveTimer: NodeJS.Timeout | null = null;
 // Accounts that raised a notification nobody has looked at yet (see unread.ts).
 const unread = createUnread(onUnreadChange);
@@ -564,10 +588,14 @@ function activeContents(): WebContents | null {
 
 // ------------------------------------------------------------------ layout
 
+/** What the sidebar takes of the window now: its dragged width, the icon rail's, or nothing. */
+const sidebarWidth = (): number => sidebarWidthFor(state.sidebarMode, state.sidebarW);
+
 /** Where the cells are drawn: the window minus the sidebar. */
 function contentArea(w: BrowserWindow): Area {
   const [width = 0, height = 0] = w.getContentSize();
-  return { x: state.sidebarW, y: 0, width: Math.max(0, width - state.sidebarW), height };
+  const sidebar = sidebarWidth();
+  return { x: sidebar, y: 0, width: Math.max(0, width - sidebar), height };
 }
 
 /** Same as `contentArea`, but measured against `displaySidebarW`: what the interface should draw
@@ -706,11 +734,11 @@ function applyLayout({ animate = false } = {}): void {
   const target = computeRects(win);
   stopTween();
   if (animate && !dragging && from.length > 0 && animationsEnabled()) {
-    startTween(from, target, fromSidebarW, state.sidebarW);
+    startTween(from, target, fromSidebarW, sidebarWidth());
     return;
   }
   ({ rects, dividers } = target);
-  displaySidebarW = state.sidebarW;
+  displaySidebarW = sidebarWidth();
   // While dragging, the pages stay hidden and are not moved: they are placed once at the end.
   if (!dragging) placeViews(rects);
 }
@@ -740,6 +768,8 @@ function publicState(): PublicState {
         ? displayArea(win)
         : { x: displaySidebarW, y: 0, width: 0, height: 0 },
     sidebarW: displaySidebarW,
+    sidebarMode: state.sidebarMode,
+    sidebarShortcut: state.sidebarShortcut,
     fullscreen: win && !win.isDestroyed() ? win.isFullScreen() : false,
     quotas: quota.snapshot(),
     sessions: quota.sessions(),
@@ -876,7 +906,8 @@ function resizeGrid(path: number[], index: number, size: number): void {
 
 /** Resizes the sidebar; the content area (and so the grid) follows immediately. */
 function resizeSidebar(width: number): void {
-  if (!win || win.isDestroyed()) return;
+  // Only the full sidebar has a handle: the rail has a fixed width.
+  if (!win || win.isDestroyed() || state.sidebarMode !== 'full') return;
   const next = clampSidebarW(width);
   if (next === state.sidebarW) return;
   state.sidebarW = next;
@@ -889,9 +920,73 @@ function resizeSidebar(width: number): void {
 /** Resets the sidebar to its default width, gliding there the way "double-click to equalize"
  * does for a grid divider (a one-shot action, unlike the continuous `resizeSidebar` above). */
 function resetSidebar(): void {
-  if (state.sidebarW === SIDEBAR_DEFAULT_W) return;
+  if (state.sidebarMode !== 'full' || state.sidebarW === SIDEBAR_DEFAULT_W) return;
   state.sidebarW = SIDEBAR_DEFAULT_W;
   refresh({ animate: true });
+}
+
+/** Vertical place of the macOS window buttons: centered in the full sidebar's 40 px header, or
+ * in the 32 px bar the other modes put there (the icon rail's top, the cell header). */
+const trafficLightY = (): number => (state.sidebarMode === 'full' ? 14 : 10);
+
+/** Shows the sidebar in `mode`; the cells take the room it leaves, or gives back. */
+function setSidebarMode(mode: unknown): void {
+  if (!isSidebarMode(mode) || mode === state.sidebarMode) return;
+  state.sidebarMode = mode;
+  if (isMac && win && !win.isDestroyed()) {
+    win.setWindowButtonPosition({ x: 14, y: trafficLightY() });
+  }
+  refresh();
+}
+
+function cycleSidebarMode(): void {
+  setSidebarMode(nextSidebarMode(state.sidebarMode));
+}
+
+function setSidebarShortcut(accelerator: string): void {
+  state.sidebarShortcut = accelerator;
+  // The menu holds the accelerator, so it is rebuilt; the pages do not move.
+  refresh({ relayout: false });
+}
+
+function sendShortcutCapture(result: ShortcutCapture): void {
+  if (win && !win.isDestroyed()) win.webContents.send('shortcut-capture', result);
+}
+
+function setCapturingShortcut(active: boolean): void {
+  capturingShortcut = active;
+}
+
+const MODIFIER_ONLY_CODE = /^(Control|Shift|Alt|Meta|OS)(Left|Right)$/;
+
+/** A key press while the Settings dialog captures the sidebar shortcut (`capturingShortcut`). */
+function captureShortcut(input: Electron.Input): void {
+  if (input.isAutoRepeat || MODIFIER_ONLY_CODE.test(input.code)) return;
+  const bare = !input.control && !input.meta && !input.alt && !input.shift;
+  if (input.code === 'Escape' && bare) {
+    capturingShortcut = false;
+    sendShortcutCapture({ status: 'cancelled' });
+    return;
+  }
+  const accelerator = acceleratorFromChord(
+    {
+      code: input.code,
+      ctrl: input.control,
+      meta: input.meta,
+      alt: input.alt,
+      shift: input.shift,
+    },
+    isMac
+  );
+  if (!accelerator) {
+    sendShortcutCapture({ status: 'invalid' });
+  } else if (reservedAccelerators(isMac).has(accelerator)) {
+    sendShortcutCapture({ status: 'taken', shortcut: formatAccelerator(accelerator, isMac) });
+  } else {
+    capturingShortcut = false;
+    setSidebarShortcut(accelerator);
+    sendShortcutCapture({ status: 'saved' });
+  }
 }
 
 /** A reloaded or crashed interface cannot finish its drag: show the pages again. */
@@ -1247,10 +1342,23 @@ handle('sidebar:reset', () => resetSidebar());
 handle('settings:setLocale', (pref) => setLocaleOverride(pref));
 handle('settings:setTheme', (pref) => setTheme(pref));
 handle('settings:setOpen', (open) => setSettingsOpen(open === true));
+handle('sidebar:setMode', (mode) => setSidebarMode(mode));
+handle('sidebar:cycle', () => cycleSidebarMode());
+handle('settings:captureShortcut', (active) => setCapturingShortcut(active === true));
+handle('settings:resetShortcut', () => {
+  setCapturingShortcut(false);
+  setSidebarShortcut(DEFAULT_SIDEBAR_SHORTCUT);
+});
 handle('account:reload', (id) => isId(id) && reloadAccount(id));
 handle('resource-usage:get', () => resourceUsage());
 
 // ------------------------------------------------------------------ menu
+
+const SIDEBAR_MODE_LABELS: Record<SidebarMode, MessageKey> = {
+  full: 'menu.sidebarFull',
+  icons: 'menu.sidebarIcons',
+  hidden: 'menu.sidebarHidden',
+};
 
 function buildMenu(): void {
   const accountItems: MenuItemConstructorOptions[] = state.accounts
@@ -1339,6 +1447,26 @@ function buildMenu(): void {
           label: state.layout === 'grid' ? t('menu.showSingle') : t('menu.showGrid'),
           accelerator: 'CmdOrCtrl+Shift+L',
           click: () => setLayout(state.layout === 'grid' ? 'single' : 'grid'),
+        },
+        {
+          label: t('menu.sidebar'),
+          submenu: [
+            ...(['full', 'icons', 'hidden'] as const).map(
+              (mode): MenuItemConstructorOptions => ({
+                label: t(SIDEBAR_MODE_LABELS[mode]),
+                type: 'radio',
+                checked: state.sidebarMode === mode,
+                click: () => setSidebarMode(mode),
+              })
+            ),
+            { type: 'separator' },
+            {
+              id: 'cycle-sidebar',
+              label: t('menu.cycleSidebar'),
+              accelerator: state.sidebarShortcut,
+              click: cycleSidebarMode,
+            },
+          ],
         },
         {
           label: t('menu.equalizeGrid'),
@@ -1432,7 +1560,7 @@ function createWindow(): void {
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? BG_DARK : BG_LIGHT,
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
-    trafficLightPosition: { x: 14, y: 14 },
+    trafficLightPosition: { x: 14, y: trafficLightY() },
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -1453,7 +1581,20 @@ function createWindow(): void {
   w.webContents.on('will-navigate', (e) => e.preventDefault());
   w.on('page-title-updated', (e) => e.preventDefault());
   trackShortcutHint(w.webContents);
-  w.on('blur', () => shortcutHint.reset());
+  // Capturing a new sidebar shortcut: preventDefault keeps the key away from the menu shortcuts
+  // (⌘R must not reload a page, ⌘W must not close the window) as well as from the page.
+  w.webContents.on('before-input-event', (event, input) => {
+    if (!capturingShortcut || input.type !== 'keyDown') return;
+    event.preventDefault();
+    captureShortcut(input);
+  });
+  w.on('blur', () => {
+    shortcutHint.reset();
+    if (capturingShortcut) {
+      capturingShortcut = false;
+      sendShortcutCapture({ status: 'cancelled' });
+    }
+  });
   // Coming back to the app: the account on screen counts as seen.
   w.on('focus', () => {
     if (views.get(state.activeId)?.getVisible()) unread.clear(state.activeId);

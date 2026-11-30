@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { translator } from '../shared/i18n';
 import { accountShortcutLabel } from '../shared/shortcuts';
 import { CellHeaders } from './components/CellHeaders';
 import { GridOverlay } from './components/GridOverlay';
+import { Settings } from './components/Settings';
 import { Sidebar } from './components/Sidebar';
+import { SidebarRail } from './components/SidebarRail';
 import { I18nProvider } from './i18n';
 import { useAccountDrag, useDividerDrag, useDragCursor, useSidebarDrag } from './use-grid-drag';
 import {
@@ -34,8 +36,23 @@ export function App() {
           : null
   );
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  useRenameRequest(useCallback((id: string) => setRenamingId(id), []));
+  // Only the full sidebar has a name field: a request made without it is dropped.
+  const fullSidebar = useRef(true);
+  fullSidebar.current = state?.sidebarMode === 'full';
+  useRenameRequest(
+    useCallback((id: string) => {
+      if (fullSidebar.current) setRenamingId(id);
+    }, [])
+  );
+  // The settings dialog belongs to the app, not to a sidebar: it stays open when the sidebar
+  // changes mode, and ⌘, / Ctrl+, / the menu open it even when the sidebar is hidden.
   const openSettingsRequest = useOpenSettingsRequest();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const toggleSettings = useCallback(() => setSettingsOpen((open) => !open), []);
+  useEffect(() => {
+    if (openSettingsRequest != null) setSettingsOpen(true);
+  }, [openSettingsRequest]);
 
   useEffect(() => {
     if (state) document.title = state.appName;
@@ -66,19 +83,33 @@ export function App() {
 
   return (
     <I18nProvider value={translator(state.locale)}>
-      <Sidebar
-        state={state}
-        isMac={isMac}
-        renamingId={renamingId}
-        setRenamingId={setRenamingId}
-        providerLabel={providerLabel}
-        shortcutOf={shortcutOf}
-        onDragStart={(id, e) => startAccountDrag(id, e, true)}
-        drag={drag}
-        openSettingsRequest={openSettingsRequest}
-        onResizeStart={startSidebarDrag}
-        resizing={resizingSidebar}
-      />
+      {state.sidebarMode === 'full' && (
+        <Sidebar
+          state={state}
+          isMac={isMac}
+          renamingId={renamingId}
+          setRenamingId={setRenamingId}
+          providerLabel={providerLabel}
+          shortcutOf={shortcutOf}
+          onDragStart={(id, e) => startAccountDrag(id, e, true)}
+          drag={drag}
+          settingsOpen={settingsOpen}
+          onToggleSettings={toggleSettings}
+          onResizeStart={startSidebarDrag}
+          resizing={resizingSidebar}
+        />
+      )}
+      {state.sidebarMode === 'icons' && (
+        <SidebarRail
+          state={state}
+          providerLabel={providerLabel}
+          shortcutOf={shortcutOf}
+          onDragStart={(id, e) => startAccountDrag(id, e, true)}
+          drag={drag}
+          settingsOpen={settingsOpen}
+          onToggleSettings={toggleSettings}
+        />
+      )}
       <CellHeaders
         state={state}
         isMac={isMac}
@@ -87,6 +118,7 @@ export function App() {
         onDragStart={startAccountDrag}
       />
       <GridOverlay state={state} drag={drag} resizing={resizing} onDividerDown={startDividerDrag} />
+      <Settings state={state} open={settingsOpen} onClose={closeSettings} />
     </I18nProvider>
   );
 }

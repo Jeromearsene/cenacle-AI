@@ -6,7 +6,7 @@ import { addAccount, expect, test } from './fixtures';
 // exactly what changes.
 async function openSettings(sidebar: Page) {
   await sidebar.locator('#settings > button').click();
-  return sidebar.locator('#settings [role="dialog"]');
+  return sidebar.locator('[role="dialog"]');
 }
 
 test('System is selected by default for both language and theme', async ({ launch }) => {
@@ -41,9 +41,9 @@ test('closes on Escape and on an outside click', async ({ launch }) => {
 
 test('Tab stays inside the open panel', async ({ launch }) => {
   // Only the selected radio of each group is in the Tab order (roving tabindex), so with the
-  // defaults that's three stops: Language/System, Theme/System, then the close button. Opening
-  // focuses the first setting directly, not the close button, even though it comes first in the
-  // DOM.
+  // defaults that's: Language/System, Theme/System, Sidebar/Full, the shortcut's Change button,
+  // and the close button, which comes first in the DOM. Opening focuses the first setting
+  // directly, not the close button.
   const { sidebar } = await launch();
   const panel = await openSettings(sidebar);
   const languageSystem = panel.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', {
@@ -52,20 +52,30 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   const themeSystem = panel.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', {
     name: 'System',
   });
+  const sidebarFull = panel.getByRole('radiogroup', { name: 'Sidebar' }).getByRole('radio', {
+    name: 'Full',
+  });
+  const change = panel.getByRole('button', { name: 'Change' });
   const close = panel.getByRole('button', { name: 'Close' });
   await expect(languageSystem).toBeFocused();
 
   await sidebar.keyboard.press('Tab');
   await expect(themeSystem).toBeFocused();
   await sidebar.keyboard.press('Tab');
+  await expect(sidebarFull).toBeFocused();
+  await sidebar.keyboard.press('Tab');
+  await expect(change).toBeFocused();
+  // Wraps to the first stop in the DOM (the close button) instead of leaving the dialog.
+  await sidebar.keyboard.press('Tab');
   await expect(close).toBeFocused();
-  // Wraps back to the first stop instead of leaving the dialog.
   await sidebar.keyboard.press('Tab');
   await expect(languageSystem).toBeFocused();
 
   // Same the other way around.
   await sidebar.keyboard.press('Shift+Tab');
   await expect(close).toBeFocused();
+  await sidebar.keyboard.press('Shift+Tab');
+  await expect(change).toBeFocused();
 });
 
 test('arrow keys move the selection within a group', async ({ launch }) => {
@@ -241,7 +251,7 @@ test('reachable from the application menu, under ⌘, / Ctrl,', async ({ launch 
       if (hit) hit.click();
     }
   });
-  await expect(sidebar.locator('#settings [role="dialog"]')).toBeVisible();
+  await expect(sidebar.locator('[role="dialog"]')).toBeVisible();
 });
 
 // Native side: the service pages are separate views placed by the main process (see grid.spec.ts),

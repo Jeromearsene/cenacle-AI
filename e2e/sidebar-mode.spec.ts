@@ -1,0 +1,304 @@
+import type { ElectronApplication, Page } from '@playwright/test';
+import { defaultState, parseSidebarShortcut, parseState } from '../src/main/state';
+import {
+  acceleratorFromChord,
+  DEFAULT_SIDEBAR_SHORTCUT,
+  formatAccelerator,
+  isAccelerator,
+  type KeyChord,
+  reservedAccelerators,
+} from '../src/shared/shortcuts';
+import {
+  isSidebarMode,
+  nextSidebarMode,
+  SIDEBAR_DEFAULT_W,
+  SIDEBAR_ICONS_W,
+  sidebarWidthFor,
+} from '../src/shared/sidebar';
+import { expect, test } from './fixtures';
+
+const chord = (code: string, keys: Partial<KeyChord> = {}): KeyChord => ({
+  code,
+  ctrl: false,
+  meta: false,
+  alt: false,
+  shift: false,
+  ...keys,
+});
+
+test.describe('sidebar modes (pure logic)', () => {
+  test('the shortcut goes full → icons → hidden → full', () => {
+    expect(nextSidebarMode('full')).toBe('icons');
+    expect(nextSidebarMode('icons')).toBe('hidden');
+    expect(nextSidebarMode('hidden')).toBe('full');
+  });
+
+  test('each mode takes its own width of the window', () => {
+    expect(sidebarWidthFor('full', 300)).toBe(300);
+    expect(sidebarWidthFor('icons', 300)).toBe(SIDEBAR_ICONS_W);
+    expect(sidebarWidthFor('hidden', 300)).toBe(0);
+    expect(isSidebarMode('icons')).toBe(true);
+    expect(isSidebarMode('wide')).toBe(false);
+  });
+
+  test('a shortcut needs a key and a modifier other than Shift (or a function key)', () => {
+    expect(isAccelerator(DEFAULT_SIDEBAR_SHORTCUT)).toBe(true);
+    expect(isAccelerator('CmdOrCtrl+Alt+Left')).toBe(true);
+    expect(isAccelerator('F6')).toBe(true);
+    expect(isAccelerator('B')).toBe(false);
+    expect(isAccelerator('Shift+B')).toBe(false);
+    expect(isAccelerator('CmdOrCtrl+')).toBe(false);
+    expect(isAccelerator('Shift+CmdOrCtrl+B')).toBe(false); // modifiers out of order
+    expect(isAccelerator('CmdOrCtrl+Hyper')).toBe(false);
+    expect(isAccelerator(42)).toBe(false);
+  });
+
+  test('a key press becomes an accelerator, whatever the keyboard layout', () => {
+    expect(acceleratorFromChord(chord('KeyB', { meta: true, shift: true }), true)).toBe(
+      'CmdOrCtrl+Shift+B'
+    );
+    expect(acceleratorFromChord(chord('KeyB', { ctrl: true, shift: true }), false)).toBe(
+      'CmdOrCtrl+Shift+B'
+    );
+    // on macOS the Control key is its own modifier
+    expect(acceleratorFromChord(chord('Digit1', { ctrl: true, meta: true }), true)).toBe(
+      'CmdOrCtrl+Ctrl+1'
+    );
+    expect(acceleratorFromChord(chord('F6'), false)).toBe('F6');
+    expect(acceleratorFromChord(chord('ArrowLeft', { alt: true, ctrl: true }), false)).toBe(
+      'CmdOrCtrl+Alt+Left'
+    );
+    // not complete yet, or not usable
+    expect(acceleratorFromChord(chord('ShiftLeft', { shift: true }), true)).toBeNull();
+    expect(acceleratorFromChord(chord('KeyB'), true)).toBeNull();
+    expect(acceleratorFromChord(chord('KeyB', { shift: true }), true)).toBeNull();
+    expect(acceleratorFromChord(chord('KeyB', { meta: true }), false)).toBeNull(); // Windows key
+  });
+
+  test('the shortcuts of the application menu are reserved', () => {
+    const mac = reservedAccelerators(true);
+    expect(mac.has('CmdOrCtrl+1')).toBe(true);
+    expect(mac.has('CmdOrCtrl+R')).toBe(true);
+    expect(mac.has('Ctrl+Tab')).toBe(true);
+    expect(mac.has(DEFAULT_SIDEBAR_SHORTCUT)).toBe(false);
+    expect(reservedAccelerators(false).has('CmdOrCtrl+Tab')).toBe(true);
+    expect(reservedAccelerators(false).has('F11')).toBe(true);
+  });
+
+  test('the shortcut is written for the platform', () => {
+    expect(formatAccelerator('CmdOrCtrl+Shift+B', true)).toBe('⌘⇧B');
+    expect(formatAccelerator('CmdOrCtrl+Shift+B', false)).toBe('Ctrl+Shift+B');
+    expect(formatAccelerator('CmdOrCtrl+Alt+Up', true)).toBe('⌘⌥↑');
+    expect(formatAccelerator('CmdOrCtrl+Plus', false)).toBe('Ctrl++');
+  });
+
+  test('a saved state without the new fields opens as before; bad values are dropped', () => {
+    const old = { ...defaultState(), version: 5 } as Record<string, unknown>;
+    old.sidebarMode = undefined;
+    old.sidebarShortcut = undefined;
+    const parsed = parseState(old);
+    expect(parsed.sidebarMode).toBe('full');
+    expect(parsed.sidebarShortcut).toBe(DEFAULT_SIDEBAR_SHORTCUT);
+    expect(parseState({ ...old, sidebarMode: 'icons' }).sidebarMode).toBe('icons');
+    expect(parseState({ ...old, sidebarMode: 'wide' }).sidebarMode).toBe('full');
+    expect(parseSidebarShortcut('CmdOrCtrl+Alt+B')).toBe('CmdOrCtrl+Alt+B');
+    expect(parseSidebarShortcut('B')).toBe(DEFAULT_SIDEBAR_SHORTCUT);
+    expect(parseSidebarShortcut('CmdOrCtrl+1')).toBe(DEFAULT_SIDEBAR_SHORTCUT);
+    expect(parseSidebarShortcut(null)).toBe(DEFAULT_SIDEBAR_SHORTCUT);
+  });
+});
+
+// Native side: the service pages are separate views placed by the main process.
+const visibleViewX = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) =>
+    (BrowserWindow.getAllWindows()[0]?.contentView.children ?? [])
+      .filter((v) => (v as unknown as { getVisible(): boolean }).getVisible())
+      .map((v) => (v as unknown as { getBounds(): Electron.Rectangle }).getBounds().x)
+  );
+
+/** What the user does with the shortcut: the menu item that carries it. */
+const switchMode = (app: ElectronApplication) =>
+  app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('cycle-sidebar')?.click());
+
+const asideWidth = async (page: Page) => (await page.locator('aside').boundingBox())?.width ?? 0;
+
+test('the menu item (and its shortcut) goes through the three modes, and the page follows', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch();
+  await expect.poll(() => asideWidth(sidebar).then(Math.round)).toBe(SIDEBAR_DEFAULT_W);
+  await expect.poll(() => visibleViewX(app)).toEqual([SIDEBAR_DEFAULT_W]);
+
+  // 2 · icons: a narrow rail, the accounts stay reachable, the page moves left
+  await switchMode(app);
+  await expect.poll(() => asideWidth(sidebar).then(Math.round)).toBe(SIDEBAR_ICONS_W);
+  await expect(sidebar.locator('#accounts .account')).toHaveCount(1);
+  await expect(sidebar.locator('#accounts .account')).toHaveAttribute('aria-label', /Claude/);
+  await expect.poll(() => visibleViewX(app)).toEqual([SIDEBAR_ICONS_W]);
+
+  // 3 · hidden: no sidebar at all, the page starts at the window's edge
+  await switchMode(app);
+  await expect(sidebar.locator('aside')).toHaveCount(0);
+  await expect.poll(() => visibleViewX(app)).toEqual([0]);
+  // the cell header holds the way back
+  await expect(sidebar.getByRole('button', { name: 'Show the sidebar' })).toBeVisible();
+
+  // and back to 1 · full, at the width it had
+  await switchMode(app);
+  await expect.poll(() => asideWidth(sidebar).then(Math.round)).toBe(SIDEBAR_DEFAULT_W);
+  await expect.poll(() => visibleViewX(app)).toEqual([SIDEBAR_DEFAULT_W]);
+});
+
+test('the buttons of the three modes do the same cycle with the mouse', async ({ launch }) => {
+  const { sidebar } = await launch();
+  await sidebar.getByRole('button', { name: 'Collapse the sidebar to icons' }).click();
+  await expect.poll(() => asideWidth(sidebar).then(Math.round)).toBe(SIDEBAR_ICONS_W);
+  await sidebar.getByRole('button', { name: 'Hide the sidebar' }).click();
+  await expect(sidebar.locator('aside')).toHaveCount(0);
+  await sidebar.getByRole('button', { name: 'Show the sidebar' }).click();
+  await expect.poll(() => asideWidth(sidebar).then(Math.round)).toBe(SIDEBAR_DEFAULT_W);
+});
+
+test('the icon rail selects, adds accounts and shows the numbers while ⌘ / Ctrl is held', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch();
+  await switchMode(app);
+  await expect(sidebar.locator('aside')).toHaveCount(1);
+
+  await sidebar.getByRole('button', { name: 'Add an account' }).click();
+  await sidebar.getByRole('menuitem', { name: 'ChatGPT' }).click();
+  await expect(sidebar.locator('#accounts .account')).toHaveCount(2);
+  // the new account is the active one; the first icon selects the other one back
+  await sidebar.locator('#accounts .account').first().click();
+  await expect(sidebar.locator('#accounts .account').first()).toHaveAttribute(
+    'aria-current',
+    'true'
+  );
+
+  const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const press = (type: string) =>
+    app.evaluate(
+      ({ BrowserWindow }, { type, modifier }) =>
+        BrowserWindow.getAllWindows()[0]?.webContents.emit(
+          'before-input-event',
+          { preventDefault() {} },
+          { type, key: modifier }
+        ),
+      { type, modifier }
+    );
+  await expect(sidebar.locator('#accounts .shortcut')).toHaveCount(0);
+  // Selecting an account moves the focus to its page, and that blur cancels a hold in progress:
+  // press again until the numbers show, instead of racing it.
+  await expect(async () => {
+    await press('keyUp');
+    await press('keyDown');
+    await expect(sidebar.locator('#accounts .shortcut')).toHaveText(['1', '2'], { timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
+  await press('keyUp');
+  await expect(sidebar.locator('#accounts .shortcut')).toHaveCount(0);
+});
+
+test('settings: the mode can be picked, and Settings still opens with the sidebar hidden', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch();
+  await sidebar.getByRole('button', { name: 'Settings' }).click();
+  const dialog = sidebar.getByRole('dialog');
+  await dialog.getByRole('radio', { name: 'Icons' }).click();
+  await expect.poll(() => asideWidth(sidebar).then(Math.round)).toBe(SIDEBAR_ICONS_W);
+  await dialog.getByRole('radio', { name: 'Hidden' }).click();
+  await expect(sidebar.locator('aside')).toHaveCount(0);
+  await expect(dialog).toBeVisible(); // the dialog is not part of the sidebar
+  await expect(dialog.getByTestId('sidebar-shortcut')).toHaveText(
+    formatAccelerator(DEFAULT_SIDEBAR_SHORTCUT, process.platform === 'darwin')
+  );
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // ⌘, / Ctrl+, goes through the menu: it must work with no Settings button on screen
+  await app.evaluate(({ Menu }) => {
+    const find = (items: Electron.MenuItem[]): Electron.MenuItem | undefined => {
+      for (const item of items) {
+        if (item.accelerator === 'CmdOrCtrl+,') return item;
+        const inner = item.submenu ? find(item.submenu.items) : undefined;
+        if (inner) return inner;
+      }
+      return undefined;
+    };
+    find(Menu.getApplicationMenu()?.items ?? [])?.click();
+  });
+  await expect(sidebar.getByRole('dialog')).toBeVisible();
+});
+
+test('the shortcut can be changed in the settings: it is captured, used by the menu, and kept', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch();
+  await sidebar.getByRole('button', { name: 'Settings' }).click();
+  const dialog = sidebar.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Change' }).click();
+  await expect(dialog.getByRole('button', { name: /Press the new shortcut/ })).toBeVisible();
+
+  // The capture is made in the main process (the menu would take the key first): send it there.
+  const sendKey = (key: Partial<Electron.Input>) =>
+    app.evaluate(
+      ({ BrowserWindow }, key) =>
+        BrowserWindow.getAllWindows()[0]?.webContents.emit(
+          'before-input-event',
+          { preventDefault() {} },
+          { type: 'keyDown', isAutoRepeat: false, control: false, ...key }
+        ),
+      key
+    );
+  const mac = process.platform === 'darwin';
+  // a combination the menu already uses is refused, and the capture goes on
+  await sendKey({ code: 'KeyR', ...(mac ? { meta: true } : { control: true }) });
+  await expect(dialog.getByRole('alert')).toContainText('already used');
+  // a letter alone is not a shortcut
+  await sendKey({ code: 'KeyJ' });
+  await expect(dialog.getByRole('alert')).toContainText('modifier');
+  // a good one is taken
+  await sendKey({ code: 'KeyJ', alt: true, ...(mac ? { meta: true } : { control: true }) });
+  await expect(dialog.getByRole('button', { name: 'Change' })).toBeVisible();
+  const label = formatAccelerator('CmdOrCtrl+Alt+J', mac);
+  await expect(dialog.getByTestId('sidebar-shortcut')).toHaveText(label);
+
+  const accelerator = () =>
+    app.evaluate(
+      ({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('cycle-sidebar')?.accelerator
+    );
+  await expect.poll(accelerator).toBe('CmdOrCtrl+Alt+J');
+
+  // it survives a restart
+  await app.close();
+  const again = await launch();
+  await expect
+    .poll(() =>
+      again.app.evaluate(
+        ({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('cycle-sidebar')?.accelerator
+      )
+    )
+    .toBe('CmdOrCtrl+Alt+J');
+
+  // and can be restored
+  await again.sidebar.getByRole('button', { name: 'Settings' }).click();
+  await again.sidebar.getByRole('button', { name: 'Restore the default shortcut' }).click();
+  await expect
+    .poll(() =>
+      again.app.evaluate(
+        ({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('cycle-sidebar')?.accelerator
+      )
+    )
+    .toBe(DEFAULT_SIDEBAR_SHORTCUT);
+});
+
+test('the mode survives a restart', async ({ launch }) => {
+  const { app } = await launch();
+  await switchMode(app);
+  await app.close();
+
+  const again = await launch();
+  await expect.poll(() => asideWidth(again.sidebar).then(Math.round)).toBe(SIDEBAR_ICONS_W);
+  await expect.poll(() => visibleViewX(again.app)).toEqual([SIDEBAR_ICONS_W]);
+});

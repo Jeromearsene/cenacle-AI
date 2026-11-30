@@ -6,7 +6,8 @@ import { isLocale } from '../shared/i18n';
 import { isId } from '../shared/id';
 import { activeFilter } from '../shared/provider-view';
 import type { SavedUsage } from '../shared/quota';
-import { clampSidebarW, SIDEBAR_DEFAULT_W } from '../shared/sidebar';
+import { DEFAULT_SIDEBAR_SHORTCUT, isAccelerator, reservedAccelerators } from '../shared/shortcuts';
+import { clampSidebarW, isSidebarMode, SIDEBAR_DEFAULT_W } from '../shared/sidebar';
 import {
   type Account,
   type AccountView,
@@ -45,7 +46,7 @@ export function makeAccount(existing: Account[], providerId: string = DEFAULT_PR
 export function defaultState(): PersistedState {
   const first = makeAccount([]);
   return {
-    version: 5,
+    version: 6,
     accounts: [first],
     activeId: first.id,
     layout: 'single',
@@ -58,6 +59,8 @@ export function defaultState(): PersistedState {
     localeOverride: null,
     theme: 'system',
     sidebarW: SIDEBAR_DEFAULT_W,
+    sidebarMode: 'full',
+    sidebarShortcut: DEFAULT_SIDEBAR_SHORTCUT,
     usage: {},
   };
 }
@@ -90,6 +93,13 @@ export function parseAccountView(v: unknown, accounts: Account[]): AccountView {
   };
 }
 
+/** The saved shortcut if the menu can still register it; else the default (hand-edited file). */
+export function parseSidebarShortcut(v: unknown): string {
+  return isAccelerator(v) && !reservedAccelerators(process.platform === 'darwin').has(v)
+    ? v
+    : DEFAULT_SIDEBAR_SHORTCUT;
+}
+
 const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
 /** What the usage tracker saved: only accounts that still exist, only times and the one flag. */
@@ -117,7 +127,7 @@ function parseBounds(b: unknown): Bounds | null {
   return { x, y, width, height } as Bounds;
 }
 
-/** Validates the content of state.json (v1 to v5); falls back to the default state if unusable. */
+/** Validates the content of state.json (v1 to v6); falls back to the default state if unusable. */
 export function parseState(raw: unknown): PersistedState {
   if (!isRecord(raw) || !Array.isArray(raw.accounts)) return defaultState();
   const accounts = raw.accounts.map(parseAccount).filter((a): a is Account => a !== null);
@@ -126,7 +136,7 @@ export function parseState(raw: unknown): PersistedState {
   // Accounts that no longer exist leave the grid; an empty grid (null) is rebuilt when shown.
   const grid = pruneTo(parseGrid(raw.grid), new Set(accounts.map((a) => a.id)));
   return {
-    version: 5,
+    version: 6,
     accounts,
     activeId: accounts.some((a) => a.id === raw.activeId) ? (raw.activeId as string) : first.id,
     // "columns" is the former name of the grid mode
@@ -144,6 +154,9 @@ export function parseState(raw: unknown): PersistedState {
       typeof raw.sidebarW === 'number' && Number.isFinite(raw.sidebarW)
         ? clampSidebarW(raw.sidebarW)
         : SIDEBAR_DEFAULT_W,
+    // state v1 to v5: no "sidebarMode" field, the sidebar was always shown in full
+    sidebarMode: isSidebarMode(raw.sidebarMode) ? raw.sidebarMode : 'full',
+    sidebarShortcut: parseSidebarShortcut(raw.sidebarShortcut),
     // state v1 to v4: no "usage" field
     usage: parseUsage(raw.usage, accounts),
   };

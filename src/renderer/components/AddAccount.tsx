@@ -2,8 +2,17 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ProviderInfo } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
+import { PlusIcon } from './icons';
+import { ProviderLogo } from './ProviderLogo';
 
-export function AddAccount({ providers }: { providers: ProviderInfo[] }) {
+/** `compact`: a "+" button and a menu of service icons, for the narrow icon rail. */
+export function AddAccount({
+  providers,
+  compact = false,
+}: {
+  providers: ProviderInfo[];
+  compact?: boolean;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -46,35 +55,47 @@ export function AddAccount({ providers }: { providers: ProviderInfo[] }) {
   }, [open]);
 
   return (
-    <div ref={wrap} class="relative mt-2">
+    <div ref={wrap} class={`relative ${compact ? 'mt-1' : 'mt-2'}`}>
       <button
         ref={button}
         type="button"
         aria-haspopup="true"
         aria-expanded={open}
-        class="h-8 w-full cursor-pointer rounded-[7px] border border-dashed border-line bg-transparent text-muted hover:bg-hover hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+        aria-label={compact ? t('sidebar.addAccountLabel') : undefined}
+        title={compact ? t('sidebar.addAccountLabel') : undefined}
+        class={`cursor-pointer border border-dashed border-line bg-transparent text-muted hover:bg-hover hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${compact ? 'grid size-10 place-items-center rounded-[10px]' : 'h-8 w-full rounded-[7px]'}`}
         onClick={() => setOpen((v) => !v)}
       >
-        {t('sidebar.addAccount')}
+        {compact ? <PlusIcon /> : t('sidebar.addAccount')}
       </button>
       {open && (
         <div
           ref={menu}
           role="menu"
-          class="absolute inset-x-0 top-[calc(100%+4px)] z-10 flex flex-col rounded-lg border border-line bg-bg p-1 shadow-lg"
+          class={`absolute top-[calc(100%+4px)] z-10 flex flex-col rounded-lg border border-line bg-bg p-1 shadow-lg ${compact ? 'left-1/2 -translate-x-1/2 items-center' : 'inset-x-0'}`}
         >
           {providers.map((p) => (
             <button
               key={p.id}
               type="button"
               role="menuitem"
-              class="h-[30px] cursor-pointer rounded-md border-0 bg-transparent px-2.5 text-left hover:bg-hover focus-visible:bg-hover"
+              aria-label={compact ? p.label : undefined}
+              title={compact ? p.label : undefined}
+              class={
+                compact
+                  ? 'grid size-10 cursor-pointer place-items-center rounded-md border-0 bg-transparent hover:bg-hover focus-visible:bg-hover'
+                  : 'h-[30px] cursor-pointer rounded-md border-0 bg-transparent px-2.5 text-left hover:bg-hover focus-visible:bg-hover'
+              }
               onClick={() => {
                 setOpen(false);
                 void api.addAccount(p.id);
               }}
             >
-              {p.label}
+              {compact ? (
+                <ProviderLogo label={p.label} icon={p.icon} class="size-[24px] text-[12px]" />
+              ) : (
+                p.label
+              )}
             </button>
           ))}
         </div>

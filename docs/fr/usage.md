@@ -16,7 +16,7 @@
 - Les comptes masqués restent chargés : leurs conversations continuent en arrière-plan.
 - **Conversation mémorisée** : chaque compte se rouvre sur la conversation où il était à la fermeture, et non sur la page d'accueil du service. Seule son adresse est conservée (dans `state.json`) ; les pages de connexion et les autres sites ne sont jamais rouverts.
 - **Affichage → Développement → Utilisation des ressources** montre la mémoire et le CPU pris par chaque compte, la part commune (interface, graphismes, réseau) et le total, actualisés toutes les 2 secondes. Pratique pour voir quel compte pèse le plus ; un compte dont la page n’est pas encore chargée affiche un tiret. Les chiffres sont approximatifs.
-- **Maintiens ⌘ (macOS) ou Ctrl (Windows, Linux)** un instant : le numéro de raccourci de chaque compte (⌘1…⌘9 / Ctrl+1…9) s'affiche à côté de son nom, dans la barre latérale (sur l'icône, dans le rail d'icônes) et au-dessus de chaque case de la grille.
+- **Maintiens ⌘ (macOS) ou Ctrl (Windows, Linux)** un instant : le numéro de raccourci de chaque compte (⌘1…⌘9 / Ctrl+1…9) s'affiche à côté de son nom, dans la barre latérale (sur l'icône, dans le rail d'icônes) et au-dessus de chaque case de la grille. Le raccourci qui bascule entre un seul compte et la grille (**⌘⇧L** / **Ctrl+Maj+L** par défaut) s'affiche aussi, à côté du sélecteur de disposition en bas de la barre latérale (sur le bouton de disposition, sans ⌘ / Ctrl, dans le rail d'icônes). Tu peux le changer dans **⚙ Paramètres → Raccourci pour changer de disposition** (clique sur **Modifier**, puis tape la nouvelle combinaison ; une combinaison déjà utilisée par l'application, ou par le raccourci de la barre latérale, est refusée) ou rétablir celui par défaut.
 - **Notifications** : une notification web émise par un service affiche le nom du compte dans son titre et la pastille de couleur du compte en guise d'icône, pour savoir de quel compte elle vient. Un clic dessus ramène l'app au premier plan sur ce compte. Si tu ne regardes pas ce compte quand il notifie, une pastille apparaît à côté de son nom (et au-dessus de sa colonne) jusqu'à ce que tu l'ouvres, l'icône du Dock rebondit (macOS) ou l'entrée de la barre des tâches clignote (Windows, Linux), et le badge de l'app indique combien de comptes attendent (Dock macOS, lanceur Unity sous Linux). Rien n'apparaît ? **Affichage → Développement → Tester les notifications…** indique si le système les affiche.
 - **Clic droit** dans une page de service : menu contextuel avec couper / copier / coller, suggestions d'orthographe, ouvrir ou copier un lien, copier une image, inspecter l'élément.
 
@@ -28,8 +28,8 @@ Sur macOS, ⌘ est la touche Commande ; sous Windows et Linux, utilise Ctrl à l
 | ----------------------- | --------------------------------------- |
 | ⌘1 … ⌘9 / Ctrl+1 … 9    | Aller au compte n                       |
 | Ctrl+Tab / Ctrl+Maj+Tab | Compte suivant / précédent              |
-| ⌘Maj+L / Ctrl+Maj+L     | Basculer un seul / grille               |
-| ⌘Maj+B / Ctrl+Maj+B     | Changer le mode de la barre latérale    |
+| ⌘Maj+L / Ctrl+Maj+L     | Basculer un seul / grille (modifiable)  |
+| ⌘Maj+B / Ctrl+Maj+B     | Changer le mode de la barre latérale (modifiable) |
 | ⌘R / Ctrl+R             | Recharger le compte actif               |
 | ⌘+ ⌘- ⌘0 / Ctrl+ + - 0  | Zoom du compte actif                    |
 | ⌘⌥I / Ctrl+Alt+I        | Outils de développement du compte actif |

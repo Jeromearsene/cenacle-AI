@@ -17,7 +17,7 @@
 - Hidden accounts stay loaded, so their conversations keep running in the background.
 - **Conversations remembered**: each account reopens on the conversation it was on when you quit, instead of the service's home page. Only its address is kept (in `state.json`); sign-in pages and other sites are never reopened.
 - **View → Development → Resource usage** shows the memory and CPU taken by each account, what is shared (interface, graphics, network) and the total, refreshed every 2 seconds. Useful to see which account weighs the most; an account whose page is not loaded yet shows a dash. Figures are approximate.
-- **Hold ⌘ (macOS) or Ctrl (Windows, Linux)** for a moment: the shortcut number of each account (⌘1…⌘9 / Ctrl+1…9) appears next to its name, in the sidebar (on the icon, in the icon rail) and above each cell of the grid.
+- **Hold ⌘ (macOS) or Ctrl (Windows, Linux)** for a moment: the shortcut number of each account (⌘1…⌘9 / Ctrl+1…9) appears next to its name, in the sidebar (on the icon, in the icon rail) and above each cell of the grid. The shortcut that switches between a single account and the grid (**⌘⇧L** / **Ctrl+Shift+L** by default) shows too, next to the layout switch at the bottom of the sidebar (on the layout button, without ⌘ / Ctrl, in the icon rail). You can change it in **⚙ Settings → Shortcut to switch the layout** (press **Change**, then the new combination; one the application already uses, or the sidebar shortcut, is refused) or restore the default.
 - **Notifications**: a web notification raised by a service shows the account's name in its title and the account's color dot as its icon, so you know which account it comes from. Clicking it brings the app forward on that account. If you are not looking at that account when it notifies, a dot appears next to its name (and above its column) until you open it, the Dock icon bounces (macOS) or the taskbar entry flashes (Windows, Linux), and the app badge shows how many accounts are waiting (macOS Dock, Linux Unity launcher). Nothing appears? **View → Development → Test notifications…** tells whether the system displays them.
 - **Right-click** in a service page opens a context menu: cut / copy / paste, spelling suggestions, open or copy a link, copy an image, inspect element.
 
@@ -29,8 +29,8 @@ On macOS ⌘ is the Command key; on Windows and Linux use Ctrl instead.
 | ------------------------- | ------------------------------------- |
 | ⌘1 … ⌘9 / Ctrl+1 … 9      | Go to account n                       |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous account               |
-| ⌘⇧L / Ctrl+Shift+L        | Toggle single / grid                  |
-| ⌘⇧B / Ctrl+Shift+B        | Cycle the sidebar mode                |
+| ⌘⇧L / Ctrl+Shift+L        | Toggle single / grid (changeable)     |
+| ⌘⇧B / Ctrl+Shift+B        | Cycle the sidebar mode (changeable)   |
 | ⌘R / Ctrl+R               | Reload the active account             |
 | ⌘+ ⌘- ⌘0 / Ctrl+ + - 0    | Zoom the active account               |
 | ⌘⌥I / Ctrl+Alt+I          | Developer tools of the active account |

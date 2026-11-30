@@ -24,6 +24,8 @@ interface Props {
   setRenamingId: (id: string | null) => void;
   providerLabel: (id: string) => string;
   shortcutOf: (id: string) => string | null;
+  /** The shortcut that switches the layout, while ⌘ / Ctrl is held; else null. */
+  layoutHint: string | null;
   /** A press on an account: it may turn into a drag onto the grid. */
   onDragStart: (id: string, event: PointerEvent) => void;
   /** The account being dragged, if any: the list shows where it would land. */
@@ -48,6 +50,7 @@ export function Sidebar({
   setRenamingId,
   providerLabel,
   shortcutOf,
+  layoutHint,
   onDragStart,
   drag,
   settingsOpen,
@@ -166,7 +169,7 @@ export function Sidebar({
           {t('grid.equalize')}
         </button>
       )}
-      <LayoutToggle layout={state.layout} />
+      <LayoutToggle layout={state.layout} hint={layoutHint} />
       <ResourceUsagePanel accounts={state.accounts} locale={state.locale} />
       <SettingsButton variant="bar" open={settingsOpen} onToggle={onToggleSettings} />
       {/* biome-ignore lint/a11y/useSemanticElements: a focusable "window splitter" (WAI-ARIA); an <hr> cannot take the pointer or the arrow keys */}

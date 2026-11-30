@@ -1,5 +1,11 @@
 # cenacle-ai
 
+## 0.12.0
+
+### Minor Changes
+
+- [#87](https://github.com/Jeromearsene/cenacle-AI/pull/87) [`8fc6b41`](https://github.com/Jeromearsene/cenacle-AI/commit/8fc6b41792e1243a4860debc83c6c9159a2462cd) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The sidebar now has three modes: full, a narrow rail of icons, or hidden. A shortcut (⌘⇧B / Ctrl+Shift+B by default, changeable in Settings) switches between them, as do the buttons in the sidebar and top bar, View → Sidebar, and Settings. The mode is kept between launches.
+
 ## 0.11.2
 
 ### Patch Changes

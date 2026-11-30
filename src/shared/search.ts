@@ -9,6 +9,17 @@
 // docs/services.md); src/main/search-capture.ts is the tool that gathers the fixtures an
 // extractor is built and kept up to date against.
 
+/** Where to navigate to reopen a result's conversation.
+ *
+ * Most services expose (or let us resolve) a real URL straight to the conversation, bypassing
+ * their own search UI entirely — that is `url`. Perplexity's quick-search results are plain
+ * `role="option"` elements with no href and no id that maps to the conversation's own URL (the
+ * id only encodes an internal identifier, confirmed not to match the page the service itself
+ * navigates to on click): for those, `replay` is the fallback this type was designed to leave
+ * room for — reopen that account's search, re-run the same query, and click through to the
+ * result that still carries this `resultId`. */
+export type SearchTarget = { kind: 'url'; url: string } | { kind: 'replay'; resultId: string };
+
 export interface SearchHit {
   /** Which account this result belongs to (for grouping and the per-account color in the
    * unified panel). */
@@ -27,8 +38,6 @@ export interface SearchHit {
    * that service uses (a relative phrase, an absolute date, or none at all) and is shown as is,
    * not reparsed into a common format. */
   date: string | null;
-  /** Where to navigate to reopen the matching conversation. A direct URL when the service
-   * exposes one (bypassing its own search UI entirely); otherwise a fallback is still open
-   * (clicking through that service's own result, replayed on demand). */
-  target: string;
+  /** How to reopen this result's conversation (see SearchTarget). */
+  target: SearchTarget;
 }

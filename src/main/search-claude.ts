@@ -77,11 +77,18 @@ export function claudeTarget(id: string | null): string | null {
 /** Turns what the page extracted into the shared shape, dropping hits with no usable target. */
 export function toSearchHits(accountId: string, raw: ClaudeRawHit[]): SearchHit[] {
   return raw.flatMap((hit) => {
-    const target = claudeTarget(hit.id);
-    if (!target) return [];
+    const url = claudeTarget(hit.id);
+    if (!url) return [];
     // Claude's panel is title-only (confirmed by the capture): no excerpt to carry over.
     return [
-      { accountId, provider: 'claude', title: hit.title, snippet: null, date: hit.date, target },
+      {
+        accountId,
+        provider: 'claude',
+        title: hit.title,
+        snippet: null,
+        date: hit.date,
+        target: { kind: 'url', url },
+      },
     ];
   });
 }

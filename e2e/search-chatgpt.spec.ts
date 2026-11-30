@@ -57,7 +57,7 @@ test.describe('ChatGPT search: pure parsing (no app)', () => {
         title: 'Kept',
         snippet: null,
         date: null,
-        target: 'https://chatgpt.com/c/00000000-0000-4000-8000-000000000001',
+        target: { kind: 'url', url: 'https://chatgpt.com/c/00000000-0000-4000-8000-000000000001' },
       },
     ]);
   });

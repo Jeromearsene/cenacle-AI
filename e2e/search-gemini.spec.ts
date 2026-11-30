@@ -57,7 +57,7 @@ test.describe('Gemini search: pure parsing (no app)', () => {
         title: 'Kept',
         snippet: null,
         date: null,
-        target: 'https://gemini.google.com/app/0000000000000001',
+        target: { kind: 'url', url: 'https://gemini.google.com/app/0000000000000001' },
       },
     ]);
   });

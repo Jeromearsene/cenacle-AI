@@ -83,8 +83,8 @@ export function chatgptTarget(origin: string, href: string | null): string | nul
 /** Turns what the page extracted into the shared shape, dropping hits with no usable target. */
 export function toSearchHits(accountId: string, origin: string, raw: ChatgptRawHit[]): SearchHit[] {
   return raw.flatMap((hit) => {
-    const target = chatgptTarget(origin, hit.href);
-    if (!target) return [];
+    const url = chatgptTarget(origin, hit.href);
+    if (!url) return [];
     return [
       {
         accountId,
@@ -92,7 +92,7 @@ export function toSearchHits(accountId: string, origin: string, raw: ChatgptRawH
         title: hit.title,
         snippet: hit.snippet,
         date: hit.date,
-        target,
+        target: { kind: 'url', url },
       },
     ];
   });

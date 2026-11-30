@@ -90,8 +90,8 @@ export function geminiTarget(origin: string, href: string | null): string | null
 /** Turns what the page extracted into the shared shape, dropping hits with no usable target. */
 export function toSearchHits(accountId: string, origin: string, raw: GeminiRawHit[]): SearchHit[] {
   return raw.flatMap((hit) => {
-    const target = geminiTarget(origin, hit.href);
-    if (!target) return [];
+    const url = geminiTarget(origin, hit.href);
+    if (!url) return [];
     return [
       {
         accountId,
@@ -99,7 +99,7 @@ export function toSearchHits(accountId: string, origin: string, raw: GeminiRawHi
         title: hit.title,
         snippet: hit.snippet,
         date: hit.date,
-        target,
+        target: { kind: 'url', url },
       },
     ];
   });

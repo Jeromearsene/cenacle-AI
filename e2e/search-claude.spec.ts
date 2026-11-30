@@ -49,7 +49,7 @@ test.describe('Claude search: pure parsing (no app)', () => {
         title: 'Kept',
         snippet: null,
         date: null,
-        target: 'https://claude.ai/chat/00000000-0000-4000-8000-000000000001',
+        target: { kind: 'url', url: 'https://claude.ai/chat/00000000-0000-4000-8000-000000000001' },
       },
     ]);
   });

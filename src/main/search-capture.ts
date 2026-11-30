@@ -47,7 +47,8 @@ export function captureScript(): string {
     if (!el) return { html: null };
     const clone = el.cloneNode(true);
     clone.querySelectorAll('style, script').forEach((n) => n.remove());
-    clone.querySelectorAll('*').forEach((n) => {
+    // [clone, ...] — querySelectorAll('*') only reaches descendants, not clone itself.
+    [clone, ...clone.querySelectorAll('*')].forEach((n) => {
       n.removeAttribute('class');
       n.removeAttribute('style');
       for (const attr of [...n.attributes]) {

@@ -383,13 +383,12 @@ test('⌘ / Ctrl held: the layout shortcut shows next to the layout switch', asy
     app.evaluate(({ BrowserWindow }, hint) => {
       BrowserWindow.getAllWindows()[0]?.webContents.send('shortcut-hint', hint);
     }, hint);
-  const mac = process.platform === 'darwin';
+  const label = formatAccelerator(DEFAULT_LAYOUT_SHORTCUT, process.platform === 'darwin');
   await expect(async () => {
     await send(true);
-    await expect(sidebar.locator('aside .shortcut', { hasText: /L$/ })).toHaveText(
-      formatAccelerator(DEFAULT_LAYOUT_SHORTCUT, mac),
-      { timeout: 1500 }
-    );
+    await expect(sidebar.locator('aside .shortcut', { hasText: /L$/ })).toHaveText(label, {
+      timeout: 1500,
+    });
   }).toPass({ timeout: 15_000 });
   await send(false);
   await expect(sidebar.locator('aside .shortcut')).toHaveCount(0);

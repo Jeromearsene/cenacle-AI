@@ -41,9 +41,9 @@ test('closes on Escape and on an outside click', async ({ launch }) => {
 
 test('Tab stays inside the open panel', async ({ launch }) => {
   // Only the selected radio of each group is in the Tab order (roving tabindex), so with the
-  // defaults that's: Language/System, Theme/System, Sidebar/Full, the two shortcuts' Change buttons,
-  // and the close button, which comes first in the DOM. Opening focuses the first setting
-  // directly, not the close button.
+  // defaults that's: Language/System, Theme/System, Sidebar/Full, the Change button of each of
+  // the two shortcuts, and the close button, which comes first in the DOM. Opening focuses the
+  // first setting directly, not the close button.
   const { sidebar } = await launch();
   const panel = await openSettings(sidebar);
   const languageSystem = panel.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', {

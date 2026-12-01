@@ -12,13 +12,17 @@ export const messages = {
     navSupport: 'Support',
     navPrivacy: 'Privacy',
     privacyTitle: 'No telemetry. Your conversations stay yours.',
-    privacyIntro: 'Cénacle has no server of its own and does not collect or send your conversations to us. You connect directly to the services you choose.',
+    privacyIntro:
+      'Cénacle has no server of its own and does not collect or send your conversations to us. You connect directly to the services you choose.',
     privacyNoTelemetryTitle: 'No telemetry',
-    privacyNoTelemetry: 'No analytics, usage tracking or account data is sent to Cénacle. The showcase site has no analytics or advertising scripts.',
+    privacyNoTelemetry:
+      'No analytics, usage tracking or account data is sent to Cénacle. The showcase site has no analytics or advertising scripts.',
     privacyMessagesTitle: "We don't collect your conversations",
-    privacyMessages: "Messages go straight to the service's own website. Cénacle only observes Claude's short usage-limit banner locally to display its reset time; it does not collect conversation content.",
+    privacyMessages:
+      "Messages go straight to the service's own website. Cénacle only observes Claude's short usage-limit banner locally to display its reset time; it does not collect conversation content.",
     privacyConnectionsTitle: 'Clear about connections',
-    privacyConnections: 'The app checks GitHub for updates, and this website fetches release information from GitHub. Those requests are not telemetry sent to Cénacle.',
+    privacyConnections:
+      'The app checks GitHub for updates, and this website fetches release information from GitHub. Those requests are not telemetry sent to Cénacle.',
     privacyLink: 'Read the full privacy and permissions details',
 
     langLabel: 'Language',
@@ -123,13 +127,17 @@ export const messages = {
     navSupport: 'Soutenir',
     navPrivacy: 'Confidentialité',
     privacyTitle: 'Aucune télémétrie. Tes conversations restent privées.',
-    privacyIntro: "Cénacle n'a pas de serveur à lui et ne collecte ni ne nous envoie tes conversations. Tu te connectes directement aux services que tu choisis.",
+    privacyIntro:
+      "Cénacle n'a pas de serveur à lui et ne collecte ni ne nous envoie tes conversations. Tu te connectes directement aux services que tu choisis.",
     privacyNoTelemetryTitle: 'Aucune télémétrie',
-    privacyNoTelemetry: "Aucune statistique, donnée d'utilisation ou information de compte n'est envoyée à Cénacle. Le site vitrine n'intègre aucun script de mesure d'audience ou de publicité.",
+    privacyNoTelemetry:
+      "Aucune statistique, donnée d'utilisation ou information de compte n'est envoyée à Cénacle. Le site vitrine n'intègre aucun script de mesure d'audience ou de publicité.",
     privacyMessagesTitle: 'Nous ne collectons pas tes conversations',
-    privacyMessages: "Les messages vont directement au site du service utilisé. Cénacle observe seulement en local la courte bannière de limite de Claude pour afficher l'heure de réinitialisation ; il ne collecte pas le contenu des conversations.",
+    privacyMessages:
+      "Les messages vont directement au site du service utilisé. Cénacle observe seulement en local la courte bannière de limite de Claude pour afficher l'heure de réinitialisation ; il ne collecte pas le contenu des conversations.",
     privacyConnectionsTitle: 'Des connexions transparentes',
-    privacyConnections: "L'application consulte GitHub pour les mises à jour, et ce site récupère les informations de version auprès de GitHub. Ces requêtes ne sont pas de la télémétrie envoyée à Cénacle.",
+    privacyConnections:
+      "L'application consulte GitHub pour les mises à jour, et ce site récupère les informations de version auprès de GitHub. Ces requêtes ne sont pas de la télémétrie envoyée à Cénacle.",
     privacyLink: 'Lire les détails sur la vie privée et les permissions',
 
     langLabel: 'Langue',

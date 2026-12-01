@@ -554,15 +554,15 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
     const previous = state.activeId;
     const visible = view.getVisible();
     if (!app.isPackaged && process.env.MULTI_TEST_URL && state.layout === 'grid') {
-            console.log(
+      console.log(
         '[grid-focus-diag]',
         JSON.stringify({
-        event: 'webContents-focus',
-        at: Date.now(),
-        accountId: acc.id,
-        webContentsId: wc.id,
-        visible,
-        previousActiveId: previous,
+          event: 'webContents-focus',
+          at: Date.now(),
+          accountId: acc.id,
+          webContentsId: wc.id,
+          visible,
+          previousActiveId: previous,
         })
       );
     }
@@ -571,17 +571,18 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
     if (state.activeId !== acc.id && findAccount(acc.id)) {
       state.activeId = acc.id;
       if (!app.isPackaged && process.env.MULTI_TEST_URL && state.layout === 'grid') {
-                console.log(
+        console.log(
           '[grid-focus-diag]',
           JSON.stringify({
-          event: 'webContents-focus-activated',
-          at: Date.now(),
-          accountId: acc.id,
-          webContentsId: wc.id,
-          previousActiveId: previous,
-          activeId: state.activeId,
+            event: 'webContents-focus-activated',
+            at: Date.now(),
+            accountId: acc.id,
+            webContentsId: wc.id,
+            previousActiveId: previous,
+            activeId: state.activeId,
           })
         );
+      }
       }
       refresh({ relayout: false });
     }
@@ -856,15 +857,15 @@ function selectAccount(id: string): boolean {
   const previous = state.activeId;
   state.activeId = id;
   if (!app.isPackaged && process.env.MULTI_TEST_URL && state.layout === 'grid') {
-        console.log(
+    console.log(
       '[grid-focus-diag]',
       JSON.stringify({
-      event: 'select-account',
-      at: Date.now(),
-      requestedId: id,
-      previousActiveId: previous,
-      activeId: state.activeId,
-      activeWebContentsId: activeContents()?.id ?? null,
+        event: 'select-account',
+        at: Date.now(),
+        requestedId: id,
+        previousActiveId: previous,
+        activeId: state.activeId,
+        activeWebContentsId: activeContents()?.id ?? null,
       })
     );
   }

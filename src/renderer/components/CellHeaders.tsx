@@ -68,6 +68,10 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
         const quota = state.quotas[acc.id];
         // The exact time from the page wins over the deduced one.
         const session = quota ? undefined : state.sessions[acc.id];
+        // The line under the header of the focused cell and the usage bar share the same edge and
+        // blur into each other. With a bar, the frame, the tint and the bold name are enough: the
+        // line goes, and the bar keeps its usual place.
+        const focusLine = current && !quota && !session;
         // On macOS the top row of headers is the title bar: it moves the window, so only the grip
         // starts a drag there. Everywhere else the whole header does. In grid mode the top row
         // starts below the margin kept for the frame, hence `<=`.
@@ -97,7 +101,7 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
               top: `${r.y}px`,
               width: `${r.width}px`,
               height: `${r.headerH}px`,
-              boxShadow: current ? `inset 0 -2px 0 ${acc.color}` : undefined,
+              boxShadow: focusLine ? `inset 0 -2px 0 ${acc.color}` : undefined,
               backgroundColor: current
                 ? `color-mix(in srgb, ${acc.color} 8%, var(--color-bg))`
                 : undefined,
@@ -177,14 +181,14 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
               <SessionBar
                 session={session}
                 now={now}
-                class={`pointer-events-none absolute right-0 left-0 rounded-none ${current ? 'bottom-[2px] h-[2px]' : 'bottom-0 h-[3px]'}`}
+                class="pointer-events-none absolute right-0 bottom-0 left-0 h-[3px] rounded-none"
               />
             )}
             {quota && (
               <QuotaBar
                 info={quota}
                 now={now}
-                class={`pointer-events-none absolute right-0 left-0 rounded-none ${current ? 'bottom-[2px] h-[2px]' : 'bottom-0 h-[3px]'}`}
+                class="pointer-events-none absolute right-0 bottom-0 left-0 h-[3px] rounded-none"
               />
             )}
           </div>

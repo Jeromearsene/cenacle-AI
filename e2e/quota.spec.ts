@@ -575,6 +575,33 @@ test('the limit stays when the banner disappears, and the column header shows it
   await expect(sidebar.locator('.cell-head .quota-pill')).toContainText('back');
 });
 
+test('in the grid, the line under the focused header gives way to the usage bar', async ({
+  launch,
+  service,
+}) => {
+  const { app, sidebar } = await launch();
+  const [id] = await waitForServices(app, service.url, 1);
+  await sidebar.getByRole('radio', { name: 'Grid' }).click();
+  const head = sidebar.locator('.cell-head');
+
+  // no bar: the focused cell has its line (an inset shadow)
+  await expect(head).toHaveCount(1);
+  await expect(head).toHaveCSS('box-shadow', /inset/);
+
+  // a bar: no line, and the bar is back along the bottom edge of the header, 3 px tall
+  await evalIn(app, id as number, showBanner(`You are out of free messages until ${clockIn(2)}.`));
+  const bar = head.locator('.quota-bar');
+  await expect(bar).toBeVisible();
+  await expect(head).toHaveCSS('box-shadow', 'none');
+  const geometry = async () => {
+    const h = (await head.boundingBox()) as { y: number; height: number };
+    const b = (await bar.boundingBox()) as { y: number; height: number };
+    // the header has a 1 px border under the bar
+    return { height: Math.round(b.height), gap: Math.round(h.y + h.height - (b.y + b.height)) };
+  };
+  await expect.poll(geometry).toEqual({ height: 3, gap: 1 });
+});
+
 test('the French interface says "Plein"', async ({ launch, service }) => {
   const { app, sidebar } = await launch({ lang: 'fr' });
   const [id] = await waitForServices(app, service.url, 1);

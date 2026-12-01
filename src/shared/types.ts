@@ -22,6 +22,11 @@ export interface Account {
   provider: string;
   /** Address of the conversation the account was on, reopened at the next launch. */
   lastUrl?: string;
+  /**
+   * Say hello when a usage window ends, so the next one starts by itself (see
+   * main/auto-greeting.ts). Only for services that can be written to from a hidden page.
+   */
+  autoGreeting?: boolean;
 }
 
 /** `manual`: the order of the accounts as they are (shortcuts follow it). `provider`: grouped by service. */
@@ -68,6 +73,8 @@ export interface PersistedState {
   layoutShortcut: string;
   /** What the usage tracker keeps between launches, by account id (see main/quota.ts). */
   usage: Record<string, SavedUsage>;
+  /** The conversation each account's greeting goes to, by account id (always the same one). */
+  greetingChats: Record<string, string>;
 }
 
 /** Position of a cell (header + service view below it), in window pixels. */
@@ -86,6 +93,8 @@ export interface ProviderInfo {
   label: string;
   /** The service's own icon, once known (a data URL). */
   icon?: string;
+  /** Accounts of this service can say hello by themselves (see `Account.autoGreeting`). */
+  autoSend?: true;
 }
 
 /** What the interface receives from the main process. */
@@ -144,6 +153,8 @@ export interface MultiApi {
   addAccount(providerId: string): Promise<string>;
   selectAccount(id: string): Promise<boolean>;
   renameAccount(id: string, name: string): Promise<boolean>;
+  /** Ticks or unticks the automatic greeting of an account. False when it cannot be done. */
+  setAutoGreeting(id: string, enabled: boolean): Promise<boolean>;
   removeAccount(id: string): Promise<boolean>;
   /** Moves an account just before (or, with `after`, just after) another one in the list. */
   moveAccount(id: string, targetId: string, after: boolean): Promise<boolean>;

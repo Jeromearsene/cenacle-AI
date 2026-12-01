@@ -52,6 +52,16 @@ _Un compte à sa limite, dans la barre latérale et dans son en-tête. Le conten
 
 Le bandeau est reconnu à ce qu'il dit (un court texte qui nomme une limite et donne une heure), et non à la structure de la page, en anglais comme en français. Seule cette phrase est lue ; elle est analysée sur ton ordinateur et n'en sort jamais. La limite reste affichée jusqu'à l'heure de réinitialisation même si la page n'affiche plus le bandeau. Si l'ordinateur était en veille quand la limite est revenue, Cénacle le remarque dès qu'il se réveille. Claude uniquement, pour l'instant.
 
+### Bonjour automatique
+
+Une fenêtre d'utilisation démarre à ton premier message : une limite qui revient à 15 h ne recommence à compter que quand tu écris de nouveau. Pour que la fenêtre suivante démarre toute seule, coche **⚙ Paramètres → Bonjour automatique** pour un compte Claude : quand sa fenêtre se termine, Cénacle dit « Bonjour » dans ce compte et envoie une notification avec l'heure de fin de la nouvelle fenêtre.
+
+- C'est **toujours la même conversation**, réutilisée à chaque fois pour ne pas en créer une nouvelle à chaque fenêtre. Une nouvelle n'est ouverte (puis réutilisée) que si l'ancienne a été supprimée ou n'accepte plus de messages.
+- Le message est écrit depuis une page cachée qui utilise la session du compte, exactement comme tu l'écrirais : pas d'API, pas de rejeu de requêtes.
+- Si l'ordinateur était en veille à la fin de la fenêtre, le bonjour part dès son réveil. Une fenêtre terminée pendant que Cénacle était **fermé** n'est pas saluée : la fenêtre suivante démarre alors à ton propre message.
+- En cas d'échec (hors ligne, déconnecté, page modifiée), il réessaie quelques fois pendant environ 15 minutes, puis une notification t'en donne la raison ; la fenêtre démarre alors à ton prochain message.
+- Rien n'est envoyé pour une fenêtre que tu as déjà ouverte toi-même, ni quand la case est décochée. Il ne part que d'une fenêtre que Cénacle a vue se terminer : un compte jamais vu à sa limite, et qui n'a pas envoyé de message depuis, n'en a pas encore.
+
 ## Langue et thème
 
 L'interface existe en anglais et en français, et en thème clair, sombre ou système. Les deux suivent le système par défaut (anglais pour toute autre langue système) ; ouvre **⚙ Paramètres** (en bas de la barre latérale, **⌘,** / **Ctrl+,**, ou le menu de l'application — le menu de l'app elle-même sous macOS, Fichier ailleurs) pour les régler indépendamment. Le choix est enregistré et s'applique immédiatement, sans redémarrage.

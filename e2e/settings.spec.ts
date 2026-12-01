@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
+import { parseState } from '../src/main/state';
 import { addAccount, expect, test } from './fixtures';
 
 // The toggle button and the panel are found through the stable `#settings` id, never through
@@ -61,6 +64,7 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   const changeLayout = panel
     .getByRole('group', { name: 'Shortcut to switch the layout' })
     .getByRole('button', { name: 'Change' });
+  const greeting = panel.getByRole('switch');
   const close = panel.getByRole('button', { name: 'Close' });
   await expect(languageSystem).toBeFocused();
 
@@ -72,6 +76,8 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   await expect(change).toBeFocused();
   await sidebar.keyboard.press('Tab');
   await expect(changeLayout).toBeFocused();
+  await sidebar.keyboard.press('Tab');
+  await expect(greeting).toBeFocused();
   // Wraps to the first stop in the DOM (the close button) instead of leaving the dialog.
   await sidebar.keyboard.press('Tab');
   await expect(close).toBeFocused();
@@ -81,6 +87,8 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   // Same the other way around.
   await sidebar.keyboard.press('Shift+Tab');
   await expect(close).toBeFocused();
+  await sidebar.keyboard.press('Shift+Tab');
+  await expect(greeting).toBeFocused();
   await sidebar.keyboard.press('Shift+Tab');
   await expect(changeLayout).toBeFocused();
   await sidebar.keyboard.press('Shift+Tab');
@@ -289,4 +297,50 @@ test('opening Settings hides the service pages, so the dialog covers them too', 
   await sidebar.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect.poll(() => nativeViewsVisible(app)).toEqual([true, true]);
+});
+
+test.describe('automatic greeting', () => {
+  test('is off by default, and each account of a service that can has its own switch', async ({
+    launch,
+  }) => {
+    const { sidebar } = await launch();
+    await addAccount(sidebar, 'Claude');
+    const panel = await openSettings(sidebar);
+    const switches = panel.getByRole('switch');
+    await expect(switches).toHaveCount(2);
+    await expect(switches.first()).toHaveAttribute('aria-checked', 'false');
+    await expect(switches.last()).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('a service that cannot be written to by itself has no switch', async ({ launch }) => {
+    const { sidebar } = await launch();
+    await addAccount(sidebar, 'ChatGPT');
+    const panel = await openSettings(sidebar);
+    // Only the Claude account of the first launch.
+    await expect(panel.getByRole('switch')).toHaveCount(1);
+  });
+
+  test('is ticked and unticked from the keyboard, and kept for the next launch', async ({
+    launch,
+    userDataDir,
+  }) => {
+    const first = await launch();
+    const panel = await openSettings(first.sidebar);
+    const greeting = panel.getByRole('switch');
+    await greeting.focus();
+    await first.sidebar.keyboard.press('Space');
+    await expect(greeting).toHaveAttribute('aria-checked', 'true');
+    await first.app.close();
+
+    const saved = parseState(
+      JSON.parse(fs.readFileSync(path.join(userDataDir, 'state.json'), 'utf8'))
+    );
+    expect(saved.accounts.map((a) => a.autoGreeting)).toEqual([true]);
+
+    const second = await launch();
+    const again = (await openSettings(second.sidebar)).getByRole('switch');
+    await expect(again).toHaveAttribute('aria-checked', 'true');
+    await again.click();
+    await expect(again).toHaveAttribute('aria-checked', 'false');
+  });
 });

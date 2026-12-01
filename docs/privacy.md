@@ -12,6 +12,10 @@ Each account lives in its own browser partition: cookies, local storage, cache a
 
 Service pages are websites, so the app grants them only what a chat needs: notifications, copy and paste, full screen and the **microphone** (voice mode). The camera, screen capture, location and every other permission are refused. Only the page itself, not an embedded third-party frame, can use notifications or the microphone. The policy is in `src/main/permissions.ts`.
 
+## Messages sent by the app
+
+Cénacle never writes in a service by itself, except for the **automatic greeting** you tick for an account (Settings): when its usage window ends, it types one short word in a hidden page that uses that account's own session, and in the conversation it used the last time. Nothing is read from the conversation: only whether the message box was found, the text went in, and a reply started. Unticked, which is the default, nothing is ever sent.
+
 ## Passwords and passkeys
 
 What does **not** work today, and why:
@@ -30,5 +34,5 @@ What you can do:
   - macOS: `~/Library/Application Support/Cénacle/`
   - Windows: `%APPDATA%\Cénacle\`
   - Linux: `~/.config/Cénacle/`
-- Account list, layout, window size, the address of the last conversation of each account, and the small icon of each service (the favicon its page announces, looked up on the service's start page or at `/favicon.ico`, through the account's own session): `state.json` in the same folder.
+- Account list, layout, window size, the address of the last conversation of each account, the address of the conversation of its automatic greeting if you ticked it, and the small icon of each service (the favicon its page announces, looked up on the service's start page or at `/favicon.ico`, through the account's own session): `state.json` in the same folder.
 - Session data is never stored in the project folder.

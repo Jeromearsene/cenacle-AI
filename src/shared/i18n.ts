@@ -60,6 +60,18 @@ const en = {
   'quota.sessionTooltipDetail': '{left} left out of 5 h · resets around {time} (estimated)',
   'quota.notifyTitle': 'Usage limit is back',
   'quota.notifyBody': 'Your usage limit has been reset. You can resume your conversation.',
+  'autoGreeting.text': 'Hello',
+  'autoGreeting.sentTitle': 'Greeting sent',
+  'autoGreeting.sentBody': 'A new usage window is open, until about {time}.',
+  'autoGreeting.sentBodyUnknown': 'A new usage window is open.',
+  'autoGreeting.failedTitle': 'Greeting not sent',
+  'autoGreeting.failedBody':
+    'The usage window ended but the greeting could not be sent ({reason}). It will start with your next message.',
+  'autoGreeting.reason.load-failed': 'the page did not load',
+  'autoGreeting.reason.signed-out': 'you are signed out',
+  'autoGreeting.reason.no-composer': 'the message box was not found',
+  'autoGreeting.reason.not-typed': 'the text did not get into the message box',
+  'autoGreeting.reason.not-sent': 'the service did not answer',
 
   // resource usage panel
   'usage.title': 'Resource usage',
@@ -88,6 +100,10 @@ const en = {
   'settings.sidebarShortcutHint': 'Each press goes to the next mode: full, icons, hidden.',
   'settings.layoutShortcut': 'Shortcut to switch the layout',
   'settings.layoutShortcutHint': 'Each press switches between a single account and the grid.',
+  'settings.autoGreeting': 'Automatic greeting',
+  'settings.autoGreetingLabel': 'Say hello when the usage window ends',
+  'settings.autoGreetingHint':
+    'Starts the next window without you. Always the same conversation, written from a hidden page.',
   'settings.shortcutChange': 'Change',
   'settings.shortcutReset': 'Restore the default shortcut',
   'settings.shortcutRecording': 'Press the new shortcut… (Esc to cancel)',
@@ -260,6 +276,19 @@ const fr: Record<MessageKey, string> = {
   'quota.notifyTitle': 'Quota de retour',
   'quota.notifyBody':
     'Votre limite d’utilisation a été réinitialisée. Vous pouvez reprendre la conversation.',
+  'autoGreeting.text': 'Bonjour',
+  'autoGreeting.sentTitle': 'Bonjour envoyé',
+  'autoGreeting.sentBody':
+    'Une nouvelle fenêtre d’utilisation est ouverte, jusqu’à environ {time}.',
+  'autoGreeting.sentBodyUnknown': 'Une nouvelle fenêtre d’utilisation est ouverte.',
+  'autoGreeting.failedTitle': 'Envoi impossible',
+  'autoGreeting.failedBody':
+    'La fenêtre d’utilisation est terminée mais le bonjour n’a pas pu être envoyé ({reason}). Elle redémarrera à votre prochain message.',
+  'autoGreeting.reason.load-failed': 'la page ne s’est pas chargée',
+  'autoGreeting.reason.signed-out': 'vous êtes déconnecté',
+  'autoGreeting.reason.no-composer': 'la zone de message est introuvable',
+  'autoGreeting.reason.not-typed': 'le texte n’est pas arrivé dans la zone de message',
+  'autoGreeting.reason.not-sent': 'le service n’a pas répondu',
 
   'usage.title': 'Utilisation des ressources',
   'usage.close': 'Fermer',
@@ -287,6 +316,10 @@ const fr: Record<MessageKey, string> = {
   'settings.sidebarShortcutHint': 'Chaque appui passe au mode suivant : complète, icônes, masquée.',
   'settings.layoutShortcut': 'Raccourci pour changer de disposition',
   'settings.layoutShortcutHint': 'Chaque appui bascule entre un seul compte et la grille.',
+  'settings.autoGreeting': 'Bonjour automatique',
+  'settings.autoGreetingLabel': 'Dire bonjour à la fin de la fenêtre d’utilisation',
+  'settings.autoGreetingHint':
+    'Lance la fenêtre suivante sans vous. Toujours la même conversation, écrite depuis une page cachée.',
   'settings.shortcutChange': 'Modifier',
   'settings.shortcutReset': 'Rétablir le raccourci par défaut',
   'settings.shortcutRecording': 'Appuyez sur le nouveau raccourci… (Échap pour annuler)',

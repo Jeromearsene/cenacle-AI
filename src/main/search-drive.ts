@@ -6,10 +6,9 @@
 // dialog again — leaving the account's page exactly as it was before, the same as a person who
 // opened its search, looked, and pressed Escape.
 //
-// ASSUMPTION, not yet confirmed live for chatgpt/gemini/perplexity (claude's is: Cmd/Ctrl+K,
-// confirmed against the real app): every one of the four opens its conversation search on the
-// same shortcut. If a service turns out to use a different one, change its entry in
-// OPEN_ACCELERATOR only — nothing else here depends on which it is.
+// Confirmed against the real apps: all four open their conversation search on the same shortcut,
+// Cmd/Ctrl+K. If a service ever changes its own, change its entry in OPEN_ACCELERATOR only —
+// nothing else here depends on which it is.
 //
 // The open and close keystrokes are sent as real input (WebContents.sendInputEvent): a page's own
 // keyboard-shortcut listener is far more likely to react correctly to that than to a keydown
@@ -19,7 +18,7 @@
 // never fires on its own — real input events do.
 
 import type { WebContents } from 'electron';
-import type { SearchHit } from '../shared/search';
+import type { SearchHit, SearchStatus } from '../shared/search';
 import {
   chatgptSearchExtractScript,
   toSearchHits as chatgptToSearchHits,
@@ -41,8 +40,8 @@ import {
   toSearchHits as perplexityToSearchHits,
 } from './search-perplexity';
 
-/** The keyboard shortcut that opens each provider's own conversation search (see the file-level
- * comment: confirmed only for 'claude' so far). */
+/** The keyboard shortcut that opens each provider's own conversation search — Cmd/Ctrl+K for all
+ * four, confirmed against the real apps (see the file-level comment). */
 export const OPEN_ACCELERATOR: Record<string, { key: string }> = {
   claude: { key: 'k' },
   chatgpt: { key: 'k' },
@@ -181,10 +180,8 @@ export async function pollUntil<T>(
 export const FOCUS_SCHEDULE = [60, 120, 200, 320];
 export const RESULTS_SCHEDULE = [150, 250, 400, 600, 900];
 
-export type DriveStatus = 'ok' | 'search-unavailable';
-
 export interface DriveResult {
-  status: DriveStatus;
+  status: SearchStatus;
   hits: SearchHit[];
 }
 

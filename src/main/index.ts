@@ -55,6 +55,7 @@ import { isId } from '../shared/id';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
 import { activeFilter } from '../shared/provider-view';
 import type { QuotaInfo } from '../shared/quota';
+import type { SearchResultEvent } from '../shared/search';
 import {
   acceleratorFromChord,
   DEFAULT_SIDEBAR_SHORTCUT,
@@ -108,6 +109,7 @@ import {
 } from './providers';
 import { createQuotaTracker } from './quota';
 import { captureScript, parseCaptureOutcome } from './search-capture';
+import { searchAccount } from './search-drive';
 import { countRecognized, createRequestLog, formatRequests, type RequestLog } from './send-capture';
 import { watchSentMessages } from './sent-message';
 import { createShortcutHint, type KeyInput, shortcutModifierFor } from './shortcut-hint';
@@ -202,6 +204,13 @@ let settingsOpen = false;
 // True while the Settings dialog waits for the next key combination to make it the sidebar
 // shortcut: every key press is then taken by `captureShortcut` instead of the menu or the page.
 let capturingShortcut = false;
+// True while the global-search panel is open: hidden the same way, for the same reason, as
+// `settingsOpen` — see `placeViews`.
+let searchOpen = false;
+// Bumped by every `runSearch` call. A result arriving after a newer search has already started
+// (the user retyped before the previous query's accounts all answered) carries its own, now
+// stale, generation and is dropped rather than overwriting the current one — see search.ts.
+let searchGeneration = 0;
 let saveTimer: NodeJS.Timeout | null = null;
 // Accounts that raised a notification nobody has looked at yet (see unread.ts).
 const unread = createUnread(onUnreadChange);
@@ -641,9 +650,11 @@ function computeRects(w: BrowserWindow): { rects: Rect[]; dividers: Divider[] } 
 /** Puts each service page where its cell is, and hides the ones that have no cell. */
 function placeViews(list: Rect[]): void {
   if (!win || win.isDestroyed()) return;
-  // Keep every service page hidden while the Settings dialog covers the window (see
-  // `settingsOpen`), whatever triggered this call (a resize, a layout change…).
-  if (settingsOpen) {
+  // Keep every service page hidden while the Settings dialog or the global-search panel covers
+  // the window (see `settingsOpen`, `searchOpen`), whatever triggered this call (a resize, a
+  // layout change…). Hiding a view only stops it from being painted — its page keeps running, so
+  // a search already driving it live (searchAccount, see search-drive.ts) is unaffected.
+  if (settingsOpen || searchOpen) {
     for (const view of views.values()) view.setVisible(false);
     return;
   }
@@ -1017,6 +1028,49 @@ function setSettingsOpen(open: boolean): void {
   }
 }
 
+/** The global-search panel just opened or closed (see `searchOpen`). */
+function setSearchOpen(open: boolean): void {
+  if (searchOpen === open) return;
+  searchOpen = open;
+  if (open) {
+    stopTween();
+    for (const view of views.values()) view.setVisible(false);
+  } else {
+    applyLayout();
+  }
+}
+
+// Runs `query` live against every account's own search (see search-drive.ts), in parallel, each
+// against that account's own page — whether or not it is the one currently shown. Returns at
+// once with a generation number; each account's own outcome is pushed separately, as it settles,
+// through 'search:result' (see MultiApi.onSearchResult), rather than waited for here: one slow or
+// unreachable account must not hold up the others, and the interface can show each group's result
+// the moment it is the one that's ready, the same progressive way the design intends.
+function runSearch(query: string): number {
+  searchGeneration += 1;
+  const gen = searchGeneration;
+  for (const acc of state.accounts) {
+    const wc = views.get(acc.id)?.webContents;
+    const send = (result: {
+      status: SearchResultEvent['status'];
+      hits: SearchResultEvent['hits'];
+    }) => {
+      if (gen !== searchGeneration || !win || win.isDestroyed()) return;
+      const event: SearchResultEvent = { gen, accountId: acc.id, ...result };
+      win.webContents.send('search:result', event);
+    };
+    if (!wc || wc.isDestroyed()) {
+      send({ status: 'search-unavailable', hits: [] });
+      continue;
+    }
+    const origin = new URL(urlOf(acc)).origin;
+    void searchAccount(wc, acc.provider, acc.id, origin, query)
+      .then(send)
+      .catch(() => send({ status: 'search-unavailable', hits: [] }));
+  }
+  return gen;
+}
+
 function renameAccount(id: string, name: unknown): boolean {
   const acc = findAccount(id);
   const clean = typeof name === 'string' ? name.trim().slice(0, MAX_NAME) : '';
@@ -1227,6 +1281,13 @@ function requestOpenSettings(): void {
   if (win && !win.isDestroyed()) win.webContents.send('open-settings');
 }
 
+// ⌘⇧F / Ctrl+Shift+F (see buildMenu) or the "Search all spaces" menu item: tell the sidebar to
+// open its own global-search panel. Same one-shot push as requestOpenSettings, for the same
+// reason — its open/closed state is transient UI state, not part of PersistedState/PublicState.
+function requestOpenSearch(): void {
+  if (win && !win.isDestroyed()) win.webContents.send('open-search');
+}
+
 // ------------------------------------------------------------------ IPC (interface → processus principal)
 
 /** The account and view whose page (main frame only) sent this message. */
@@ -1351,6 +1412,8 @@ handle('settings:resetShortcut', () => {
 });
 handle('account:reload', (id) => isId(id) && reloadAccount(id));
 handle('resource-usage:get', () => resourceUsage());
+handle('search:run', (query) => (typeof query === 'string' ? runSearch(query) : -1));
+handle('search:setOpen', (open) => setSearchOpen(open === true));
 
 // ------------------------------------------------------------------ menu
 
@@ -1443,6 +1506,12 @@ function buildMenu(): void {
     {
       label: t('menu.view'),
       submenu: [
+        {
+          label: t('menu.search'),
+          accelerator: 'CmdOrCtrl+Shift+F',
+          click: () => requestOpenSearch(),
+        },
+        { type: 'separator' },
         {
           label: state.layout === 'grid' ? t('menu.showSingle') : t('menu.showGrid'),
           accelerator: 'CmdOrCtrl+Shift+L',

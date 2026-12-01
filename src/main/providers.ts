@@ -19,9 +19,17 @@
 // `path` matches the requests of one conversation, `type` is the type of the streamed answer to a
 // message. Only Claude for now.
 //
+// autoSend (optional): what the service's page looks like when a message is sent from it, so that
+// Cénacle can send one from a window nobody sees (see auto-send.ts). `newChatPath` is a page that
+// starts a conversation, `composer` the message box, `streamingReply` the mark of a reply being
+// written. The page's markup is the service's to change: View → Development → Capture conversation
+// DOM shows the real one, and View → Development → Send test message tells which step fails. Only
+// Claude for now.
+//
 // authHosts (optional): sign-in domains specific to the service, in addition to the common
 // identity providers (Google, Microsoft, Apple) already known to every service.
 
+import type { AutoSendShape } from './auto-send';
 import type { SentMessageShape } from './sent-message';
 
 export interface Provider {
@@ -33,6 +41,7 @@ export interface Provider {
   usageBanner?: boolean;
   sentMessageInPage?: boolean;
   sentMessage?: SentMessageShape;
+  autoSend?: AutoSendShape;
 }
 
 export const PROVIDERS: Record<string, Provider> = {
@@ -48,6 +57,14 @@ export const PROVIDERS: Record<string, Provider> = {
     sentMessage: {
       path: /^\/api\/organizations\/[^/]+\/chat_conversations\/[^/]+\/[^/]+$/,
       type: 'text/event-stream',
+    },
+    // The message box is a rich-text editor (a contenteditable); a reply being written carries
+    // data-is-streaming, which the preload already relies on.
+    autoSend: {
+      newChatPath: '/new',
+      composer:
+        '[data-testid="chat-input"], div.ProseMirror[contenteditable="true"], div[contenteditable="true"][role="textbox"], textarea',
+      streamingReply: '[data-testid="assistant-message"][data-is-streaming="true"]',
     },
   },
   chatgpt: {

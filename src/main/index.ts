@@ -4,6 +4,7 @@ import type {
   HandlerDetails,
   IpcMainEvent,
   MenuItemConstructorOptions,
+  MessageBoxOptions,
   Rectangle,
   WebContents,
   WindowOpenHandlerResponse,
@@ -87,8 +88,10 @@ import {
 } from '../shared/types';
 import { dotDataUrl, identityArgument } from './account-notifications';
 import { dockIconFile, windowIconFile } from './app-icon';
+import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
 import { attachContextMenu } from './context-menu';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
+import { closeHiddenPages, createHiddenPage } from './hidden-window';
 import { OAUTH_PATH, restorableUrl } from './last-url';
 import {
   formatReport,
@@ -1246,6 +1249,58 @@ async function captureConversationDom(): Promise<void> {
   );
 }
 
+// What View → Development → Send test message sends.
+const TEST_MESSAGE = 'Bonjour';
+
+// View → Development → Send test message (dev builds only, see auto-send.ts): sends a message in a
+// new conversation of the active account, from a window nobody sees, and tells which step worked.
+// It uses a message of the account's usage limit, so it asks first. The way to check, on the real
+// service, that the message box and the reply mark in providers.ts still match the page.
+async function sendTestMessage(): Promise<void> {
+  const acc = findAccount(state.activeId);
+  const show = (options: MessageBoxOptions) =>
+    win && !win.isDestroyed()
+      ? dialog.showMessageBox(win, options)
+      : dialog.showMessageBox(options);
+  const info = (detail: string) => show({ type: 'info', message: t('sendTest.title'), detail });
+  if (!acc) {
+    await info(t('sendTest.noAccount'));
+    return;
+  }
+  const shape = providerOf(acc.provider).autoSend;
+  if (!shape) {
+    await info(t('sendTest.unsupported', { provider: acc.provider }));
+    return;
+  }
+  const answer = await show({
+    type: 'question',
+    message: t('sendTest.title'),
+    detail: t('sendTest.confirm', { name: acc.name, text: TEST_MESSAGE }),
+    buttons: [t('sendTest.send'), t('sendTest.cancel')],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  if (answer.response !== 0) return;
+  const result = await sendMessage(
+    createHiddenPage({
+      partition: partitionOf(acc.id),
+      userAgent: providerOf(acc.provider).ua === 'clean' ? CLEAN_USER_AGENT : undefined,
+    }),
+    { url: newChatUrl(urlOf(acc), shape), text: TEST_MESSAGE, shape }
+  );
+  if (!result.ok) {
+    await info(t(`sendTest.failed.${result.reason satisfies SendFailure}`));
+    return;
+  }
+  await info(
+    t(result.replyFinished ? 'sendTest.ok' : 'sendTest.okUnfinished', {
+      name: acc.name,
+      seconds: (result.replyStartedMs / 1000).toFixed(1),
+      url: result.conversationUrl,
+    })
+  );
+}
+
 function zoomActive(delta: number): void {
   const wc = activeContents();
   if (!wc) return;
@@ -1581,6 +1636,11 @@ function buildMenu(): void {
                     label: t('menu.captureConversationDom'),
                     click: () => void captureConversationDom(),
                   },
+                  {
+                    id: 'send-test-message',
+                    label: t('menu.sendTestMessage'),
+                    click: () => void sendTestMessage(),
+                  },
                 ]),
           ],
         },
@@ -1681,6 +1741,8 @@ function createWindow(): void {
     dragging = false;
     views.clear();
     win = null;
+    // A message being sent from a hidden window must not keep the app alive.
+    closeHiddenPages();
   });
 
   applyLayout();
@@ -1717,6 +1779,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     if (state) writeState();
     quota.dispose();
+    closeHiddenPages();
   });
   app.on('window-all-closed', () => app.quit());
 }

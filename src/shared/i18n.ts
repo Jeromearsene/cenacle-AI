@@ -190,6 +190,27 @@ const en = {
     '{provider}: {length} characters copied to the clipboard, and saved to:\n{path}\n\nTexts are cut to 40 characters. Use a short test conversation, and paste the clipboard content in the chat.',
   'domCapture.okTruncated':
     '{provider}: the page is large, the first {length} characters were copied to the clipboard, and saved to:\n{path}\n\nTexts are cut to 40 characters. Try again from a shorter test conversation.',
+
+  // test message sent from a hidden window (see src/main/auto-send.ts) — dev builds only
+  'menu.sendTestMessage': 'Send test message (dev)…',
+  'sendTest.title': 'Send a test message',
+  'sendTest.noAccount': 'No account page to send from.',
+  'sendTest.unsupported': 'Sending from a hidden window is not set up for {provider}.',
+  'sendTest.confirm':
+    'This sends “{text}” in a new conversation of {name}, from a window you do not see. It uses a message of that account’s usage limit.',
+  'sendTest.send': 'Send',
+  'sendTest.cancel': 'Cancel',
+  'sendTest.ok':
+    '{name}: the message was sent, the reply started after {seconds} s and finished.\n\nConversation:\n{url}',
+  'sendTest.okUnfinished':
+    '{name}: the message was sent and the reply started after {seconds} s. It was still being written when the hidden window was closed.\n\nConversation:\n{url}',
+  'sendTest.failed.load-failed': 'The page did not load. Check the connection and try again.',
+  'sendTest.failed.signed-out': 'The account is signed out: sign in from its page first.',
+  'sendTest.failed.no-composer':
+    'The message box was not found in the page: the service’s markup has probably changed. Capture the conversation DOM and adjust `autoSend.composer` in providers.ts.',
+  'sendTest.failed.not-typed': 'The text did not get into the message box.',
+  'sendTest.failed.not-sent':
+    'The message was typed but no reply started: it was refused (limit reached, conversation full) or lost.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -361,6 +382,26 @@ const fr: Record<MessageKey, string> = {
     '{provider} : {length} caractères copiés dans le presse-papiers, et enregistrés dans :\n{path}\n\nLes textes sont coupés à 40 caractères. Utilise une courte conversation de test, et colle le contenu du presse-papiers dans le chat.',
   'domCapture.okTruncated':
     '{provider} : la page est grande, les {length} premiers caractères ont été copiés dans le presse-papiers, et enregistrés dans :\n{path}\n\nLes textes sont coupés à 40 caractères. Réessaie depuis une conversation de test plus courte.',
+  // message de test envoyé depuis une fenêtre cachée (voir src/main/auto-send.ts) — builds de dev uniquement
+  'menu.sendTestMessage': 'Envoyer un message de test (dev)…',
+  'sendTest.title': 'Envoyer un message de test',
+  'sendTest.noAccount': 'Aucune page de compte depuis laquelle envoyer.',
+  'sendTest.unsupported': 'L’envoi depuis une fenêtre cachée n’est pas prévu pour {provider}.',
+  'sendTest.confirm':
+    'Ceci envoie « {text} » dans une nouvelle conversation de {name}, depuis une fenêtre que tu ne vois pas. Cela consomme un message de la limite d’utilisation de ce compte.',
+  'sendTest.send': 'Envoyer',
+  'sendTest.cancel': 'Annuler',
+  'sendTest.ok':
+    '{name} : le message est parti, la réponse a démarré après {seconds} s et s’est terminée.\n\nConversation :\n{url}',
+  'sendTest.okUnfinished':
+    '{name} : le message est parti et la réponse a démarré après {seconds} s. Elle s’écrivait encore quand la fenêtre cachée a été fermée.\n\nConversation :\n{url}',
+  'sendTest.failed.load-failed': 'La page ne s’est pas chargée. Vérifie la connexion et réessaie.',
+  'sendTest.failed.signed-out': 'Le compte est déconnecté : connecte-toi d’abord depuis sa page.',
+  'sendTest.failed.no-composer':
+    'Le champ de saisie est introuvable dans la page : le balisage du service a sans doute changé. Capture le DOM de la conversation et ajuste `autoSend.composer` dans providers.ts.',
+  'sendTest.failed.not-typed': 'Le texte n’est pas entré dans le champ de saisie.',
+  'sendTest.failed.not-sent':
+    'Le message a été saisi mais aucune réponse n’a démarré : il a été refusé (limite atteinte, conversation pleine) ou perdu.',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, fr };

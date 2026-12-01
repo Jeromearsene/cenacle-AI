@@ -942,8 +942,9 @@ test('the grid keeps a margin for the frame of the focus on every side', () => {
 
 test('the focused cell is framed in the color of its account, and the frame follows the focus', async ({
   launch,
+  service,
 }) => {
-  const { sidebar } = await launch();
+  const { app, sidebar } = await launch();
   await addAccount(sidebar, 'ChatGPT');
   // one cell: nothing to tell it from
   await sidebar.getByRole('radio', { name: 'Grid' }).click();
@@ -982,9 +983,37 @@ test('the focused cell is framed in the color of its account, and the frame foll
   await expect(frame).toHaveCSS('outline-width', `${FOCUS_FRAME}px`);
   await expect(frame).toHaveAttribute('data-switching', 'false', { timeout: 2000 });
 
+  // Observe Electron's native WebContents focus events during the switch. This is temporary
+  // diagnostic instrumentation for the Windows CI failure: it lets us distinguish a stale
+  // focus event from a frame/layout synchronization problem without requiring a Windows machine.
+  const focusProbeKey = '__cenacleGridFocusProbe';
+  await app.evaluate(
+    ({ webContents }, { origin, key }) => {
+      const events: Array<{
+        event: string;
+        id: number;
+        focused: boolean;
+        at: number;
+      }> = [];
+      for (const wc of webContents.getAllWebContents()) {
+        if (!wc.getURL().startsWith(origin)) continue;
+        wc.on('focus', () =>
+          events.push({ event: 'focus', id: wc.id, focused: wc.isFocused(), at: Date.now() })
+        );
+        wc.on('blur', () =>
+          events.push({ event: 'blur', id: wc.id, focused: wc.isFocused(), at: Date.now() })
+        );
+      }
+      Reflect.set(globalThis, key, events);
+    },
+    { origin: service.url, key: focusProbeKey }
+  );
+
   // The focus moves, and the frame glides to the other cell and takes its color.
   await accounts.nth(0).click();
   await expect(accounts.nth(0)).toHaveAttribute('aria-current', 'true');
+  const focusEvents = await app.evaluate((_electron, key) => Reflect.get(globalThis, key), focusProbeKey);
+  console.log('[grid-focus-probe]', JSON.stringify(focusEvents));
   await expect(accounts.nth(1)).toHaveAttribute('aria-current', 'false');
   await expect(frame).toHaveAttribute('data-switching', 'true');
   await expect.poll(() => around(0)).toBe(true);

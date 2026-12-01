@@ -50,7 +50,7 @@ _Un compte à sa limite, dans la barre latérale et dans son en-tête. Le conten
 - l'heure à laquelle la limite **revient**, le temps restant, et une barre en forme de sablier dessinée sur la fenêtre de 5 heures (elle passe au vert quand la limite est sur le point de revenir) ;
 - une **notification**, avec le nom et la couleur du compte, quand une limite atteinte est réinitialisée.
 
-Le bandeau est reconnu à ce qu'il dit (un court texte qui nomme une limite et donne une heure), et non à la structure de la page, en anglais comme en français. Seule cette phrase est lue ; elle est analysée sur ton ordinateur et n'en sort jamais. La limite reste affichée jusqu'à l'heure de réinitialisation même si la page n'affiche plus le bandeau. Claude uniquement, pour l'instant.
+Le bandeau est reconnu à ce qu'il dit (un court texte qui nomme une limite et donne une heure), et non à la structure de la page, en anglais comme en français. Seule cette phrase est lue ; elle est analysée sur ton ordinateur et n'en sort jamais. La limite reste affichée jusqu'à l'heure de réinitialisation même si la page n'affiche plus le bandeau. Si l'ordinateur était en veille quand la limite est revenue, Cénacle le remarque dès qu'il se réveille. Claude uniquement, pour l'instant.
 
 ## Langue et thème
 

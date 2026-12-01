@@ -18,6 +18,7 @@ import {
   Notification,
   nativeImage,
   nativeTheme,
+  powerMonitor,
   type Session,
   screen,
   session,
@@ -1699,6 +1700,8 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     state = readState(stateFile());
     quota.restore(state.usage);
+    // A computer that sleeps leaves the usage timers late: check them as soon as it wakes.
+    powerMonitor.on('resume', () => quota.resume());
     bundledIcons = readBundledIcons(iconsDir(), isProviderId);
     applyLocale();
     applyTheme();

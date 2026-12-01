@@ -11,6 +11,8 @@ directories:
 files:
   - out/**
   - resources/**
+  - "!resources/icon-dev.*"
+  - "!resources/icon-mac-dev.*"
   - package.json
 
 publish:

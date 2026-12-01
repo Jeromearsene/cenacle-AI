@@ -22,6 +22,8 @@ yarn start      # run the built app
 
 The project uses Yarn 4 (4.18.1) with `nodeLinker: node-modules` in `.yarnrc.yml`: Electron does not work with Plug'n'Play.
 
+Run from source, the app shows a different icon (the mark with a "DEV" pill) in the Dock, the taskbar and the window switcher, so you can tell it from an installed Cénacle. Packaged builds (`yarn dist`, `yarn dist:dir`) keep the real icon.
+
 **Pinned versions**
 
 - With [Volta](https://volta.sh): the `volta` key in `package.json` pins Node (22.23.5) and Yarn (4.18.1).
@@ -70,7 +72,7 @@ src/shared/metrics.ts             memory / CPU per account from the process list
 src/main/quota.ts                 usage-limit state per account, reset timers
 src/shared/types.ts               types shared by the three
 src/renderer/                     Preact + Tailwind interface (sidebar, cell headers, grid overlay)
-resources/                        app icon (SVG source, PNG, ICO, ICNS)
+resources/                        app icon (SVG source, PNG, ICO, ICNS) and its dev variant (icon-dev.*, icon-mac-dev.png)
 e2e/                              Playwright tests
 Casks/cenacle.rb                  Homebrew cask (this repository is its own tap)
 scripts/homebrew/                 updates the cask after a release, with its tests

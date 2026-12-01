@@ -83,6 +83,7 @@ import {
   type ShortcutCapture,
 } from '../shared/types';
 import { dotDataUrl, identityArgument } from './account-notifications';
+import { dockIconFile, windowIconFile } from './app-icon';
 import { attachContextMenu } from './context-menu';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
 import { OAUTH_PATH, restorableUrl } from './last-url';
@@ -1586,6 +1587,7 @@ function buildMenu(): void {
 
 function createWindow(): void {
   const b = initialBounds();
+  const iconFile = windowIconFile(process.platform, app.isPackaged);
   const w = new BrowserWindow({
     x: b.x,
     y: b.y,
@@ -1597,8 +1599,9 @@ function createWindow(): void {
     maximizable: true,
     fullscreenable: true, // green button / ⌃⌘F on macOS
     title: app.getName(),
-    // macOS takes the icon from the bundle (or the Dock, see below); Windows prefers .ico, Linux .png
-    icon: isMac ? undefined : resource(process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+    // Packaged: macOS takes the icon from the bundle (the Dock icon is set below), Windows prefers
+    // .ico, Linux .png. Run from source: every system shows the dev icon (see app-icon.ts).
+    icon: iconFile ? resource(iconFile) : undefined,
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? BG_DARK : BG_LIGHT,
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
@@ -1692,9 +1695,9 @@ if (!app.requestSingleInstanceLock()) {
     bundledIcons = readBundledIcons(iconsDir(), isProviderId);
     applyLocale();
     applyTheme();
-    // Outside a package (yarn dev / start), the Dock shows Electron's icon: set ours.
-    if (isMac && !app.isPackaged)
-      app.dock?.setIcon(nativeImage.createFromPath(resource('icon-mac.png')));
+    // Outside a package (yarn dev / start), the Dock shows Electron's icon: set the dev one.
+    const dockIcon = dockIconFile(process.platform, app.isPackaged);
+    if (dockIcon) app.dock?.setIcon(nativeImage.createFromPath(resource(dockIcon)));
     buildMenu();
     createWindow();
     void discoverProviderIcons();

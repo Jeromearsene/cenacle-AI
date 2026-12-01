@@ -60,6 +60,18 @@ const en = {
   'quota.sessionTooltipDetail': '{left} left out of 5 h · resets around {time} (estimated)',
   'quota.notifyTitle': 'Usage limit is back',
   'quota.notifyBody': 'Your usage limit has been reset. You can resume your conversation.',
+  'autoGreeting.text': 'Hello',
+  'autoGreeting.sentTitle': 'Greeting sent',
+  'autoGreeting.sentBody': 'A new usage window is open, until about {time}.',
+  'autoGreeting.sentBodyUnknown': 'A new usage window is open.',
+  'autoGreeting.failedTitle': 'Greeting not sent',
+  'autoGreeting.failedBody':
+    'The usage window ended but the greeting could not be sent ({reason}). It will start with your next message.',
+  'autoGreeting.reason.load-failed': 'the page did not load',
+  'autoGreeting.reason.signed-out': 'you are signed out',
+  'autoGreeting.reason.no-composer': 'the message box was not found',
+  'autoGreeting.reason.not-typed': 'the text did not get into the message box',
+  'autoGreeting.reason.not-sent': 'the service did not answer',
 
   // resource usage panel
   'usage.title': 'Resource usage',
@@ -88,6 +100,10 @@ const en = {
   'settings.sidebarShortcutHint': 'Each press goes to the next mode: full, icons, hidden.',
   'settings.layoutShortcut': 'Shortcut to switch the layout',
   'settings.layoutShortcutHint': 'Each press switches between a single account and the grid.',
+  'settings.autoGreeting': 'Automatic greeting',
+  'settings.autoGreetingLabel': 'Say hello when the usage window ends',
+  'settings.autoGreetingHint':
+    'Starts the next window without you. Always the same conversation, written from a hidden page.',
   'settings.shortcutChange': 'Change',
   'settings.shortcutReset': 'Restore the default shortcut',
   'settings.shortcutRecording': 'Press the new shortcut… (Esc to cancel)',
@@ -190,6 +206,27 @@ const en = {
     '{provider}: {length} characters copied to the clipboard, and saved to:\n{path}\n\nTexts are cut to 40 characters. Use a short test conversation, and paste the clipboard content in the chat.',
   'domCapture.okTruncated':
     '{provider}: the page is large, the first {length} characters were copied to the clipboard, and saved to:\n{path}\n\nTexts are cut to 40 characters. Try again from a shorter test conversation.',
+
+  // test message sent from a hidden window (see src/main/auto-send.ts) — dev builds only
+  'menu.sendTestMessage': 'Send test message (dev)…',
+  'sendTest.title': 'Send a test message',
+  'sendTest.noAccount': 'No account page to send from.',
+  'sendTest.unsupported': 'Sending from a hidden window is not set up for {provider}.',
+  'sendTest.confirm':
+    'This sends “{text}” in a new conversation of {name}, from a window you do not see. It uses a message of that account’s usage limit.',
+  'sendTest.send': 'Send',
+  'sendTest.cancel': 'Cancel',
+  'sendTest.ok':
+    '{name}: the message was sent, the reply started after {seconds} s and finished.\n\nConversation:\n{url}',
+  'sendTest.okUnfinished':
+    '{name}: the message was sent and the reply started after {seconds} s. It was still being written when the hidden window was closed.\n\nConversation:\n{url}',
+  'sendTest.failed.load-failed': 'The page did not load. Check the connection and try again.',
+  'sendTest.failed.signed-out': 'The account is signed out: sign in from its page first.',
+  'sendTest.failed.no-composer':
+    'The message box was not found in the page: the service’s markup has probably changed. Capture the conversation DOM and adjust `autoSend.composer` in providers.ts.',
+  'sendTest.failed.not-typed': 'The text did not get into the message box.',
+  'sendTest.failed.not-sent':
+    'The message was typed but no reply started: it was refused (limit reached, conversation full) or lost.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -239,6 +276,19 @@ const fr: Record<MessageKey, string> = {
   'quota.notifyTitle': 'Quota de retour',
   'quota.notifyBody':
     'Votre limite d’utilisation a été réinitialisée. Vous pouvez reprendre la conversation.',
+  'autoGreeting.text': 'Bonjour',
+  'autoGreeting.sentTitle': 'Bonjour envoyé',
+  'autoGreeting.sentBody':
+    'Une nouvelle fenêtre d’utilisation est ouverte, jusqu’à environ {time}.',
+  'autoGreeting.sentBodyUnknown': 'Une nouvelle fenêtre d’utilisation est ouverte.',
+  'autoGreeting.failedTitle': 'Envoi impossible',
+  'autoGreeting.failedBody':
+    'La fenêtre d’utilisation est terminée mais le bonjour n’a pas pu être envoyé ({reason}). Elle redémarrera à votre prochain message.',
+  'autoGreeting.reason.load-failed': 'la page ne s’est pas chargée',
+  'autoGreeting.reason.signed-out': 'vous êtes déconnecté',
+  'autoGreeting.reason.no-composer': 'la zone de message est introuvable',
+  'autoGreeting.reason.not-typed': 'le texte n’est pas arrivé dans la zone de message',
+  'autoGreeting.reason.not-sent': 'le service n’a pas répondu',
 
   'usage.title': 'Utilisation des ressources',
   'usage.close': 'Fermer',
@@ -266,6 +316,10 @@ const fr: Record<MessageKey, string> = {
   'settings.sidebarShortcutHint': 'Chaque appui passe au mode suivant : complète, icônes, masquée.',
   'settings.layoutShortcut': 'Raccourci pour changer de disposition',
   'settings.layoutShortcutHint': 'Chaque appui bascule entre un seul compte et la grille.',
+  'settings.autoGreeting': 'Bonjour automatique',
+  'settings.autoGreetingLabel': 'Dire bonjour à la fin de la fenêtre d’utilisation',
+  'settings.autoGreetingHint':
+    'Lance la fenêtre suivante sans vous. Toujours la même conversation, écrite depuis une page cachée.',
   'settings.shortcutChange': 'Modifier',
   'settings.shortcutReset': 'Rétablir le raccourci par défaut',
   'settings.shortcutRecording': 'Appuyez sur le nouveau raccourci… (Échap pour annuler)',
@@ -361,6 +415,26 @@ const fr: Record<MessageKey, string> = {
     '{provider} : {length} caractères copiés dans le presse-papiers, et enregistrés dans :\n{path}\n\nLes textes sont coupés à 40 caractères. Utilise une courte conversation de test, et colle le contenu du presse-papiers dans le chat.',
   'domCapture.okTruncated':
     '{provider} : la page est grande, les {length} premiers caractères ont été copiés dans le presse-papiers, et enregistrés dans :\n{path}\n\nLes textes sont coupés à 40 caractères. Réessaie depuis une conversation de test plus courte.',
+  // message de test envoyé depuis une fenêtre cachée (voir src/main/auto-send.ts) — builds de dev uniquement
+  'menu.sendTestMessage': 'Envoyer un message de test (dev)…',
+  'sendTest.title': 'Envoyer un message de test',
+  'sendTest.noAccount': 'Aucune page de compte depuis laquelle envoyer.',
+  'sendTest.unsupported': 'L’envoi depuis une fenêtre cachée n’est pas prévu pour {provider}.',
+  'sendTest.confirm':
+    'Ceci envoie « {text} » dans une nouvelle conversation de {name}, depuis une fenêtre que tu ne vois pas. Cela consomme un message de la limite d’utilisation de ce compte.',
+  'sendTest.send': 'Envoyer',
+  'sendTest.cancel': 'Annuler',
+  'sendTest.ok':
+    '{name} : le message est parti, la réponse a démarré après {seconds} s et s’est terminée.\n\nConversation :\n{url}',
+  'sendTest.okUnfinished':
+    '{name} : le message est parti et la réponse a démarré après {seconds} s. Elle s’écrivait encore quand la fenêtre cachée a été fermée.\n\nConversation :\n{url}',
+  'sendTest.failed.load-failed': 'La page ne s’est pas chargée. Vérifie la connexion et réessaie.',
+  'sendTest.failed.signed-out': 'Le compte est déconnecté : connecte-toi d’abord depuis sa page.',
+  'sendTest.failed.no-composer':
+    'Le champ de saisie est introuvable dans la page : le balisage du service a sans doute changé. Capture le DOM de la conversation et ajuste `autoSend.composer` dans providers.ts.',
+  'sendTest.failed.not-typed': 'Le texte n’est pas entré dans le champ de saisie.',
+  'sendTest.failed.not-sent':
+    'Le message a été saisi mais aucune réponse n’a démarré : il a été refusé (limite atteinte, conversation pleine) ou perdu.',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, fr };

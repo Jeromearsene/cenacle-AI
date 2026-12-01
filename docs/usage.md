@@ -51,7 +51,17 @@ _An account at its limit, in the sidebar and in its cell header. Page content is
 - the time the limit **comes back**, the time left, and an hourglass bar drawn against the 5-hour window (it turns green when the limit is about to come back);
 - a **notification**, with the account's name and color, when a limit that was reached is reset.
 
-The banner is recognized by what it says (a short text that names a limit and gives a time of day), not by the page's markup, in English or in French. Only that sentence is read; it is parsed on your computer and never leaves it. The limit stays shown until its reset time even if the page stops displaying the banner. Claude only, for now.
+The banner is recognized by what it says (a short text that names a limit and gives a time of day), not by the page's markup, in English or in French. Only that sentence is read; it is parsed on your computer and never leaves it. The limit stays shown until its reset time even if the page stops displaying the banner. If the computer was asleep when the limit came back, Cénacle notices it as soon as the computer wakes. Claude only, for now.
+
+### Automatic greeting
+
+A usage window starts with your first message, so a limit that comes back at 3 p.m. only starts counting again when you next write. To have the next window start by itself, tick **⚙ Settings → Automatic greeting** for a Claude account: when its window ends, Cénacle says "Hello" in that account and sends a notification with the time the new window ends.
+
+- It is **always the same conversation**, reused each time so that no new one is created for every window. A new one is started (and then reused) only if the old one was deleted or can no longer take messages.
+- It is written from a hidden page that uses the account's own session, exactly as you would write it: no API, no replay of requests.
+- When the computer was asleep at the end of the window, the greeting goes out as soon as it wakes. A window that ended while Cénacle was **closed** is not greeted: the next window then starts with your own message.
+- If it fails (offline, signed out, the page changed), it tries again a few times over about 15 minutes, then a notification tells you why; the window then starts with your next message.
+- It does nothing for a window you have already opened yourself, and never when the box is unticked. It only starts from a window Cénacle has seen end: an account that has never been seen at its limit, and has not sent a message since, has none yet.
 
 ## Language and theme
 

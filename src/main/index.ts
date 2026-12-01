@@ -4,6 +4,7 @@ import type {
   HandlerDetails,
   IpcMainEvent,
   MenuItemConstructorOptions,
+  MessageBoxOptions,
   Rectangle,
   WebContents,
   WindowOpenHandlerResponse,
@@ -18,6 +19,7 @@ import {
   Notification,
   nativeImage,
   nativeTheme,
+  powerMonitor,
   type Session,
   screen,
   session,
@@ -56,7 +58,7 @@ import {
 import { isId } from '../shared/id';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
 import { activeFilter } from '../shared/provider-view';
-import type { QuotaInfo } from '../shared/quota';
+import { formatTime, type QuotaInfo } from '../shared/quota';
 import {
   acceleratorFromChord,
   DEFAULT_SHORTCUTS,
@@ -86,8 +88,11 @@ import {
 } from '../shared/types';
 import { dotDataUrl, identityArgument } from './account-notifications';
 import { dockIconFile, windowIconFile } from './app-icon';
+import { createAutoGreeting } from './auto-greeting';
+import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
 import { attachContextMenu } from './context-menu';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
+import { closeHiddenPages, createHiddenPage } from './hidden-window';
 import { OAUTH_PATH, restorableUrl } from './last-url';
 import {
   formatReport,
@@ -270,16 +275,31 @@ const quota = createQuotaTracker({
     scheduleSave();
   },
   onReset: (id, previous) => notifyQuotaBack(id, previous),
+  // What ended while the app was closed is not greeted (see `launching`): the user is back, and
+  // their own next message opens the window. What ends while it runs, or while the computer sleeps,
+  // is told when the computer wakes (see `powerMonitor` below).
+  onWindowEnded: (id) => {
+    if (!launching) void greeting.windowEnded(id);
+  },
 });
+// True until the previous launch's state is put back: the windows that ended meanwhile are told then.
+let launching = true;
 
 // A limit that was reached is back: tell the user, as the service's own notifications do (the
 // account name, its color dot). Nothing for the simple "more than 90 %" warning.
 function notifyQuotaBack(id: string, previous: QuotaInfo): void {
   const acc = findAccount(id);
-  if (!acc || previous.level !== 'reached' || !Notification.isSupported()) return;
+  if (!acc || previous.level !== 'reached') return;
+  notifyAccount(acc, t('quota.notifyTitle'), t('quota.notifyBody'));
+}
+
+// A system notification about an account: its name and color dot, and a click that goes to it.
+function notifyAccount(acc: Account, title: string, body: string): void {
+  if (!Notification.isSupported()) return;
+  const id = acc.id;
   const n = new Notification({
-    title: `${acc.name} · ${t('quota.notifyTitle')}`,
-    body: t('quota.notifyBody'),
+    title: `${acc.name} · ${title}`,
+    body,
     icon: nativeImage.createFromDataURL(dotDataUrl(acc.color)),
   });
   n.on('click', () => {
@@ -291,6 +311,83 @@ function notifyQuotaBack(id: string, previous: QuotaInfo): void {
     selectAccount(id);
   });
   n.show();
+}
+
+// ------------------------------------------------------------------ automatic greeting
+
+// When a usage window ends, an account whose box is ticked says hello from a hidden page, which
+// starts the next window (see auto-greeting.ts). Always the same conversation, a new one when it
+// is gone.
+const greeting = createAutoGreeting({
+  isEnabled: (id) => {
+    const acc = findAccount(id);
+    return acc?.autoGreeting === true && providerOf(acc.provider).autoSend !== undefined;
+  },
+  // A banner that is shown (even a warning) or a deduced window: one is open, nothing to start.
+  isWindowOpen: (id) => id in quota.snapshot() || id in quota.sessions(),
+  chatUrl: (id) => {
+    const acc = findAccount(id);
+    return acc ? (restorableUrl(state.greetingChats[id], urlOf(acc)) ?? undefined) : undefined;
+  },
+  send: async (id, url) => {
+    const acc = findAccount(id);
+    const provider = acc ? providerOf(acc.provider) : undefined;
+    const shape = provider?.autoSend;
+    if (!acc || !provider || !shape) return { ok: false, reason: 'no-composer' };
+    return sendMessage(
+      createHiddenPage({
+        partition: partitionOf(acc.id),
+        userAgent: provider.ua === 'clean' ? CLEAN_USER_AGENT : undefined,
+      }),
+      { url: url ?? newChatUrl(urlOf(acc), shape), text: t('autoGreeting.text'), shape }
+    );
+  },
+  onSent: (id, conversationUrl) => {
+    const acc = findAccount(id);
+    const shape = acc && providerOf(acc.provider).autoSend;
+    if (!acc || !shape) return;
+    // The hidden page has no link with the tracker: it is told here that a message went out.
+    quota.messageSent(id);
+    // A conversation address, not the page that starts one (the service did not move it yet).
+    const saved = restorableUrl(conversationUrl, urlOf(acc));
+    if (
+      saved &&
+      new URL(saved).pathname !== shape.newChatPath &&
+      state.greetingChats[id] !== saved
+    ) {
+      state.greetingChats[id] = saved;
+      scheduleSave();
+    }
+    const end = quota.sessions()[id]?.resetsAt;
+    notifyAccount(
+      acc,
+      t('autoGreeting.sentTitle'),
+      end === undefined
+        ? t('autoGreeting.sentBodyUnknown')
+        : t('autoGreeting.sentBody', { time: formatTime(end, locale) })
+    );
+  },
+  onGaveUp: (id, reason: SendFailure) => {
+    const acc = findAccount(id);
+    if (!acc) return;
+    notifyAccount(
+      acc,
+      t('autoGreeting.failedTitle'),
+      t('autoGreeting.failedBody', { reason: t(`autoGreeting.reason.${reason}`) })
+    );
+  },
+});
+
+function setAutoGreeting(id: string, enabled: boolean): boolean {
+  const acc = findAccount(id);
+  if (!acc || !providerOf(acc.provider).autoSend) return false;
+  if (enabled) acc.autoGreeting = true;
+  else {
+    delete acc.autoGreeting;
+    greeting.cancel(id);
+  }
+  refresh({ relayout: false });
+  return true;
 }
 
 // ------------------------------------------------------------------ settings (language, theme)
@@ -760,9 +857,14 @@ function publicState(): PublicState {
     locale,
     localeOverride: state.localeOverride,
     theme: state.theme,
-    providers: Object.values(PROVIDERS).map(({ id, label }) => {
+    providers: Object.values(PROVIDERS).map(({ id, label, autoSend }) => {
       const icon = bundledIcons[id] ?? state.providerIcons[id];
-      return icon ? { id, label, icon } : { id, label };
+      return {
+        id,
+        label,
+        ...(icon ? { icon } : {}),
+        ...(autoSend ? { autoSend: true as const } : {}),
+      };
     }),
     accounts: state.accounts,
     activeId: state.activeId,
@@ -1095,6 +1197,8 @@ async function removeAccount(id: string): Promise<boolean> {
 
   destroyView(id);
   quota.forget(id);
+  greeting.cancel(id);
+  delete state.greetingChats[id];
   requestLogs.delete(id);
   unread.forget(id);
   const ses = session.fromPartition(partitionOf(id));
@@ -1245,6 +1349,58 @@ async function captureConversationDom(): Promise<void> {
   );
 }
 
+// What View → Development → Send test message sends.
+const TEST_MESSAGE = 'Bonjour';
+
+// View → Development → Send test message (dev builds only, see auto-send.ts): sends a message in a
+// new conversation of the active account, from a window nobody sees, and tells which step worked.
+// It uses a message of the account's usage limit, so it asks first. The way to check, on the real
+// service, that the message box and the reply mark in providers.ts still match the page.
+async function sendTestMessage(): Promise<void> {
+  const acc = findAccount(state.activeId);
+  const show = (options: MessageBoxOptions) =>
+    win && !win.isDestroyed()
+      ? dialog.showMessageBox(win, options)
+      : dialog.showMessageBox(options);
+  const info = (detail: string) => show({ type: 'info', message: t('sendTest.title'), detail });
+  if (!acc) {
+    await info(t('sendTest.noAccount'));
+    return;
+  }
+  const shape = providerOf(acc.provider).autoSend;
+  if (!shape) {
+    await info(t('sendTest.unsupported', { provider: acc.provider }));
+    return;
+  }
+  const answer = await show({
+    type: 'question',
+    message: t('sendTest.title'),
+    detail: t('sendTest.confirm', { name: acc.name, text: TEST_MESSAGE }),
+    buttons: [t('sendTest.send'), t('sendTest.cancel')],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  if (answer.response !== 0) return;
+  const result = await sendMessage(
+    createHiddenPage({
+      partition: partitionOf(acc.id),
+      userAgent: providerOf(acc.provider).ua === 'clean' ? CLEAN_USER_AGENT : undefined,
+    }),
+    { url: newChatUrl(urlOf(acc), shape), text: TEST_MESSAGE, shape }
+  );
+  if (!result.ok) {
+    await info(t(`sendTest.failed.${result.reason satisfies SendFailure}`));
+    return;
+  }
+  await info(
+    t(result.replyFinished ? 'sendTest.ok' : 'sendTest.okUnfinished', {
+      name: acc.name,
+      seconds: (result.replyStartedMs / 1000).toFixed(1),
+      url: result.conversationUrl,
+    })
+  );
+}
+
 function zoomActive(delta: number): void {
   const wc = activeContents();
   if (!wc) return;
@@ -1354,6 +1510,10 @@ handle('accounts:add', (providerId) =>
 );
 handle('accounts:select', (id) => isId(id) && selectAccount(id));
 handle('accounts:rename', (id, name) => isId(id) && renameAccount(id, name));
+handle(
+  'accounts:setAutoGreeting',
+  (id, enabled) => isId(id) && typeof enabled === 'boolean' && setAutoGreeting(id, enabled)
+);
 handle('accounts:remove', (id) => (isId(id) ? removeAccount(id) : false));
 handle(
   'accounts:move',
@@ -1580,6 +1740,11 @@ function buildMenu(): void {
                     label: t('menu.captureConversationDom'),
                     click: () => void captureConversationDom(),
                   },
+                  {
+                    id: 'send-test-message',
+                    label: t('menu.sendTestMessage'),
+                    click: () => void sendTestMessage(),
+                  },
                 ]),
           ],
         },
@@ -1680,6 +1845,8 @@ function createWindow(): void {
     dragging = false;
     views.clear();
     win = null;
+    // A message being sent from a hidden window must not keep the app alive.
+    closeHiddenPages();
   });
 
   applyLayout();
@@ -1699,6 +1866,9 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     state = readState(stateFile());
     quota.restore(state.usage);
+    launching = false;
+    // A computer that sleeps leaves the usage timers late: check them as soon as it wakes.
+    powerMonitor.on('resume', () => quota.resume());
     bundledIcons = readBundledIcons(iconsDir(), isProviderId);
     applyLocale();
     applyTheme();
@@ -1714,6 +1884,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     if (state) writeState();
     quota.dispose();
+    greeting.dispose();
+    closeHiddenPages();
   });
   app.on('window-all-closed', () => app.quit());
 }

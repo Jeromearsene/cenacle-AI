@@ -5,6 +5,7 @@ import type { SidebarMode } from '../../shared/sidebar';
 import type { PublicState, Theme } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
+import { AutoGreetingField } from './AutoGreetingField';
 import { IconButton } from './IconButton';
 import { LanguageBadge, MoonIcon, SunIcon, SystemIcon } from './icons';
 import { SegmentedControl } from './SegmentedControl';
@@ -190,6 +191,7 @@ export function Settings({
             label="settings.layoutShortcut"
             hint="settings.layoutShortcutHint"
           />
+          <AutoGreetingField state={state} />
         </div>
       </div>
     </div>

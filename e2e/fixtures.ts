@@ -13,6 +13,10 @@ export interface FakeService {
   url: string;
   /** User-Agent of each load of the "/" page, in order. */
   pageUserAgents: string[];
+  /** The text of each message sent from a conversation page ("/new", "/chat/…"), in order. */
+  messages: string[];
+  /** "signed-out": "/new" sends the page to "/login", which has no message box. */
+  mode: 'ok' | 'signed-out';
 }
 
 export interface LaunchOptions {
@@ -42,8 +46,38 @@ const FAVICON = Buffer.from(
   'base64'
 );
 
+/**
+ * A conversation page: a message box and, once Enter is pressed, the message sent to the route the
+ * app recognizes and a reply that is written (marked as streaming) for a moment.
+ */
+const CHAT_PAGE = `<!doctype html><title>faux chat</title>
+<main id="thread"></main>
+<div id="box" data-testid="chat-input" contenteditable="true" role="textbox" style="min-height:40px;border:1px solid #888"></div>
+<script>
+const box = document.getElementById('box');
+box.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.shiftKey) return;
+  e.preventDefault();
+  const prompt = box.innerText.trim();
+  if (!prompt) return;
+  box.textContent = '';
+  history.pushState({}, '', '/chat/abc');
+  fetch('/api/organizations/o/chat_conversations/abc/completion', {
+    method: 'POST',
+    body: JSON.stringify({ prompt }),
+  });
+  const reply = document.createElement('div');
+  reply.setAttribute('data-testid', 'assistant-message');
+  reply.setAttribute('data-turn-key', 'turn-' + Date.now());
+  reply.setAttribute('data-is-streaming', 'true');
+  document.getElementById('thread').appendChild(reply);
+  setTimeout(() => reply.setAttribute('data-is-streaming', 'false'), 1500);
+});
+</script>`;
+
 async function startService(): Promise<{ service: FakeService; close: () => Promise<void> }> {
   const pageUserAgents: string[] = [];
+  const service: FakeService = { url: '', pageUserAgents, messages: [], mode: 'ok' };
   const server = http.createServer((req, res) => {
     if (req.url === '/favicon.png') {
       res.setHeader('content-type', 'image/png');
@@ -54,15 +88,44 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
     // streamed, or refused (the limit is reached) when the conversation is called "refused". Any
     // other request of a conversation (its title, say) is answered with plain JSON.
     if (req.method === 'POST' && req.url?.startsWith('/api/organizations/')) {
-      req.resume();
       const route = req.url.split('?')[0] ?? '';
       const message = route.endsWith('/completion') || route.endsWith('/retry_completion');
-      res.statusCode = req.url.includes('/refused/') ? 429 : 200;
-      res.setHeader(
-        'content-type',
-        message ? 'text/event-stream; charset=utf-8' : 'application/json'
-      );
-      res.end(message ? 'event: message_stop\ndata: {}\n\n' : '{}');
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk: Buffer) => chunks.push(chunk));
+      req.on('end', () => {
+        if (message) {
+          try {
+            const { prompt } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+            if (typeof prompt === 'string') service.messages.push(prompt);
+          } catch {
+            /* the pages of the other tests send no body */
+          }
+        }
+        res.statusCode = req.url?.includes('/refused/') ? 429 : 200;
+        res.setHeader(
+          'content-type',
+          message ? 'text/event-stream; charset=utf-8' : 'application/json'
+        );
+        res.end(message ? 'event: message_stop\ndata: {}\n\n' : '{}');
+      });
+      return;
+    }
+    // Conversation pages (the page "/" below stays what the other tests expect).
+    const pathname = (req.url ?? '').split('?')[0] ?? '';
+    if (req.method === 'GET' && pathname === '/new' && service.mode === 'signed-out') {
+      res.statusCode = 302;
+      res.setHeader('location', '/login');
+      res.end();
+      return;
+    }
+    if (req.method === 'GET' && (pathname === '/new' || pathname.startsWith('/chat/'))) {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(CHAT_PAGE);
+      return;
+    }
+    if (req.method === 'GET' && pathname === '/login') {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end('<!doctype html><title>sign in</title><h1>sign in</h1>');
       return;
     }
     // Only the pages shown to the user: the app also fetches the start page to find the icon.
@@ -79,8 +142,9 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
+  service.url = `http://127.0.0.1:${port}/`;
   return {
-    service: { url: `http://127.0.0.1:${port}/`, pageUserAgents },
+    service,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }

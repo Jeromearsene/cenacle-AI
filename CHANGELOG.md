@@ -1,5 +1,13 @@
 # cenacle-ai
 
+## 0.13.0
+
+### Minor Changes
+
+- [#93](https://github.com/Jeromearsene/cenacle-AI/pull/93) [`087e56f`](https://github.com/Jeromearsene/cenacle-AI/commit/087e56f7e6cb663281a08bee28cc40328098def1) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - In grid mode, the focused cell is now easier to spot: a thin frame in the color of its account surrounds it and slides to the next cell when the focus changes, and its header is tinted and bold.
+
+- [#91](https://github.com/Jeromearsene/cenacle-AI/pull/91) [`27bf616`](https://github.com/Jeromearsene/cenacle-AI/commit/27bf61626c94b08af980645b81a0413418b6e882) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The shortcut that switches between a single account and the grid (⌘⇧L / Ctrl+Shift+L by default) is now shown next to the layout switch while ⌘ / Ctrl is held, like the account numbers, and can be changed in Settings.
+
 ## 0.12.0
 
 ### Minor Changes

@@ -178,7 +178,18 @@ export function Settings({
             options={SIDEBAR_MODES.map(({ value, label }) => ({ value, label: t(label) }))}
             onChange={(mode) => void api.setSidebarMode(mode)}
           />
-          <ShortcutField accelerator={state.sidebarShortcut} />
+          <ShortcutField
+            target="sidebar"
+            accelerator={state.sidebarShortcut}
+            label="settings.sidebarShortcut"
+            hint="settings.sidebarShortcutHint"
+          />
+          <ShortcutField
+            target="layout"
+            accelerator={state.layoutShortcut}
+            label="settings.layoutShortcut"
+            hint="settings.layoutShortcutHint"
+          />
         </div>
       </div>
     </div>

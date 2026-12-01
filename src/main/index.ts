@@ -57,10 +57,13 @@ import { activeFilter } from '../shared/provider-view';
 import type { QuotaInfo } from '../shared/quota';
 import {
   acceleratorFromChord,
-  DEFAULT_SIDEBAR_SHORTCUT,
+  DEFAULT_SHORTCUTS,
   formatAccelerator,
+  isShortcutTarget,
   MAX_ACCOUNT_SHORTCUTS,
+  otherShortcutTarget,
   reservedAccelerators,
+  type ShortcutTarget,
 } from '../shared/shortcuts';
 import {
   clampSidebarW,
@@ -199,9 +202,9 @@ let dragging = false;
 // "centered") can never paint over them on its own. Hiding them is the only way a dialog in the
 // window's own page can appear to cover the whole window.
 let settingsOpen = false;
-// True while the Settings dialog waits for the next key combination to make it the sidebar
-// shortcut: every key press is then taken by `captureShortcut` instead of the menu or the page.
-let capturingShortcut = false;
+// The shortcut the Settings dialog waits for a new key combination for (null when none): every
+// key press is then taken by `captureShortcut` instead of the menu or the page.
+let capturingShortcut: ShortcutTarget | null = null;
 let saveTimer: NodeJS.Timeout | null = null;
 // Accounts that raised a notification nobody has looked at yet (see unread.ts).
 const unread = createUnread(onUnreadChange);
@@ -770,6 +773,7 @@ function publicState(): PublicState {
     sidebarW: displaySidebarW,
     sidebarMode: state.sidebarMode,
     sidebarShortcut: state.sidebarShortcut,
+    layoutShortcut: state.layoutShortcut,
     fullscreen: win && !win.isDestroyed() ? win.isFullScreen() : false,
     quotas: quota.snapshot(),
     sessions: quota.sessions(),
@@ -943,8 +947,12 @@ function cycleSidebarMode(): void {
   setSidebarMode(nextSidebarMode(state.sidebarMode));
 }
 
-function setSidebarShortcut(accelerator: string): void {
-  state.sidebarShortcut = accelerator;
+const shortcutFor = (target: ShortcutTarget): string =>
+  target === 'layout' ? state.layoutShortcut : state.sidebarShortcut;
+
+function setShortcut(target: ShortcutTarget, accelerator: string): void {
+  if (target === 'layout') state.layoutShortcut = accelerator;
+  else state.sidebarShortcut = accelerator;
   // The menu holds the accelerator, so it is rebuilt; the pages do not move.
   refresh({ relayout: false });
 }
@@ -953,19 +961,44 @@ function sendShortcutCapture(result: ShortcutCapture): void {
   if (win && !win.isDestroyed()) win.webContents.send('shortcut-capture', result);
 }
 
-function setCapturingShortcut(active: boolean): void {
-  capturingShortcut = active;
+function setCapturingShortcut(target: ShortcutTarget, active: boolean): void {
+  if (!active) {
+    // Another field may have taken over meanwhile: only stop our own capture.
+    if (capturingShortcut === target) capturingShortcut = null;
+    return;
+  }
+  // Only one field waits at a time: the one that was waiting must stop saying so.
+  if (capturingShortcut && capturingShortcut !== target) {
+    sendShortcutCapture({ target: capturingShortcut, status: 'cancelled' });
+  }
+  capturingShortcut = target;
+}
+
+/** Puts a shortcut back to its default, unless the other shortcut already uses that one. */
+function resetShortcut(target: ShortcutTarget): void {
+  if (capturingShortcut === target) capturingShortcut = null;
+  const accelerator = DEFAULT_SHORTCUTS[target];
+  if (accelerator === shortcutFor(otherShortcutTarget(target))) {
+    sendShortcutCapture({
+      target,
+      status: 'taken',
+      shortcut: formatAccelerator(accelerator, isMac),
+    });
+    return;
+  }
+  setShortcut(target, accelerator);
 }
 
 const MODIFIER_ONLY_CODE = /^(Control|Shift|Alt|Meta|OS)(Left|Right)$/;
 
-/** A key press while the Settings dialog captures the sidebar shortcut (`capturingShortcut`). */
+/** A key press while the Settings dialog captures a shortcut (`capturingShortcut`). */
 function captureShortcut(input: Electron.Input): void {
-  if (input.isAutoRepeat || MODIFIER_ONLY_CODE.test(input.code)) return;
+  const target = capturingShortcut;
+  if (!target || input.isAutoRepeat || MODIFIER_ONLY_CODE.test(input.code)) return;
   const bare = !input.control && !input.meta && !input.alt && !input.shift;
   if (input.code === 'Escape' && bare) {
-    capturingShortcut = false;
-    sendShortcutCapture({ status: 'cancelled' });
+    capturingShortcut = null;
+    sendShortcutCapture({ target, status: 'cancelled' });
     return;
   }
   const accelerator = acceleratorFromChord(
@@ -979,13 +1012,20 @@ function captureShortcut(input: Electron.Input): void {
     isMac
   );
   if (!accelerator) {
-    sendShortcutCapture({ status: 'invalid' });
-  } else if (reservedAccelerators(isMac).has(accelerator)) {
-    sendShortcutCapture({ status: 'taken', shortcut: formatAccelerator(accelerator, isMac) });
+    sendShortcutCapture({ target, status: 'invalid' });
+  } else if (
+    reservedAccelerators(isMac).has(accelerator) ||
+    accelerator === shortcutFor(otherShortcutTarget(target))
+  ) {
+    sendShortcutCapture({
+      target,
+      status: 'taken',
+      shortcut: formatAccelerator(accelerator, isMac),
+    });
   } else {
-    capturingShortcut = false;
-    setSidebarShortcut(accelerator);
-    sendShortcutCapture({ status: 'saved' });
+    capturingShortcut = null;
+    setShortcut(target, accelerator);
+    sendShortcutCapture({ target, status: 'saved' });
   }
 }
 
@@ -1344,10 +1384,11 @@ handle('settings:setTheme', (pref) => setTheme(pref));
 handle('settings:setOpen', (open) => setSettingsOpen(open === true));
 handle('sidebar:setMode', (mode) => setSidebarMode(mode));
 handle('sidebar:cycle', () => cycleSidebarMode());
-handle('settings:captureShortcut', (active) => setCapturingShortcut(active === true));
-handle('settings:resetShortcut', () => {
-  setCapturingShortcut(false);
-  setSidebarShortcut(DEFAULT_SIDEBAR_SHORTCUT);
+handle('settings:captureShortcut', (target, active) => {
+  if (isShortcutTarget(target)) setCapturingShortcut(target, active === true);
+});
+handle('settings:resetShortcut', (target) => {
+  if (isShortcutTarget(target)) resetShortcut(target);
 });
 handle('account:reload', (id) => isId(id) && reloadAccount(id));
 handle('resource-usage:get', () => resourceUsage());
@@ -1444,8 +1485,9 @@ function buildMenu(): void {
       label: t('menu.view'),
       submenu: [
         {
+          id: 'toggle-layout',
           label: state.layout === 'grid' ? t('menu.showSingle') : t('menu.showGrid'),
-          accelerator: 'CmdOrCtrl+Shift+L',
+          accelerator: state.layoutShortcut,
           click: () => setLayout(state.layout === 'grid' ? 'single' : 'grid'),
         },
         {
@@ -1581,7 +1623,7 @@ function createWindow(): void {
   w.webContents.on('will-navigate', (e) => e.preventDefault());
   w.on('page-title-updated', (e) => e.preventDefault());
   trackShortcutHint(w.webContents);
-  // Capturing a new sidebar shortcut: preventDefault keeps the key away from the menu shortcuts
+  // Capturing a new shortcut: preventDefault keeps the key away from the menu shortcuts
   // (⌘R must not reload a page, ⌘W must not close the window) as well as from the page.
   w.webContents.on('before-input-event', (event, input) => {
     if (!capturingShortcut || input.type !== 'keyDown') return;
@@ -1591,8 +1633,8 @@ function createWindow(): void {
   w.on('blur', () => {
     shortcutHint.reset();
     if (capturingShortcut) {
-      capturingShortcut = false;
-      sendShortcutCapture({ status: 'cancelled' });
+      sendShortcutCapture({ target: capturingShortcut, status: 'cancelled' });
+      capturingShortcut = null;
     }
   });
   // Coming back to the app: the account on screen counts as seen.

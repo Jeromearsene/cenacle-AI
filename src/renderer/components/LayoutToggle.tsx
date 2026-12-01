@@ -9,7 +9,8 @@ const OPTIONS: { mode: Layout; label: MessageKey }[] = [
   { mode: 'grid', label: 'layout.grid' },
 ];
 
-export function LayoutToggle({ layout }: { layout: Layout }) {
+/** `hint`: the shortcut that switches the layout, shown while ⌘ / Ctrl is held. */
+export function LayoutToggle({ layout, hint }: { layout: Layout; hint: string | null }) {
   const t = useT();
   return (
     <SegmentedControl
@@ -17,6 +18,7 @@ export function LayoutToggle({ layout }: { layout: Layout }) {
       value={layout}
       options={OPTIONS.map(({ mode, label }) => ({ value: mode, label: t(label) }))}
       onChange={(mode) => void api.setLayout(mode)}
+      hint={hint}
     />
   );
 }

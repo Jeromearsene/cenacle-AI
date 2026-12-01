@@ -6,7 +6,12 @@ import { isLocale } from '../shared/i18n';
 import { isId } from '../shared/id';
 import { activeFilter } from '../shared/provider-view';
 import type { SavedUsage } from '../shared/quota';
-import { DEFAULT_SIDEBAR_SHORTCUT, isAccelerator, reservedAccelerators } from '../shared/shortcuts';
+import {
+  DEFAULT_LAYOUT_SHORTCUT,
+  DEFAULT_SIDEBAR_SHORTCUT,
+  isAccelerator,
+  reservedAccelerators,
+} from '../shared/shortcuts';
 import { clampSidebarW, isSidebarMode, SIDEBAR_DEFAULT_W } from '../shared/sidebar';
 import {
   type Account,
@@ -61,6 +66,7 @@ export function defaultState(): PersistedState {
     sidebarW: SIDEBAR_DEFAULT_W,
     sidebarMode: 'full',
     sidebarShortcut: DEFAULT_SIDEBAR_SHORTCUT,
+    layoutShortcut: DEFAULT_LAYOUT_SHORTCUT,
     usage: {},
   };
 }
@@ -93,11 +99,23 @@ export function parseAccountView(v: unknown, accounts: Account[]): AccountView {
   };
 }
 
-/** The saved shortcut if the menu can still register it; else the default (hand-edited file). */
-export function parseSidebarShortcut(v: unknown): string {
-  return isAccelerator(v) && !reservedAccelerators(process.platform === 'darwin').has(v)
-    ? v
-    : DEFAULT_SIDEBAR_SHORTCUT;
+/**
+ * The two shortcuts the user can change. Each one is the saved value if the menu can still
+ * register it, else its default (hand-edited file); and the two are never alike.
+ */
+export function parseShortcuts(
+  sidebar: unknown,
+  layout: unknown
+): { sidebarShortcut: string; layoutShortcut: string } {
+  const reserved = reservedAccelerators(process.platform === 'darwin');
+  const usable = (v: unknown): v is string => isAccelerator(v) && !reserved.has(v);
+  let sidebarShortcut = usable(sidebar) ? sidebar : DEFAULT_SIDEBAR_SHORTCUT;
+  const layoutShortcut =
+    usable(layout) && layout !== sidebarShortcut ? layout : DEFAULT_LAYOUT_SHORTCUT;
+  // The sidebar shortcut may be the layout's default: the layout one stays, the sidebar one
+  // goes back to its own default (which differs from the layout's).
+  if (sidebarShortcut === layoutShortcut) sidebarShortcut = DEFAULT_SIDEBAR_SHORTCUT;
+  return { sidebarShortcut, layoutShortcut };
 }
 
 const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -156,7 +174,8 @@ export function parseState(raw: unknown): PersistedState {
         : SIDEBAR_DEFAULT_W,
     // state v1 to v5: no "sidebarMode" field, the sidebar was always shown in full
     sidebarMode: isSidebarMode(raw.sidebarMode) ? raw.sidebarMode : 'full',
-    sidebarShortcut: parseSidebarShortcut(raw.sidebarShortcut),
+    // state v1 to v6: no "layoutShortcut" field either, the layout shortcut was fixed
+    ...parseShortcuts(raw.sidebarShortcut, raw.layoutShortcut),
     // state v1 to v4: no "usage" field
     usage: parseUsage(raw.usage, accounts),
   };

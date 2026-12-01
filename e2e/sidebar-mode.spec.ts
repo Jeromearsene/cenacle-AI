@@ -1,9 +1,11 @@
 import type { ElectronApplication, Page } from '@playwright/test';
-import { defaultState, parseSidebarShortcut, parseState } from '../src/main/state';
+import { defaultState, parseShortcuts, parseState } from '../src/main/state';
 import {
   acceleratorFromChord,
+  DEFAULT_LAYOUT_SHORTCUT,
   DEFAULT_SIDEBAR_SHORTCUT,
   formatAccelerator,
+  formatAcceleratorRest,
   isAccelerator,
   type KeyChord,
   reservedAccelerators,
@@ -81,6 +83,7 @@ test.describe('sidebar modes (pure logic)', () => {
     expect(mac.has('CmdOrCtrl+R')).toBe(true);
     expect(mac.has('Ctrl+Tab')).toBe(true);
     expect(mac.has(DEFAULT_SIDEBAR_SHORTCUT)).toBe(false);
+    expect(mac.has(DEFAULT_LAYOUT_SHORTCUT)).toBe(false);
     expect(reservedAccelerators(false).has('CmdOrCtrl+Tab')).toBe(true);
     expect(reservedAccelerators(false).has('F11')).toBe(true);
   });
@@ -92,6 +95,13 @@ test.describe('sidebar modes (pure logic)', () => {
     expect(formatAccelerator('CmdOrCtrl+Plus', false)).toBe('Ctrl++');
   });
 
+  test('what is left to press once ⌘ / Ctrl is held', () => {
+    expect(formatAcceleratorRest('CmdOrCtrl+Shift+L', true)).toBe('⇧L');
+    expect(formatAcceleratorRest('CmdOrCtrl+Shift+L', false)).toBe('Shift+L');
+    expect(formatAcceleratorRest('CmdOrCtrl+K', false)).toBe('K');
+    expect(formatAcceleratorRest('Alt+K', false)).toBe('Alt+K');
+  });
+
   test('a saved state without the new fields opens as before; bad values are dropped', () => {
     const old = { ...defaultState(), version: 5 } as Record<string, unknown>;
     old.sidebarMode = undefined;
@@ -101,10 +111,27 @@ test.describe('sidebar modes (pure logic)', () => {
     expect(parsed.sidebarShortcut).toBe(DEFAULT_SIDEBAR_SHORTCUT);
     expect(parseState({ ...old, sidebarMode: 'icons' }).sidebarMode).toBe('icons');
     expect(parseState({ ...old, sidebarMode: 'wide' }).sidebarMode).toBe('full');
-    expect(parseSidebarShortcut('CmdOrCtrl+Alt+B')).toBe('CmdOrCtrl+Alt+B');
-    expect(parseSidebarShortcut('B')).toBe(DEFAULT_SIDEBAR_SHORTCUT);
-    expect(parseSidebarShortcut('CmdOrCtrl+1')).toBe(DEFAULT_SIDEBAR_SHORTCUT);
-    expect(parseSidebarShortcut(null)).toBe(DEFAULT_SIDEBAR_SHORTCUT);
+    expect(parsed.layoutShortcut).toBe(DEFAULT_LAYOUT_SHORTCUT);
+    expect(parseShortcuts('CmdOrCtrl+Alt+B', null).sidebarShortcut).toBe('CmdOrCtrl+Alt+B');
+    expect(parseShortcuts('B', null).sidebarShortcut).toBe(DEFAULT_SIDEBAR_SHORTCUT);
+    expect(parseShortcuts('CmdOrCtrl+1', null).sidebarShortcut).toBe(DEFAULT_SIDEBAR_SHORTCUT);
+    expect(parseShortcuts(null, null).sidebarShortcut).toBe(DEFAULT_SIDEBAR_SHORTCUT);
+  });
+
+  test('the layout shortcut is checked like the sidebar one, and never the same as it', () => {
+    expect(parseShortcuts(null, 'CmdOrCtrl+Alt+G').layoutShortcut).toBe('CmdOrCtrl+Alt+G');
+    expect(parseShortcuts(null, 'G').layoutShortcut).toBe(DEFAULT_LAYOUT_SHORTCUT);
+    expect(parseShortcuts(null, 'CmdOrCtrl+2').layoutShortcut).toBe(DEFAULT_LAYOUT_SHORTCUT);
+    // the same one twice: the sidebar shortcut keeps it, the layout one goes back to its default
+    expect(parseShortcuts('CmdOrCtrl+Alt+G', 'CmdOrCtrl+Alt+G')).toEqual({
+      sidebarShortcut: 'CmdOrCtrl+Alt+G',
+      layoutShortcut: DEFAULT_LAYOUT_SHORTCUT,
+    });
+    // the sidebar one set to the layout default: the layout one stays, the sidebar one resets
+    expect(parseShortcuts(DEFAULT_LAYOUT_SHORTCUT, DEFAULT_LAYOUT_SHORTCUT)).toEqual({
+      sidebarShortcut: DEFAULT_SIDEBAR_SHORTCUT,
+      layoutShortcut: DEFAULT_LAYOUT_SHORTCUT,
+    });
   });
 });
 
@@ -237,8 +264,9 @@ test('the shortcut can be changed in the settings: it is captured, used by the m
   const { app, sidebar } = await launch();
   await sidebar.getByRole('button', { name: 'Settings' }).click();
   const dialog = sidebar.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Change' }).click();
-  await expect(dialog.getByRole('button', { name: /Press the new shortcut/ })).toBeVisible();
+  const field = dialog.getByRole('group', { name: 'Shortcut to switch the sidebar mode' });
+  await field.getByRole('button', { name: 'Change' }).click();
+  await expect(field.getByRole('button', { name: /Press the new shortcut/ })).toBeVisible();
 
   // The capture is made in the main process (the menu would take the key first): send it there.
   const sendKey = (key: Partial<Electron.Input>) =>
@@ -255,12 +283,15 @@ test('the shortcut can be changed in the settings: it is captured, used by the m
   // a combination the menu already uses is refused, and the capture goes on
   await sendKey({ code: 'KeyR', ...(mac ? { meta: true } : { control: true }) });
   await expect(dialog.getByRole('alert')).toContainText('already used');
+  // the layout shortcut is taken too
+  await sendKey({ code: 'KeyL', shift: true, ...(mac ? { meta: true } : { control: true }) });
+  await expect(dialog.getByRole('alert')).toContainText('already used');
   // a letter alone is not a shortcut
   await sendKey({ code: 'KeyJ' });
   await expect(dialog.getByRole('alert')).toContainText('modifier');
   // a good one is taken
   await sendKey({ code: 'KeyJ', alt: true, ...(mac ? { meta: true } : { control: true }) });
-  await expect(dialog.getByRole('button', { name: 'Change' })).toBeVisible();
+  await expect(field.getByRole('button', { name: 'Change' })).toBeVisible();
   const label = formatAccelerator('CmdOrCtrl+Alt+J', mac);
   await expect(dialog.getByTestId('sidebar-shortcut')).toHaveText(label);
 
@@ -301,4 +332,64 @@ test('the mode survives a restart', async ({ launch }) => {
   const again = await launch();
   await expect.poll(() => asideWidth(again.sidebar).then(Math.round)).toBe(SIDEBAR_ICONS_W);
   await expect.poll(() => visibleViewX(again.app)).toEqual([SIDEBAR_ICONS_W]);
+});
+
+test('the layout shortcut can be changed in the settings, and is used by the menu', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch();
+  await sidebar.getByRole('button', { name: 'Settings' }).click();
+  const dialog = sidebar.getByRole('dialog');
+  const field = dialog.getByRole('group', { name: 'Shortcut to switch the layout' });
+  const mac = process.platform === 'darwin';
+  await expect(field.getByTestId('layout-shortcut')).toHaveText(
+    formatAccelerator(DEFAULT_LAYOUT_SHORTCUT, mac)
+  );
+  await field.getByRole('button', { name: 'Change' }).click();
+
+  const sendKey = (key: Partial<Electron.Input>) =>
+    app.evaluate(
+      ({ BrowserWindow }, key) =>
+        BrowserWindow.getAllWindows()[0]?.webContents.emit(
+          'before-input-event',
+          { preventDefault() {} },
+          { type: 'keyDown', isAutoRepeat: false, control: false, ...key }
+        ),
+      key
+    );
+  const cmd = mac ? { meta: true } : { control: true };
+  // the sidebar shortcut is taken
+  await sendKey({ code: 'KeyB', shift: true, ...cmd });
+  await expect(field.getByRole('alert')).toContainText('already used');
+  await sendKey({ code: 'KeyG', alt: true, ...cmd });
+  await expect(field.getByTestId('layout-shortcut')).toHaveText(
+    formatAccelerator('CmdOrCtrl+Alt+G', mac)
+  );
+
+  const accelerator = () =>
+    app.evaluate(
+      ({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('toggle-layout')?.accelerator
+    );
+  await expect.poll(accelerator).toBe('CmdOrCtrl+Alt+G');
+
+  // and can be restored
+  await field.getByRole('button', { name: 'Restore the default shortcut' }).click();
+  await expect.poll(accelerator).toBe(DEFAULT_LAYOUT_SHORTCUT);
+});
+
+test('⌘ / Ctrl held: the layout shortcut shows next to the layout switch', async ({ launch }) => {
+  const { app, sidebar } = await launch();
+  const send = (hint: boolean) =>
+    app.evaluate(({ BrowserWindow }, hint) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.send('shortcut-hint', hint);
+    }, hint);
+  const label = formatAccelerator(DEFAULT_LAYOUT_SHORTCUT, process.platform === 'darwin');
+  await expect(async () => {
+    await send(true);
+    await expect(sidebar.locator('aside .shortcut', { hasText: /L$/ })).toHaveText(label, {
+      timeout: 1500,
+    });
+  }).toPass({ timeout: 15_000 });
+  await send(false);
+  await expect(sidebar.locator('aside .shortcut')).toHaveCount(0);
 });

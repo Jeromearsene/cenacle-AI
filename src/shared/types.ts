@@ -4,6 +4,7 @@ import type { Area, Divider, DropZone, GridNode } from './grid';
 import type { Locale } from './i18n';
 import type { ResourceUsage } from './metrics';
 import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
+import type { ShortcutTarget } from './shortcuts';
 import type { SidebarMode } from './sidebar';
 
 export type Layout = 'single' | 'grid';
@@ -63,6 +64,8 @@ export interface PersistedState {
   sidebarMode: SidebarMode;
   /** Accelerator that switches the sidebar mode (see shared/shortcuts.ts). */
   sidebarShortcut: string;
+  /** Accelerator that switches between a single account and the grid. */
+  layoutShortcut: string;
   /** What the usage tracker keeps between launches, by account id (see main/quota.ts). */
   usage: Record<string, SavedUsage>;
 }
@@ -111,6 +114,8 @@ export interface PublicState {
   sidebarMode: SidebarMode;
   /** Accelerator that switches the sidebar mode, as written in the application menu. */
   sidebarShortcut: string;
+  /** Accelerator that switches between a single account and the grid, written the same way. */
+  layoutShortcut: string;
   /** The window is in full screen (on macOS, the window buttons are then hidden). */
   fullscreen: boolean;
   /** Accounts whose usage limit is close or reached, by account id. */
@@ -122,14 +127,15 @@ export interface PublicState {
   sessions: Record<string, QuotaSession>;
 }
 
-/** The outcome of a shortcut capture (see `MultiApi.captureSidebarShortcut`). */
-export type ShortcutCapture =
+/** The outcome of a shortcut capture (see `MultiApi.captureShortcut`), for the shortcut `target`. */
+export type ShortcutCapture = { target: ShortcutTarget } & (
   | { status: 'saved' }
   | { status: 'cancelled' }
   /** Not a usable shortcut (for example a letter alone): keep capturing. */
   | { status: 'invalid' }
-  /** Already used by the application menu: keep capturing. */
-  | { status: 'taken'; shortcut: string };
+  /** Already used by the application menu or by the other shortcut: keep capturing. */
+  | { status: 'taken'; shortcut: string }
+);
 
 /** API exposed by the preload as `window.multi`. */
 export interface MultiApi {
@@ -161,13 +167,13 @@ export interface MultiApi {
   /** Goes to the next mode: full, icons, hidden, then full again. */
   cycleSidebarMode(): Promise<void>;
   /**
-   * Starts or stops capturing the next key combination as the sidebar shortcut. While capturing,
+   * Starts or stops capturing the next key combination as the shortcut `target`. While capturing,
    * the menu shortcuts are off (a press must not reload a page or close the window), and the
    * outcome comes back through `onShortcutCapture`.
    */
-  captureSidebarShortcut(active: boolean): Promise<void>;
-  /** Restores the default sidebar shortcut. */
-  resetSidebarShortcut(): Promise<void>;
+  captureShortcut(target: ShortcutTarget, active: boolean): Promise<void>;
+  /** Restores the default of the shortcut `target`. */
+  resetShortcut(target: ShortcutTarget): Promise<void>;
   /** A key combination was captured: it became the shortcut, or it was refused (and why). */
   onShortcutCapture(cb: (result: ShortcutCapture) => void): () => void;
   /** True while the interface is dragging or resizing: the service pages are hidden meanwhile. */

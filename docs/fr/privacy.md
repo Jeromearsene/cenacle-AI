@@ -12,6 +12,10 @@ Chaque compte vit dans sa propre partition de navigateur : cookies, stockage loc
 
 Les pages des services sont des sites web : l'app ne leur accorde que ce qu'un chat demande, c'est-à-dire les notifications, le copier-coller, le plein écran et le **micro** (mode vocal). La caméra, le partage d'écran, la localisation et toutes les autres permissions sont refusés. Seule la page elle-même, pas un cadre tiers qu'elle intègre, peut utiliser les notifications ou le micro. La règle est dans `src/main/permissions.ts`.
 
+## Messages envoyés par l'application
+
+Cénacle n'écrit jamais de lui-même dans un service, sauf pour le **bonjour automatique** que tu coches pour un compte (Paramètres) : quand sa fenêtre d'utilisation se termine, il tape un seul mot dans une page cachée qui utilise la session de ce compte, dans la conversation qu'il avait utilisée la fois d'avant. Rien n'est lu dans la conversation : seulement si la zone de message a été trouvée, si le texte y est entré et si une réponse a démarré. Décoché, ce qui est le cas par défaut, rien n'est jamais envoyé.
+
 ## Mots de passe et clés d'accès
 
 Ce qui **ne fonctionne pas** aujourd'hui, et pourquoi :
@@ -30,5 +34,5 @@ Ce que tu peux faire :
   - macOS : `~/Library/Application Support/Cénacle/`
   - Windows : `%APPDATA%\Cénacle\`
   - Linux : `~/.config/Cénacle/`
-- Liste des comptes, mise en page, taille de fenêtre, adresse de la dernière conversation de chaque compte et petite icône de chaque service (le favicon annoncé par sa page, cherché sur la page d'accueil du service ou à `/favicon.ico`, avec la session du compte) : `state.json` dans le même dossier.
+- Liste des comptes, mise en page, taille de fenêtre, adresse de la dernière conversation de chaque compte, adresse de la conversation du bonjour automatique si tu l'as coché, et petite icône de chaque service (le favicon annoncé par sa page, cherché sur la page d'accueil du service ou à `/favicon.ico`, avec la session du compte) : `state.json` dans le même dossier.
 - Les données de session ne sont jamais dans le dossier du projet.

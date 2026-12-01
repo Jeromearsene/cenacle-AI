@@ -8,6 +8,23 @@
 
 Chaque compte vit dans sa propre partition de navigateur : cookies, stockage local, cache et service workers ne sont jamais partagés, pas même entre deux comptes du même service. Supprimer un compte efface sa partition. L'application n'utilise ni API ni clé, et n'a pas de serveur à elle : les pages que tu vois sont les sites des services eux-mêmes, et tes sessions restent sur ton ordinateur.
 
+## Aucune télémétrie ni collecte des conversations
+
+Cénacle n'a ni serveur applicatif ni système de compte à lui. L'application distribuée n'envoie à l'auteur du projet ni statistiques, ni télémétrie d'utilisation, ni identifiants de compte, ni contenu de conversation. Le site vitrine n'intègre aucun script de mesure d'audience ou de publicité.
+
+Les messages sont envoyés directement, depuis le navigateur intégré, au site du service que tu utilises. Ce service les reçoit et les traite selon ses propres conditions et sa politique de confidentialité. Cénacle n'envoie pas tes conversations à son auteur ni à un serveur Cénacle, et ne contrôle pas ce qu'un fournisseur fait des informations que tu lui transmets.
+
+Quelques observations locales permettent le fonctionnement de certaines fonctions :
+
+- Pour afficher les limites d'utilisation de Claude, Cénacle lit le court texte de la bannière de limite affichée par Claude. Il détecte aussi le fait qu'une réponse de l'assistant commence à être diffusée. Ces observations restent sur l'appareil ; le texte de la réponse n'est pas lu pour cette fonction.
+- Dans les versions de développement uniquement, des outils de diagnostic du menu **Présentation → Développement** peuvent être lancés manuellement. « Capturer le DOM de la conversation » enregistre une copie nettoyée et raccourcie de la page visible dans un fichier local et le presse-papiers ; « Capturer le DOM de recherche » enregistre localement le panneau de résultats visible et le copie dans le presse-papiers ; « Capturer les requêtes d'envoi » ne conserve que la méthode, un chemin dont les identifiants sont masqués, le statut et le type de contenu de la réponse, jamais le corps des requêtes ni les paramètres d'URL. Ces outils ne sont pas présents dans l'application distribuée. Vérifie une capture avant de la partager.
+
+## Connexions externes à Cénacle
+
+- L'application de bureau consulte les versions GitHub pour rechercher les mises à jour et les télécharge depuis GitHub. Le site vitrine interroge l'API GitHub pour connaître la dernière version et choisir le bon installateur. GitHub reçoit donc ces requêtes de mise à jour et de téléchargement ; ce ne sont pas des données d'analyse envoyées à Cénacle.
+- Le site conserve tes choix de langue et de thème dans le stockage local de ton navigateur.
+- L'application charge directement les sites des fournisseurs. Si l'icône d'un fournisseur n'est pas intégrée à l'application, elle peut aussi la récupérer depuis le site de ce fournisseur.
+
 ## Permissions
 
 Les pages des services sont des sites web : l'app ne leur accorde que ce qu'un chat demande, c'est-à-dire les notifications, le copier-coller, le plein écran et le **micro** (mode vocal). La caméra, le partage d'écran, la localisation et toutes les autres permissions sont refusés. Seule la page elle-même, pas un cadre tiers qu'elle intègre, peut utiliser les notifications ou le micro. La règle est dans `src/main/permissions.ts`.

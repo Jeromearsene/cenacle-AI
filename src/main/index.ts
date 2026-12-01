@@ -35,6 +35,8 @@ import {
   type DropZone,
   equalizeAll,
   equalizeSplit,
+  FOCUS_FRAME,
+  insetArea,
   isDropZone,
   layoutAllowed,
   leaves,
@@ -601,11 +603,17 @@ function contentArea(w: BrowserWindow): Area {
   return { x: sidebar, y: 0, width: Math.max(0, width - sidebar), height };
 }
 
+/** Where the cells of the grid are drawn: the content area minus the margin that lets the frame of
+ * the focused cell close on every side, including against the edges of the window. */
+const gridArea = (w: BrowserWindow): Area => insetArea(contentArea(w), FOCUS_FRAME);
+
 /** Same as `contentArea`, but measured against `displaySidebarW`: what the interface should draw
- * right now, mid-glide included, rather than the layout's final target. */
+ * right now, mid-glide included, rather than the layout's final target. In grid mode it has the
+ * same margin as `gridArea`. */
 function displayArea(w: BrowserWindow): Area {
   const [width = 0, height = 0] = w.getContentSize();
-  return { x: displaySidebarW, y: 0, width: Math.max(0, width - displaySidebarW), height };
+  const area = { x: displaySidebarW, y: 0, width: Math.max(0, width - displaySidebarW), height };
+  return state.layout === 'grid' ? insetArea(area, FOCUS_FRAME) : area;
 }
 
 /** Brings the grid in line with the accounts (and, in grid mode, makes the active account one of
@@ -616,14 +624,13 @@ function syncGridState(): void {
     state.grid,
     state.accounts.map((a) => a.id),
     state.activeId,
-    contentArea(win)
+    gridArea(win)
   );
   state.grid = synced.grid;
   if (state.layout === 'grid') state.activeId = synced.activeId;
 }
 
 function computeRects(w: BrowserWindow): { rects: Rect[]; dividers: Divider[] } {
-  const area = contentArea(w);
   const toRect = (c: {
     id: string;
     x: number;
@@ -635,10 +642,10 @@ function computeRects(w: BrowserWindow): { rects: Rect[]; dividers: Divider[] } 
     headerH: HEADER_H,
   });
   if (state.layout === 'grid') {
-    const geometry = computeGrid(state.grid, area);
+    const geometry = computeGrid(state.grid, gridArea(w));
     return { rects: geometry.cells.map(toRect), dividers: geometry.dividers };
   }
-  return { rects: [toRect({ id: state.activeId, ...area })], dividers: [] };
+  return { rects: [toRect({ id: state.activeId, ...contentArea(w) })], dividers: [] };
 }
 
 /** Puts each service page where its cell is, and hides the ones that have no cell. */
@@ -802,7 +809,7 @@ function addAccount(providerId: string): string {
   state.activeId = acc.id;
   // A new account joins the grid where there is room (a grid not shown yet will include it).
   if (state.grid && win && !win.isDestroyed()) {
-    state.grid = appendFitting(state.grid, acc.id, contentArea(win)) ?? state.grid;
+    state.grid = appendFitting(state.grid, acc.id, gridArea(win)) ?? state.grid;
   }
   refresh();
   void discoverProviderIcons();
@@ -859,7 +866,7 @@ function setAccountView(filter: unknown, sort: unknown): void {
 function placeAccount(id: string, targetId: string, zone: DropZone): boolean {
   if (state.layout !== 'grid' || !win || !findAccount(id) || !findAccount(targetId)) return false;
   const next = placeLeaf(state.grid, id, targetId, zone);
-  if (!next || next === state.grid || !layoutAllowed(state.grid, next, contentArea(win))) {
+  if (!next || next === state.grid || !layoutAllowed(state.grid, next, gridArea(win))) {
     return false;
   }
   state.grid = next;
@@ -901,7 +908,7 @@ function equalizeGrid(path?: number[]): void {
 
 function resizeGrid(path: number[], index: number, size: number): void {
   if (state.layout !== 'grid' || !win || win.isDestroyed()) return;
-  state.grid = resizeSplit(state.grid, contentArea(win), path, index, size);
+  state.grid = resizeSplit(state.grid, gridArea(win), path, index, size);
   // Called for every mouse move: only the layout (no menu rebuild).
   applyLayout();
   notify();

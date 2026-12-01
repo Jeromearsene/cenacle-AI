@@ -43,6 +43,9 @@ export type GridNode = GridLeaf | GridSplit;
 
 /** Width of the gutter between two cells (px): room for the resize handle. */
 export const GRID_GAP = 5;
+/** Width (px) of the frame drawn around the focused cell. The same width is kept free around the
+ * whole grid so the frame closes on every side, including against the window's edges. */
+export const FOCUS_FRAME = 2;
 /** Smallest cell a user action can create: below this, a chat page stops being readable. */
 export const MIN_CELL_WIDTH = 320;
 export const MIN_CELL_HEIGHT = 240; // header included
@@ -266,6 +269,16 @@ export interface Area {
 
 export interface Cell extends Area {
   id: string;
+}
+
+/** `area` shrunk by `by` px on every side (never below zero). */
+export function insetArea(area: Area, by: number): Area {
+  return {
+    x: area.x + by,
+    y: area.y + by,
+    width: Math.max(0, area.width - 2 * by),
+    height: Math.max(0, area.height - 2 * by),
+  };
 }
 
 /** A resize handle in the gutter between two cells. */

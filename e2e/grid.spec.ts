@@ -957,13 +957,20 @@ test('the focused cell is framed in the color of its account, and the frame foll
       .evaluate((el) => getComputedStyle(el).backgroundColor);
   const frameColor = () => frame.evaluate((el) => getComputedStyle(el).outlineColor);
 
-  // the account added last is the focused one
+  // The account added last is focused. Wait for its initial focus transition to finish before
+  // starting another one: otherwise the next assertion could mistake the first transition's
+  // data-switching="true" for the transition caused by the click (notably on slower Windows CI).
+  const accounts = sidebar.locator('#accounts .account');
+  await expect(accounts.nth(1)).toHaveAttribute('aria-current', 'true');
   await expect.poll(() => around(1)).toBe(true);
   await expect.poll(frameColor).toBe(await dotColor(1));
   await expect(frame).toHaveCSS('outline-width', `${FOCUS_FRAME}px`);
+  await expect(frame).toHaveAttribute('data-switching', 'false', { timeout: 2000 });
 
-  // the focus moves, and the frame glides to the other cell and takes its color
-  await sidebar.locator('#accounts .account').nth(0).click();
+  // The focus moves, and the frame glides to the other cell and takes its color.
+  await accounts.nth(0).click();
+  await expect(accounts.nth(0)).toHaveAttribute('aria-current', 'true');
+  await expect(accounts.nth(1)).toHaveAttribute('aria-current', 'false');
   await expect(frame).toHaveAttribute('data-switching', 'true');
   await expect.poll(() => around(0)).toBe(true);
   await expect.poll(frameColor).toBe(await dotColor(0));

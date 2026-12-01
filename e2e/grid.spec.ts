@@ -1011,15 +1011,21 @@ test('the focused cell is framed in the color of its account, and the frame foll
 
   // The focus moves, and the frame glides to the other cell and takes its color.
   await accounts.nth(0).click();
-  await expect(accounts.nth(0)).toHaveAttribute('aria-current', 'true');
-  const focusEvents = await app.evaluate((_electron, key) => Reflect.get(globalThis, key), focusProbeKey);
-  console.log('[grid-focus-probe]', JSON.stringify(focusEvents));
-  await expect(accounts.nth(1)).toHaveAttribute('aria-current', 'false');
-  await expect(frame).toHaveAttribute('data-switching', 'true');
-  await expect.poll(() => around(0)).toBe(true);
-  await expect.poll(frameColor).toBe(await dotColor(0));
-  // once the focus is settled, the frame has no transition left: it would lag behind a resize
-  await expect(frame).toHaveAttribute('data-switching', 'false', { timeout: 2000 });
+  try {
+    await expect(accounts.nth(0)).toHaveAttribute('aria-current', 'true');
+    await expect(accounts.nth(1)).toHaveAttribute('aria-current', 'false');
+    await expect(frame).toHaveAttribute('data-switching', 'true');
+    await expect.poll(() => around(0)).toBe(true);
+    await expect.poll(frameColor).toBe(await dotColor(0));
+    // Once the focus is settled, the frame has no transition left: it would lag behind a resize.
+    await expect(frame).toHaveAttribute('data-switching', 'false', { timeout: 2000 });
+  } finally {
+    // Keep listening briefly after the assertions so a delayed native focus event is not missed,
+    // including when an earlier assertion fails.
+    await sidebar.waitForTimeout(350);
+    const focusEvents = await app.evaluate((_electron, key) => Reflect.get(globalThis, key), focusProbeKey);
+    console.log('[grid-focus-probe]', JSON.stringify(focusEvents));
+  }
 });
 
 test('the frame closes against the edges of the window, and goes away with a single cell', async ({

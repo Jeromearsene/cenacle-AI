@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { Locale } from '../shared/i18n';
+import type { SearchResultEvent } from '../shared/search';
 import type { Layout, MultiApi, PublicState, ShortcutCapture, Theme } from '../shared/types';
 
 // Minimal surface exposed to the interface (sidebar). Service pages see none of it: their
@@ -59,6 +60,18 @@ const api: MultiApi = {
     const listener = () => cb();
     ipcRenderer.on('open-settings', listener);
     return () => ipcRenderer.removeListener('open-settings', listener);
+  },
+  search: (query: string) => ipcRenderer.invoke('search:run', query),
+  setSearchOpen: (open: boolean) => ipcRenderer.invoke('search:setOpen', open),
+  onSearchResult: (cb) => {
+    const listener = (_event: unknown, result: SearchResultEvent) => cb(result);
+    ipcRenderer.on('search:result', listener);
+    return () => ipcRenderer.removeListener('search:result', listener);
+  },
+  onOpenSearch: (cb) => {
+    const listener = () => cb();
+    ipcRenderer.on('open-search', listener);
+    return () => ipcRenderer.removeListener('open-search', listener);
   },
 };
 

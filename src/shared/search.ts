@@ -41,3 +41,21 @@ export interface SearchHit {
   /** How to reopen this result's conversation (see SearchTarget). */
   target: SearchTarget;
 }
+
+/** Whether a per-account search attempt actually ran against that service ('ok', whether or not
+ * it found anything there) or could not be driven at all this time — its dialog never opened or
+ * focused within budget (see search-drive.ts). 'ok' with an empty `hits` array still means
+ * "looked, found nothing"; 'search-unavailable' means "didn't get to look". */
+export type SearchStatus = 'ok' | 'search-unavailable';
+
+/** One account's contribution to a running global search (see search-drive.ts and
+ * main/index.ts): pushed to the interface as each account's own search settles. Tagged with the
+ * generation `MultiApi.search()` returned, so a result from an older, already-superseded query
+ * (the user retyped before this one finished) is dropped by whichever side reads it late, rather
+ * than overwriting a newer query's results. */
+export interface SearchResultEvent {
+  gen: number;
+  accountId: string;
+  status: SearchStatus;
+  hits: SearchHit[];
+}

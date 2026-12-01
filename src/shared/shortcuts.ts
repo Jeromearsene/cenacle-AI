@@ -82,6 +82,7 @@ export function reservedAccelerators(isMac: boolean): ReadonlySet<string> {
     'CmdOrCtrl+,',
     'CmdOrCtrl+R',
     'CmdOrCtrl+Shift+L',
+    'CmdOrCtrl+Shift+F',
     'CmdOrCtrl+Plus',
     'CmdOrCtrl+=',
     'CmdOrCtrl+-',

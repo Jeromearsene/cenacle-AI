@@ -948,7 +948,16 @@ test('the focused cell is framed in the color of its account, and the frame foll
   const around = async (n: number) => {
     const f = await frame.boundingBox();
     const h = await heads(sidebar).nth(n).boundingBox();
-    return !!f && !!h && f.x === h.x && f.y === h.y && f.width === h.width;
+    // Chromium can report sub-pixel geometry slightly differently on Windows (DPI scaling).
+    // The frame and cell should coincide visually; a one-CSS-pixel tolerance avoids comparing
+    // floating-point layout coordinates for exact equality.
+    return (
+      !!f &&
+      !!h &&
+      Math.abs(f.x - h.x) < 1 &&
+      Math.abs(f.y - h.y) < 1 &&
+      Math.abs(f.width - h.width) < 1
+    );
   };
   const dotColor = (n: number) =>
     heads(sidebar)

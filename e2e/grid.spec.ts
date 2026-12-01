@@ -1023,7 +1023,10 @@ test('the focused cell is framed in the color of its account, and the frame foll
     // Keep listening briefly after the assertions so a delayed native focus event is not missed,
     // including when an earlier assertion fails.
     await sidebar.waitForTimeout(350);
-    const focusEvents = await app.evaluate((_electron, key) => Reflect.get(globalThis, key), focusProbeKey);
+    const focusEvents = await app.evaluate(
+      (_electron, key) => Reflect.get(globalThis, key),
+      focusProbeKey
+    );
     console.log('[grid-focus-probe]', JSON.stringify(focusEvents));
   }
 });

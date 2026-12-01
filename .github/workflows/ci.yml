@@ -66,13 +66,17 @@ jobs:
   # No `needs: quality`: the quality job takes under a minute and the tests do not depend on it,
   # so waiting for it only delays the slowest part of the run.
   e2e:
-    name: E2E (${{ matrix.os }})
+    name: E2E (${{ matrix.os }}, ${{ matrix.shard }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, ubuntu-latest, windows-latest]
+        # Playwright shard "n/total": the suite is split across `total` machines per system.
+        # Never run several workers on ONE machine instead: the app windows compete for the
+        # screen focus and the system clipboard (see e2e/playwright.config.ts).
+        shard: ["1/2", "2/2"]
     steps:
       - uses: actions/checkout@v7
 
@@ -104,16 +108,17 @@ jobs:
 
       - name: Run end-to-end tests (macOS, Windows)
         if: runner.os != 'Linux'
-        run: yarn test:e2e
+        run: yarn test:e2e --shard=${{ matrix.shard }}
 
       - name: Run end-to-end tests (Linux, virtual display)
         if: runner.os == 'Linux'
-        run: xvfb-run --auto-servernum yarn test:e2e
+        run: xvfb-run --auto-servernum yarn test:e2e --shard=${{ matrix.shard }}
 
       # The release workflow builds the macOS app as "Cenacle.app" (see release.yml). Checks that
-      # it packages that way and that the bundle comes out validly signed (ad hoc).
+      # it packages that way and that the bundle comes out validly signed (ad hoc). Once is
+      # enough: only the first shard does it.
       - name: Check the macOS packaging (name and ad-hoc signature)
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && startsWith(matrix.shard, '1/')
         env:
           # electron-builder skips signing on pull requests so that a certificate is never
           # exposed to them; here the signature is ad hoc, there is no certificate or secret.
@@ -126,7 +131,8 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-results-${{ runner.os }}
+          # The job index keeps the name unique: two shards of the same system would collide.
+          name: e2e-results-${{ runner.os }}-${{ strategy.job-index }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7

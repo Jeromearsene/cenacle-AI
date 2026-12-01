@@ -834,20 +834,26 @@ test('swapping two cells shows a swap pictogram; the button is hidden with a sin
   await expect.poll(() => headNames(sidebar)).toEqual(['ChatGPT 1', 'Claude 1']);
 });
 
-/** The width of the first header on every frame during `ms` (to see whether it is in motion). */
+/** Records each rendered width change during `ms`, including updates between paint frames. */
 const watchFirstHeader = (sidebar: Page, ms: number) =>
   sidebar.evaluate(
     (duration) =>
       new Promise<number[]>((resolve) => {
-        const widths: number[] = [];
-        const began = performance.now();
-        const sample = () => {
-          const head = document.querySelector('.cell-head');
-          widths.push(Math.round(head?.getBoundingClientRect().width ?? 0));
-          if (performance.now() - began < duration) requestAnimationFrame(sample);
-          else resolve(widths);
-        };
-        sample();
+        const head = document.querySelector('.cell-head');
+        if (!head) {
+          resolve([]);
+          return;
+        }
+        const widths: number[] = [Math.round(head.getBoundingClientRect().width)];
+        const observer = new MutationObserver(() => {
+          widths.push(Math.round(head.getBoundingClientRect().width));
+        });
+        observer.observe(head, { attributes: true, attributeFilter: ['style'] });
+        window.setTimeout(() => {
+          observer.disconnect();
+          widths.push(Math.round(head.getBoundingClientRect().width));
+          resolve(widths);
+        }, duration);
       }),
     ms
   );

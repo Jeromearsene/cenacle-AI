@@ -583,7 +583,6 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
           })
         );
       }
-      }
       refresh({ relayout: false });
     }
   });

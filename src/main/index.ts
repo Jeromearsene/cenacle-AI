@@ -551,10 +551,32 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
   wc.on('focus', () => {
     // A hidden view (another account, "single" mode) does not choose the active account: when the
     // app closes, Chromium may give it the focus back and skew the account kept at next launch.
-    if (!view.getVisible()) return;
+    const previous = state.activeId;
+    const visible = view.getVisible();
+    if (!app.isPackaged && process.env.MULTI_TEST_URL && state.layout === 'grid') {
+      console.log('[grid-focus-diag]', JSON.stringify({
+        event: 'webContents-focus',
+        at: Date.now(),
+        accountId: acc.id,
+        webContentsId: wc.id,
+        visible,
+        previousActiveId: previous,
+      }));
+    }
+    if (!visible) return;
     unread.clear(acc.id);
     if (state.activeId !== acc.id && findAccount(acc.id)) {
       state.activeId = acc.id;
+      if (!app.isPackaged && process.env.MULTI_TEST_URL && state.layout === 'grid') {
+        console.log('[grid-focus-diag]', JSON.stringify({
+          event: 'webContents-focus-activated',
+          at: Date.now(),
+          accountId: acc.id,
+          webContentsId: wc.id,
+          previousActiveId: previous,
+          activeId: state.activeId,
+        }));
+      }
       refresh({ relayout: false });
     }
   });
@@ -825,7 +847,18 @@ function selectableIds(): string[] {
 
 function selectAccount(id: string): boolean {
   if (!findAccount(id) || !selectableIds().includes(id)) return false;
+  const previous = state.activeId;
   state.activeId = id;
+  if (!app.isPackaged && process.env.MULTI_TEST_URL && state.layout === 'grid') {
+    console.log('[grid-focus-diag]', JSON.stringify({
+      event: 'select-account',
+      at: Date.now(),
+      requestedId: id,
+      previousActiveId: previous,
+      activeId: state.activeId,
+      activeWebContentsId: activeContents()?.id ?? null,
+    }));
+  }
   unread.clear(id);
   refresh();
   activeContents()?.focus();

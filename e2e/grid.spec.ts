@@ -8,9 +8,11 @@ import {
   dropZone,
   equalizeAll,
   equalizeSplit,
+  FOCUS_FRAME,
   fits,
   type GridNode,
   gridFromIds,
+  insetArea,
   layoutAllowed,
   leaf,
   leaves,
@@ -460,7 +462,7 @@ test('dragging an account from the sidebar onto the edge of a cell splits it', a
   );
   const under = placed.find((p) => p.x === Math.round(firstBox.x) && p.y > firstBox.y + 100);
   expect(under).toBeDefined();
-  expect(placed.some((p) => p.x > secondBox.x - 5 && p.y === 0)).toBe(true);
+  expect(placed.some((p) => p.x > secondBox.x - 5 && p.y === FOCUS_FRAME)).toBe(true);
 });
 
 test('dragging the grip of a header moves the cell', async ({ launch }) => {
@@ -909,4 +911,88 @@ test('a drop glides too, not only the buttons', async ({ launch }) => {
   const end = widths[widths.length - 1] as number;
   expect(end).toBeGreaterThan(before + 50);
   expect(widths.filter((w) => w > before + 1 && w < end - 1).length).toBeGreaterThan(0);
+});
+
+// ------------------------------------------------------------------ the frame of the focus
+
+test('the grid keeps a margin for the frame of the focus on every side', () => {
+  const area = { x: 220, y: 0, width: 1000, height: 700 };
+  expect(insetArea(area, FOCUS_FRAME)).toEqual({
+    x: 220 + FOCUS_FRAME,
+    y: FOCUS_FRAME,
+    width: 1000 - 2 * FOCUS_FRAME,
+    height: 700 - 2 * FOCUS_FRAME,
+  });
+  // a window too small never gets a negative size
+  expect(insetArea({ x: 0, y: 0, width: 1, height: 1 }, FOCUS_FRAME)).toMatchObject({
+    width: 0,
+    height: 0,
+  });
+  // the cells of a grid drawn in it stay inside the margin
+  const { cells } = computeGrid(gridFromIds(['a', 'b']), insetArea(area, FOCUS_FRAME));
+  expect(Math.min(...cells.map((c) => c.x))).toBe(area.x + FOCUS_FRAME);
+  expect(Math.max(...cells.map((c) => c.x + c.width))).toBe(area.x + area.width - FOCUS_FRAME);
+});
+
+test('the focused cell is framed in the color of its account, and the frame follows the focus', async ({
+  launch,
+}) => {
+  const { sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  // one cell: nothing to tell it from
+  await sidebar.getByRole('radio', { name: 'Grid' }).click();
+  await expect(heads(sidebar)).toHaveCount(2);
+
+  const frame = sidebar.locator('.focus-frame');
+  await expect(frame).toHaveCount(1);
+  const around = async (n: number) => {
+    const f = await frame.boundingBox();
+    const h = await heads(sidebar).nth(n).boundingBox();
+    return !!f && !!h && f.x === h.x && f.y === h.y && f.width === h.width;
+  };
+  const dotColor = (n: number) =>
+    heads(sidebar)
+      .nth(n)
+      .locator('.dot')
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+  const frameColor = () => frame.evaluate((el) => getComputedStyle(el).outlineColor);
+
+  // the account added last is the focused one
+  await expect.poll(() => around(1)).toBe(true);
+  await expect.poll(frameColor).toBe(await dotColor(1));
+  await expect(frame).toHaveCSS('outline-width', `${FOCUS_FRAME}px`);
+
+  // the focus moves, and the frame glides to the other cell and takes its color
+  await sidebar.locator('#accounts .account').nth(0).click();
+  await expect(frame).toHaveAttribute('data-switching', 'true');
+  await expect.poll(() => around(0)).toBe(true);
+  await expect.poll(frameColor).toBe(await dotColor(0));
+  // once the focus is settled, the frame has no transition left: it would lag behind a resize
+  await expect(frame).toHaveAttribute('data-switching', 'false', { timeout: 2000 });
+});
+
+test('the frame closes against the edges of the window, and goes away with a single cell', async ({
+  launch,
+}) => {
+  const { sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  await sidebar.getByRole('radio', { name: 'Grid' }).click();
+  await expect(heads(sidebar)).toHaveCount(2);
+
+  const frame = sidebar.locator('.focus-frame');
+  // the focused cell is the right one: its frame touches the top, right and bottom of the window
+  await expect
+    .poll(async () => {
+      const box = await frame.boundingBox();
+      const { width, height } = await sidebar.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }));
+      return box && [box.y, width - (box.x + box.width), height - (box.y + box.height)];
+    })
+    .toEqual([FOCUS_FRAME, FOCUS_FRAME, FOCUS_FRAME]);
+
+  await heads(sidebar).nth(1).getByRole('button', { name: 'Remove from the grid' }).click();
+  await expect(heads(sidebar)).toHaveCount(1);
+  await expect(frame).toHaveCount(0);
 });

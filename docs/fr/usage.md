@@ -73,6 +73,16 @@ Le bouton **◷** de l'en-tête d'un compte Claude ouvre « Programmer un messag
 - S'il ne peut pas partir (déconnecté, hors ligne, discussion supprimée ou pleine), une notification en donne la raison et le message **reste programmé** pour la fenêtre suivante ; il n'est jamais déplacé dans une autre discussion. La discussion n'affiche le nouveau message qu'après un rechargement de la page (↻).
 - Sans fenêtre d'utilisation connue (compte jamais vu à sa limite et sans message envoyé depuis), il attend la fin de la prochaine que Cénacle verra.
 
+### Réveil du Mac (expérimental, macOS)
+
+Un Mac en veille à la fin d'une fenêtre d'utilisation n'envoie rien avant de se réveiller. **⚙ Paramètres → Réveil du Mac** fait que Cénacle le réveille juste après la plus proche fin parmi les comptes qui ont quelque chose à envoyer (un message programmé ou un bonjour coché), le garde éveillé jusqu'à l'envoi, et annule le réveil quand tu quittes l'app.
+
+- **Une seule fois**, macOS demande ton mot de passe administrateur. Cénacle ajoute alors une règle sudo, `/etc/sudoers.d/cenacle-wake`, qui permet à ton utilisateur de lancer `pmset schedule wake` et `pmset schedule cancel wake` avec une date et le nom « Cenacle », **et rien d'autre**, sans mot de passe. Le fichier est vérifié par `visudo` avant de remplacer quoi que ce soit.
+- **Retirer l'autorisation**, dans les mêmes paramètres, supprime ce fichier (le mot de passe est redemandé). Désactiver le réglage la garde, pour éviter une demande la fois suivante.
+- Le réveil prévu est visible dans les paramètres (« Prochain réveil : … ») et avec `pmset -g sched` dans un terminal.
+- Il réveille le Mac pour les fenêtres dont Cénacle connaît déjà la fin (lue dans la bannière du service, ou déduite du premier message). Si le Mac ne peut pas être réveillé (capot fermé sur batterie, par exemple), ce qui est dû part quand il se réveille de lui-même, comme avant.
+- Pas encore testé sur un vrai Mac par son auteur : si le Mac ne se réveille pas, `pmset -g sched` dit si l'événement a bien été planifié.
+
 ## Langue et thème
 
 L'interface existe en anglais et en français, et en thème clair, sombre ou système. Les deux suivent le système par défaut (anglais pour toute autre langue système) ; ouvre **⚙ Paramètres** (en bas de la barre latérale, **⌘,** / **Ctrl+,**, ou le menu de l'application — le menu de l'app elle-même sous macOS, Fichier ailleurs) pour les régler indépendamment. Le choix est enregistré et s'applique immédiatement, sans redémarrage.

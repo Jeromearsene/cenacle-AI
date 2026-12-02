@@ -122,6 +122,17 @@ const en = {
   'settings.sidebarShortcutHint': 'Each press goes to the next mode: full, icons, hidden.',
   'settings.layoutShortcut': 'Shortcut to switch the layout',
   'settings.layoutShortcutHint': 'Each press switches between a single account and the grid.',
+  'settings.wake': 'Wake the Mac (experimental)',
+  'settings.wakeLabel': 'Wake the Mac from sleep at the end of a usage window',
+  'settings.wakeHint':
+    'So that a scheduled message or a greeting goes out even while the Mac sleeps. The first time, macOS asks for your administrator password to allow it; nothing else is asked afterwards.',
+  'settings.wakeAt': 'Next wake: {time}',
+  'settings.wakeNone': 'No wake planned: no account has a window to wait for.',
+  'settings.wakeMissing':
+    'The permission is no longer in place. Turn the setting off and on again.',
+  'settings.wakeCancelled': 'The password prompt was closed: the Mac will not be woken.',
+  'settings.wakeFailed': 'The permission could not be put in place.',
+  'settings.wakeRemove': 'Remove the permission',
   'settings.autoGreeting': 'Automatic greeting',
   'settings.autoGreetingLabel': 'Say hello when the usage window ends',
   'settings.autoGreetingHint':
@@ -360,6 +371,17 @@ const fr: Record<MessageKey, string> = {
   'settings.sidebarShortcutHint': 'Chaque appui passe au mode suivant : complète, icônes, masquée.',
   'settings.layoutShortcut': 'Raccourci pour changer de disposition',
   'settings.layoutShortcutHint': 'Chaque appui bascule entre un seul compte et la grille.',
+  'settings.wake': 'Réveil du Mac (expérimental)',
+  'settings.wakeLabel': 'Réveiller le Mac de veille à la fin d’une fenêtre d’utilisation',
+  'settings.wakeHint':
+    'Pour qu’un message programmé ou un bonjour parte même quand le Mac dort. La première fois, macOS demande ton mot de passe administrateur pour l’autoriser ; plus rien ensuite.',
+  'settings.wakeAt': 'Prochain réveil : {time}',
+  'settings.wakeNone': 'Aucun réveil prévu : aucun compte n’a de fenêtre à attendre.',
+  'settings.wakeMissing': 'L’autorisation n’est plus en place. Désactive puis réactive le réglage.',
+  'settings.wakeCancelled':
+    'La demande de mot de passe a été fermée : le Mac ne sera pas réveillé.',
+  'settings.wakeFailed': 'L’autorisation n’a pas pu être mise en place.',
+  'settings.wakeRemove': 'Retirer l’autorisation',
   'settings.autoGreeting': 'Bonjour automatique',
   'settings.autoGreetingLabel': 'Dire bonjour à la fin de la fenêtre d’utilisation',
   'settings.autoGreetingHint':

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type {
   HandlerDetails,
@@ -20,6 +21,7 @@ import {
   nativeImage,
   nativeTheme,
   powerMonitor,
+  powerSaveBlocker,
   type Session,
   screen,
   session,
@@ -86,6 +88,7 @@ import {
   type PublicState,
   type Rect,
   type ShortcutCapture,
+  type WakeOutcome,
 } from '../shared/types';
 import { dotDataUrl, identityArgument } from './account-notifications';
 import { dockIconFile, windowIconFile } from './app-icon';
@@ -126,6 +129,17 @@ import { createShortcutHint, type KeyInput, shortcutModifierFor } from './shortc
 import { MAX_NAME, makeAccount, readState, writeStateFile } from './state';
 import { createUnread } from './unread';
 import { checkForUpdates } from './updater';
+import {
+  asAdministrator,
+  cancelCommand,
+  createWakePlanner,
+  installScript,
+  isSafeUserName,
+  probeCommand,
+  uninstallScript,
+  wakeTarget,
+} from './wake';
+import { createFakeRun, createRun, runNow } from './wake-run';
 
 // ------------------------------------------------------------------ constants
 
@@ -274,11 +288,18 @@ const quota = createQuotaTracker({
   onChange: () => {
     notify();
     scheduleSave();
+    updateWake();
   },
   onReset: (id, previous) => notifyQuotaBack(id, previous),
   // What ended while the computer slept is told when it wakes (see `powerMonitor` below), what
   // ended while the app was closed when the state is put back (`launching`).
-  onWindowEnded: (id) => void autoMessage.windowEnded(id, { atLaunch: launching }),
+  onWindowEnded: (id) => {
+    // A Mac woken for this must not fall asleep again before the message is out (retries wait).
+    const blocker = powerSaveBlocker.start('prevent-app-suspension');
+    void autoMessage.windowEnded(id, { atLaunch: launching }).finally(() => {
+      powerSaveBlocker.stop(blocker);
+    });
+  },
 });
 // True until the previous launch's state is put back: the windows that ended meanwhile are told then.
 let launching = true;
@@ -400,11 +421,91 @@ const autoMessage = createAutoMessage({
   },
 });
 
+// ------------------------------------------------------------------ waking the Mac
+
+// A Mac asleep at the end of a usage window sends nothing. With the setting on, it is woken just
+// after the earliest end among the accounts that have something to send (see wake.ts). The test
+// harness replaces the Mac by a log: CENACLE_TEST_WAKE_LOG (ignored in a packaged app).
+const wakeTestLog = (!app.isPackaged && process.env.CENACLE_TEST_WAKE_LOG) || undefined;
+const fakeMac = wakeTestLog ? createFakeRun(wakeTestLog) : undefined;
+const runWake = fakeMac?.run ?? createRun();
+const runWakeNow = fakeMac?.runNow ?? runNow;
+const WAKE_SUPPORTED = process.platform === 'darwin' || fakeMac !== undefined;
+const wakePlanner = createWakePlanner(runWake);
+// The administrator rule that lets the app schedule a wake without a password is in place.
+let wakeAllowed = false;
+let wakeTimer: NodeJS.Timeout | undefined;
+
+async function probeWake(): Promise<void> {
+  wakeAllowed = WAKE_SUPPORTED && (await runWake(probeCommand())).ok;
+}
+
+/** The moment to wake the Mac for, if any (see `wakeTarget`). */
+function wantedWake(): number | null {
+  if (!WAKE_SUPPORTED || !state.wakeMac || !wakeAllowed) return null;
+  const limits = quota.snapshot();
+  const sessions = quota.sessions();
+  const ends: number[] = [];
+  for (const acc of state.accounts) {
+    if (!providerOf(acc.provider).autoSend) continue;
+    // Nothing to send when its window ends: no reason to wake the Mac for it.
+    if (!state.scheduled[acc.id] && acc.autoGreeting !== true) continue;
+    const end = limits[acc.id]?.resetsAt ?? sessions[acc.id]?.resetsAt;
+    if (end !== undefined) ends.push(end);
+  }
+  return wakeTarget(ends, Date.now());
+}
+
+// Called whenever what decides the moment may have changed; many changes come at once.
+function updateWake(): void {
+  if (!state || !WAKE_SUPPORTED) return;
+  clearTimeout(wakeTimer);
+  wakeTimer = setTimeout(async () => {
+    const ok = await wakePlanner.plan(wantedWake());
+    // Refused: the rule was probably taken away since. The setting then says so.
+    if (!ok) await probeWake();
+    notify();
+  }, 500);
+}
+
+async function setWake(enabled: boolean): Promise<WakeOutcome> {
+  if (!WAKE_SUPPORTED) return 'failed';
+  if (enabled && !wakeAllowed) {
+    const user = os.userInfo().username;
+    if (!isSafeUserName(user)) return 'failed';
+    const done = await runWake(asAdministrator(installScript(user)));
+    if (done.cancelled) return 'cancelled';
+    await probeWake();
+    if (!done.ok || !wakeAllowed) return 'failed';
+  }
+  state.wakeMac = enabled;
+  scheduleSave();
+  updateWake();
+  notify();
+  return 'ok';
+}
+
+async function removeWakePermission(): Promise<boolean> {
+  if (!WAKE_SUPPORTED) return false;
+  // The wake event is cancelled while the rule still allows it.
+  await wakePlanner.plan(null);
+  const done = await runWake(asAdministrator(uninstallScript()));
+  await probeWake();
+  if (done.ok && !wakeAllowed) {
+    state.wakeMac = false;
+    scheduleSave();
+  }
+  updateWake();
+  notify();
+  return done.ok;
+}
+
 function setAutoGreeting(id: string, enabled: boolean): boolean {
   const acc = findAccount(id);
   if (!acc || !providerOf(acc.provider).autoSend) return false;
   if (enabled) acc.autoGreeting = true;
   else delete acc.autoGreeting;
+  updateWake();
   refresh({ relayout: false });
   return true;
 }
@@ -432,6 +533,7 @@ function setScheduledMessage(id: string, text: unknown): boolean {
     state.scheduled[id] = { text: clean, url: conversationOf(acc) };
   }
   scheduleSave();
+  updateWake();
   notify();
   return true;
 }
@@ -933,6 +1035,12 @@ function publicState(): PublicState {
     fullscreen: win && !win.isDestroyed() ? win.isFullScreen() : false,
     quotas: quota.snapshot(),
     sessions: quota.sessions(),
+    wake: {
+      supported: WAKE_SUPPORTED,
+      enabled: state.wakeMac,
+      allowed: wakeAllowed,
+      at: wakePlanner.current(),
+    },
     scheduled: Object.fromEntries(
       Object.entries(state.scheduled).map(([id, m]) => [
         id,
@@ -1563,6 +1671,8 @@ handle('accounts:add', (providerId) =>
 );
 handle('accounts:select', (id) => isId(id) && selectAccount(id));
 handle('accounts:rename', (id, name) => isId(id) && renameAccount(id, name));
+handle('wake:set', (enabled) => (typeof enabled === 'boolean' ? setWake(enabled) : 'failed'));
+handle('wake:removePermission', () => removeWakePermission());
 handle('accounts:setScheduledMessage', (id, text) => {
   if (!isId(id) || (text !== null && typeof text !== 'string')) return false;
   return setScheduledMessage(id, text);
@@ -1926,6 +2036,12 @@ if (!app.requestSingleInstanceLock()) {
     launching = false;
     // A computer that sleeps leaves the usage timers late: check them as soon as it wakes.
     powerMonitor.on('resume', () => quota.resume());
+    // A Mac woken for a window may not say it woke (the screen can stay off): while one is
+    // planned, the timers are checked against the clock now and then too.
+    setInterval(() => {
+      if (wakePlanner.current() !== null) quota.resume();
+    }, 30_000).unref();
+    void probeWake().then(updateWake);
     bundledIcons = readBundledIcons(iconsDir(), isProviderId);
     applyLocale();
     applyTheme();
@@ -1942,6 +2058,10 @@ if (!app.requestSingleInstanceLock()) {
     if (state) writeState();
     quota.dispose();
     autoMessage.dispose();
+    // The app will not be there to use it: no reason to wake the Mac.
+    clearTimeout(wakeTimer);
+    const planned = wakePlanner.current();
+    if (planned !== null) runWakeNow(cancelCommand(planned));
     closeHiddenPages();
   });
   app.on('window-all-closed', () => app.quit());

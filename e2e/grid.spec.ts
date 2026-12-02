@@ -943,7 +943,23 @@ test('the grid keeps a margin for the frame of the focus on every side', () => {
 test('the focused cell is framed in the color of its account, and the frame follows the focus', async ({
   launch,
 }) => {
-  const { sidebar } = await launch();
+  const { app, sidebar } = await launch();
+  // TEMPORARY diagnostics: record what every web contents does, to show it if the test fails.
+  await app.evaluate(({ app: electronApp, webContents }) => {
+    const g = globalThis as Record<string, unknown>;
+    const log: string[] = [];
+    g.__focusLog = log;
+    const t0 = Date.now();
+    const watch = (wc: Electron.WebContents) => {
+      const note = (what: string) => () =>
+        log.push(`+${Date.now() - t0}ms wc${wc.id} ${what} loading=${wc.isLoading()}`);
+      for (const what of ['focus', 'blur', 'did-start-loading', 'did-finish-load'] as const) {
+        wc.on(what as 'focus', note(what));
+      }
+    };
+    for (const wc of webContents.getAllWebContents()) watch(wc);
+    electronApp.on('web-contents-created', (_event, wc) => watch(wc));
+  });
   await addAccount(sidebar, 'ChatGPT');
   // one cell: nothing to tell it from
   await sidebar.getByRole('radio', { name: 'Grid' }).click();
@@ -983,14 +999,25 @@ test('the focused cell is framed in the color of its account, and the frame foll
   await expect(frame).toHaveAttribute('data-switching', 'false', { timeout: 2000 });
 
   // The focus moves, and the frame glides to the other cell and takes its color.
-  await accounts.nth(0).click();
-  await expect(accounts.nth(0)).toHaveAttribute('aria-current', 'true');
-  await expect(accounts.nth(1)).toHaveAttribute('aria-current', 'false');
-  await expect(frame).toHaveAttribute('data-switching', 'true');
-  await expect.poll(() => around(0)).toBe(true);
-  await expect.poll(frameColor).toBe(await dotColor(0));
-  // Once the focus is settled, the frame has no transition left: it would lag behind a resize.
-  await expect(frame).toHaveAttribute('data-switching', 'false', { timeout: 2000 });
+  const clickedAt = await app.evaluate(() => Date.now());
+  try {
+    await accounts.nth(0).click();
+    await expect(accounts.nth(0)).toHaveAttribute('aria-current', 'true');
+    await expect(accounts.nth(1)).toHaveAttribute('aria-current', 'false');
+    await expect(frame).toHaveAttribute('data-switching', 'true');
+    await expect.poll(() => around(0), { timeout: 5000 }).toBe(true);
+    await expect.poll(frameColor).toBe(await dotColor(0));
+    // Once the focus is settled, the frame has no transition left: it would lag behind a resize.
+    await expect(frame).toHaveAttribute('data-switching', 'false', { timeout: 2000 });
+  } catch (error) {
+    const log = await app.evaluate(() => (globalThis as Record<string, unknown>).__focusLog);
+    const active = await sidebar
+      .locator('#accounts .account')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('aria-current')));
+    console.log('[FOCUS-DIAG] click at', clickedAt, 'aria-current', active);
+    console.log('[FOCUS-DIAG]', JSON.stringify(log, null, 1));
+    throw error;
+  }
 });
 
 test('the frame closes against the edges of the window, and goes away with a single cell', async ({

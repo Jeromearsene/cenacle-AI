@@ -64,7 +64,10 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   const changeLayout = panel
     .getByRole('group', { name: 'Shortcut to switch the layout' })
     .getByRole('button', { name: 'Change' });
-  const greeting = panel.getByRole('switch');
+  const greeting = panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch');
+  // The wake setting only exists where the Mac can be woken (macOS): it comes after the greeting.
+  const wake = panel.getByTestId('wake-mac');
+  const hasWake = (await wake.count()) > 0;
   const close = panel.getByRole('button', { name: 'Close' });
   await expect(languageSystem).toBeFocused();
 
@@ -78,6 +81,10 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   await expect(changeLayout).toBeFocused();
   await sidebar.keyboard.press('Tab');
   await expect(greeting).toBeFocused();
+  if (hasWake) {
+    await sidebar.keyboard.press('Tab');
+    await expect(wake).toBeFocused();
+  }
   // Wraps to the first stop in the DOM (the close button) instead of leaving the dialog.
   await sidebar.keyboard.press('Tab');
   await expect(close).toBeFocused();
@@ -87,6 +94,10 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   // Same the other way around.
   await sidebar.keyboard.press('Shift+Tab');
   await expect(close).toBeFocused();
+  if (hasWake) {
+    await sidebar.keyboard.press('Shift+Tab');
+    await expect(wake).toBeFocused();
+  }
   await sidebar.keyboard.press('Shift+Tab');
   await expect(greeting).toBeFocused();
   await sidebar.keyboard.press('Shift+Tab');
@@ -306,7 +317,7 @@ test.describe('automatic greeting', () => {
     const { sidebar } = await launch();
     await addAccount(sidebar, 'Claude');
     const panel = await openSettings(sidebar);
-    const switches = panel.getByRole('switch');
+    const switches = panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch');
     await expect(switches).toHaveCount(2);
     await expect(switches.first()).toHaveAttribute('aria-checked', 'false');
     await expect(switches.last()).toHaveAttribute('aria-checked', 'false');
@@ -317,7 +328,9 @@ test.describe('automatic greeting', () => {
     await addAccount(sidebar, 'ChatGPT');
     const panel = await openSettings(sidebar);
     // Only the Claude account of the first launch.
-    await expect(panel.getByRole('switch')).toHaveCount(1);
+    await expect(
+      panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch')
+    ).toHaveCount(1);
   });
 
   test('is ticked and unticked from the keyboard, and kept for the next launch', async ({
@@ -326,7 +339,7 @@ test.describe('automatic greeting', () => {
   }) => {
     const first = await launch();
     const panel = await openSettings(first.sidebar);
-    const greeting = panel.getByRole('switch');
+    const greeting = panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch');
     await greeting.focus();
     await first.sidebar.keyboard.press('Space');
     await expect(greeting).toHaveAttribute('aria-checked', 'true');
@@ -338,7 +351,9 @@ test.describe('automatic greeting', () => {
     expect(saved.accounts.map((a) => a.autoGreeting)).toEqual([true]);
 
     const second = await launch();
-    const again = (await openSettings(second.sidebar)).getByRole('switch');
+    const again = (await openSettings(second.sidebar))
+      .getByRole('group', { name: 'Automatic greeting' })
+      .getByRole('switch');
     await expect(again).toHaveAttribute('aria-checked', 'true');
     await again.click();
     await expect(again).toHaveAttribute('aria-checked', 'false');

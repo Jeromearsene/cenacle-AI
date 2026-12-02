@@ -14,6 +14,7 @@ import {
   toneClasses,
 } from './Quota';
 import { RenameInput } from './RenameInput';
+import { ScheduledBadge } from './ScheduledBadge';
 
 interface Props {
   account: Account;
@@ -25,6 +26,8 @@ interface Props {
   active: boolean;
   /** A notification from this account has not been seen yet. */
   unread: boolean;
+  /** A message waits for the end of the usage window of this account. */
+  scheduled?: boolean;
   /** Grid mode, and this account is not in the grid. */
   outsideGrid: boolean;
   onDragStart: (event: PointerEvent) => void;
@@ -54,6 +57,7 @@ export function AccountItem({
   shortcut,
   active,
   unread,
+  scheduled,
   outsideGrid,
   onDragStart,
   dragging,
@@ -148,6 +152,7 @@ export function AccountItem({
             >
               {account.name}
             </span>
+            {scheduled && <ScheduledBadge />}
             {unread && (
               <span
                 role="img"

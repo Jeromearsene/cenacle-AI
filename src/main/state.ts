@@ -18,7 +18,9 @@ import {
   type AccountView,
   type Bounds,
   isTheme,
+  MAX_SCHEDULED_LENGTH,
   type PersistedState,
+  type ScheduledMessage,
 } from '../shared/types';
 import { MAX_URL_LENGTH } from './last-url';
 import { parseProviderIcons } from './provider-icons';
@@ -69,6 +71,7 @@ export function defaultState(): PersistedState {
     layoutShortcut: DEFAULT_LAYOUT_SHORTCUT,
     usage: {},
     greetingChats: {},
+    scheduled: {},
   };
 }
 
@@ -151,6 +154,26 @@ export function parseGreetingChats(raw: unknown, accounts: Account[]): Record<st
   return chats;
 }
 
+/** The messages waiting for a window to end: only accounts that still exist, only the shape. */
+export function parseScheduled(
+  raw: unknown,
+  accounts: Account[]
+): Record<string, ScheduledMessage> {
+  if (!isRecord(raw)) return {};
+  const known = new Set(accounts.map((a) => a.id));
+  const scheduled: Record<string, ScheduledMessage> = {};
+  for (const [id, value] of Object.entries(raw)) {
+    if (!known.has(id) || !isRecord(value)) continue;
+    const { text, url } = value;
+    if (typeof text !== 'string' || text.trim() === '' || text.length > MAX_SCHEDULED_LENGTH) {
+      continue;
+    }
+    if (url !== null && !(typeof url === 'string' && url.length <= MAX_URL_LENGTH)) continue;
+    scheduled[id] = { text, url };
+  }
+  return scheduled;
+}
+
 function parseBounds(b: unknown): Bounds | null {
   if (!isRecord(b)) return null;
   const { x, y, width, height } = b;
@@ -194,6 +217,8 @@ export function parseState(raw: unknown): PersistedState {
     usage: parseUsage(raw.usage, accounts),
     // state v1 to v6: no "greetingChats" field
     greetingChats: parseGreetingChats(raw.greetingChats, accounts),
+    // state v1 to v6: no "scheduled" field
+    scheduled: parseScheduled(raw.scheduled, accounts),
   };
 }
 

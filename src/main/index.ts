@@ -81,6 +81,7 @@ import {
   type Account,
   isTheme,
   type Layout,
+  MAX_SCHEDULED_LENGTH,
   type PersistedState,
   type PublicState,
   type Rect,
@@ -88,7 +89,7 @@ import {
 } from '../shared/types';
 import { dotDataUrl, identityArgument } from './account-notifications';
 import { dockIconFile, windowIconFile } from './app-icon';
-import { createAutoGreeting } from './auto-greeting';
+import { createAutoMessage } from './auto-message';
 import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
 import { attachContextMenu } from './context-menu';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
@@ -275,12 +276,9 @@ const quota = createQuotaTracker({
     scheduleSave();
   },
   onReset: (id, previous) => notifyQuotaBack(id, previous),
-  // What ended while the app was closed is not greeted (see `launching`): the user is back, and
-  // their own next message opens the window. What ends while it runs, or while the computer sleeps,
-  // is told when the computer wakes (see `powerMonitor` below).
-  onWindowEnded: (id) => {
-    if (!launching) void greeting.windowEnded(id);
-  },
+  // What ended while the computer slept is told when it wakes (see `powerMonitor` below), what
+  // ended while the app was closed when the state is put back (`launching`).
+  onWindowEnded: (id) => void autoMessage.windowEnded(id, { atLaunch: launching }),
 });
 // True until the previous launch's state is put back: the windows that ended meanwhile are told then.
 let launching = true;
@@ -313,23 +311,38 @@ function notifyAccount(acc: Account, title: string, body: string): void {
   n.show();
 }
 
-// ------------------------------------------------------------------ automatic greeting
+// ------------------------------------------------------------------ automatic messages
 
-// When a usage window ends, an account whose box is ticked says hello from a hidden page, which
-// starts the next window (see auto-greeting.ts). Always the same conversation, a new one when it
-// is gone.
-const greeting = createAutoGreeting({
-  isEnabled: (id) => {
+// When a usage window ends, an account sends by itself, from a hidden page, what it has to send: a
+// message the user scheduled (once, then it is removed), else a greeting if its box is ticked.
+// Either one starts the next window (see auto-message.ts). A greeting always goes to the same
+// conversation, a new one when it is gone; a scheduled message goes to the one it was written for.
+const autoMessage = createAutoMessage({
+  job: (id, atLaunch) => {
     const acc = findAccount(id);
-    return acc?.autoGreeting === true && providerOf(acc.provider).autoSend !== undefined;
+    if (!acc || !providerOf(acc.provider).autoSend) return null;
+    const scheduled = state.scheduled[id];
+    if (scheduled) {
+      return {
+        kind: 'scheduled',
+        text: scheduled.text,
+        url: scheduled.url === null ? null : restorableUrl(scheduled.url, urlOf(acc)),
+        replaceable: false,
+      };
+    }
+    // What ended while the app was closed is only caught up with for a message the user wrote:
+    // they are back, and their own next message opens the window.
+    if (atLaunch || acc.autoGreeting !== true) return null;
+    return {
+      kind: 'greeting',
+      text: t('autoGreeting.text'),
+      url: restorableUrl(state.greetingChats[id], urlOf(acc)),
+      replaceable: true,
+    };
   },
   // A banner that is shown (even a warning) or a deduced window: one is open, nothing to start.
   isWindowOpen: (id) => id in quota.snapshot() || id in quota.sessions(),
-  chatUrl: (id) => {
-    const acc = findAccount(id);
-    return acc ? (restorableUrl(state.greetingChats[id], urlOf(acc)) ?? undefined) : undefined;
-  },
-  send: async (id, url) => {
+  send: async (id, job, url) => {
     const acc = findAccount(id);
     const provider = acc ? providerOf(acc.provider) : undefined;
     const shape = provider?.autoSend;
@@ -339,41 +352,50 @@ const greeting = createAutoGreeting({
         partition: partitionOf(acc.id),
         userAgent: provider.ua === 'clean' ? CLEAN_USER_AGENT : undefined,
       }),
-      { url: url ?? newChatUrl(urlOf(acc), shape), text: t('autoGreeting.text'), shape }
+      { url: url ?? newChatUrl(urlOf(acc), shape), text: job.text, shape }
     );
   },
-  onSent: (id, conversationUrl) => {
+  onSent: (id, job, conversationUrl) => {
     const acc = findAccount(id);
     const shape = acc && providerOf(acc.provider).autoSend;
     if (!acc || !shape) return;
     // The hidden page has no link with the tracker: it is told here that a message went out.
     quota.messageSent(id);
-    // A conversation address, not the page that starts one (the service did not move it yet).
-    const saved = restorableUrl(conversationUrl, urlOf(acc));
-    if (
-      saved &&
-      new URL(saved).pathname !== shape.newChatPath &&
-      state.greetingChats[id] !== saved
-    ) {
-      state.greetingChats[id] = saved;
+    if (job.kind === 'greeting') {
+      // A conversation address, not the page that starts one (the service did not move it yet).
+      const saved = restorableUrl(conversationUrl, urlOf(acc));
+      if (
+        saved &&
+        new URL(saved).pathname !== shape.newChatPath &&
+        state.greetingChats[id] !== saved
+      ) {
+        state.greetingChats[id] = saved;
+        scheduleSave();
+      }
+    } else {
+      delete state.scheduled[id];
       scheduleSave();
+      notify();
     }
     const end = quota.sessions()[id]?.resetsAt;
     notifyAccount(
       acc,
-      t('autoGreeting.sentTitle'),
+      t(job.kind === 'greeting' ? 'autoGreeting.sentTitle' : 'scheduled.sentTitle'),
       end === undefined
         ? t('autoGreeting.sentBodyUnknown')
         : t('autoGreeting.sentBody', { time: formatTime(end, locale) })
     );
   },
-  onGaveUp: (id, reason: SendFailure) => {
+  onGaveUp: (id, job, reason: SendFailure) => {
     const acc = findAccount(id);
     if (!acc) return;
+    const why = t(`autoGreeting.reason.${reason}`);
     notifyAccount(
       acc,
       t('autoGreeting.failedTitle'),
-      t('autoGreeting.failedBody', { reason: t(`autoGreeting.reason.${reason}`) })
+      job.kind === 'greeting'
+        ? t('autoGreeting.failedBody', { reason: why })
+        : t('scheduled.failedBody', { reason: why })
     );
   },
 });
@@ -382,11 +404,35 @@ function setAutoGreeting(id: string, enabled: boolean): boolean {
   const acc = findAccount(id);
   if (!acc || !providerOf(acc.provider).autoSend) return false;
   if (enabled) acc.autoGreeting = true;
-  else {
-    delete acc.autoGreeting;
-    greeting.cancel(id);
-  }
+  else delete acc.autoGreeting;
   refresh({ relayout: false });
+  return true;
+}
+
+// The address a message written now is meant for: the conversation the account's page shows, or
+// null (a new conversation) when it shows the page that starts one, or none that can be reopened.
+function conversationOf(acc: Account): string | null {
+  const shape = providerOf(acc.provider).autoSend;
+  const view = views.get(acc.id);
+  const shown = view && !view.webContents.isDestroyed() ? view.webContents.getURL() : acc.lastUrl;
+  const url = restorableUrl(shown, urlOf(acc));
+  if (!url || !shape) return null;
+  const { pathname } = new URL(url);
+  return pathname === shape.newChatPath || pathname === '/' ? null : url;
+}
+
+function setScheduledMessage(id: string, text: unknown): boolean {
+  const acc = findAccount(id);
+  if (!acc || !providerOf(acc.provider).autoSend) return false;
+  if (text === null) {
+    delete state.scheduled[id];
+  } else {
+    const clean = typeof text === 'string' ? text.trim() : '';
+    if (!clean || clean.length > MAX_SCHEDULED_LENGTH) return false;
+    state.scheduled[id] = { text: clean, url: conversationOf(acc) };
+  }
+  scheduleSave();
+  notify();
   return true;
 }
 
@@ -887,6 +933,12 @@ function publicState(): PublicState {
     fullscreen: win && !win.isDestroyed() ? win.isFullScreen() : false,
     quotas: quota.snapshot(),
     sessions: quota.sessions(),
+    scheduled: Object.fromEntries(
+      Object.entries(state.scheduled).map(([id, m]) => [
+        id,
+        { text: m.text, newChat: m.url === null },
+      ])
+    ),
   };
 }
 
@@ -1197,8 +1249,9 @@ async function removeAccount(id: string): Promise<boolean> {
 
   destroyView(id);
   quota.forget(id);
-  greeting.cancel(id);
+  autoMessage.cancel(id);
   delete state.greetingChats[id];
+  delete state.scheduled[id];
   requestLogs.delete(id);
   unread.forget(id);
   const ses = session.fromPartition(partitionOf(id));
@@ -1510,6 +1563,10 @@ handle('accounts:add', (providerId) =>
 );
 handle('accounts:select', (id) => isId(id) && selectAccount(id));
 handle('accounts:rename', (id, name) => isId(id) && renameAccount(id, name));
+handle('accounts:setScheduledMessage', (id, text) => {
+  if (!isId(id) || (text !== null && typeof text !== 'string')) return false;
+  return setScheduledMessage(id, text);
+});
 handle(
   'accounts:setAutoGreeting',
   (id, enabled) => isId(id) && typeof enabled === 'boolean' && setAutoGreeting(id, enabled)
@@ -1884,7 +1941,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     if (state) writeState();
     quota.dispose();
-    greeting.dispose();
+    autoMessage.dispose();
     closeHiddenPages();
   });
   app.on('window-all-closed', () => app.quit());

@@ -793,10 +793,21 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
     child.webContents.setWindowOpenHandler(onWindowOpen);
     attachContextMenu(child.webContents, t);
   });
+  // On Windows a view takes the native focus while its first page is still committing. When that load
+  // is slow, the account the user selected in the meantime must not be overridden by this late focus.
+  let firstLoadDone = false;
+  wc.once('did-stop-loading', () => {
+    firstLoadDone = true;
+  });
   wc.on('focus', () => {
     // A hidden view (another account, "single" mode) does not choose the active account: when the
     // app closes, Chromium may give it the focus back and skew the account kept at next launch.
     if (!view.getVisible()) return;
+    if (!firstLoadDone && state.activeId !== acc.id) {
+      // Not a choice of the user: give the focus back to the account that is really active.
+      activeContents()?.focus();
+      return;
+    }
     unread.clear(acc.id);
     if (state.activeId !== acc.id && findAccount(acc.id)) {
       state.activeId = acc.id;

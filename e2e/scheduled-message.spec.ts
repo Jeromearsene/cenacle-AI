@@ -128,3 +128,29 @@ test('a service that cannot be written to by itself has no button', async ({ lau
     sidebar.locator('.cell-head').first().getByRole('button', { name: 'Schedule a message' })
   ).toHaveCount(0);
 });
+
+test('the button that schedules stands out once there is a message, and is dimmed before', async ({
+  launch,
+}) => {
+  const { sidebar } = await launch();
+  const dialog = await openDialog(sidebar);
+  const save = dialog.getByRole('button', { name: 'Schedule', exact: true });
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  const look = (button: typeof save) =>
+    button.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { background: style.backgroundColor, color: style.color, opacity: style.opacity };
+    });
+
+  const dimmed = await look(save);
+  await dialog.getByRole('textbox').fill('Continue the plan');
+  const ready = await look(save);
+  const other = await look(cancel);
+
+  // Filled with the accent color (not transparent), in full color, unlike the secondary buttons.
+  expect(ready.background).not.toBe('rgba(0, 0, 0, 0)');
+  expect(ready.background).not.toBe(other.background);
+  expect(ready.opacity).toBe('1');
+  expect(Number(dimmed.opacity)).toBeLessThan(1);
+  expect(ready.color).toBe('rgb(255, 255, 255)');
+});

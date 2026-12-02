@@ -14,6 +14,9 @@ export type Theme = 'light' | 'dark' | 'system';
 
 export const isTheme = (v: unknown): v is Theme => v === 'light' || v === 'dark' || v === 'system';
 
+/** How turning the wake on went: done, the password prompt was closed, or it did not work. */
+export type WakeOutcome = 'ok' | 'cancelled' | 'failed';
+
 /** Longest message that can be scheduled (characters). */
 export const MAX_SCHEDULED_LENGTH = 2000;
 
@@ -87,6 +90,8 @@ export interface PersistedState {
   greetingChats: Record<string, string>;
   /** The message waiting for the end of the usage window of each account, by account id. */
   scheduled: Record<string, ScheduledMessage>;
+  /** Wake the Mac from sleep for the end of a usage window (see main/wake.ts). */
+  wakeMac: boolean;
 }
 
 /** Position of a cell (header + service view below it), in window pixels. */
@@ -148,6 +153,16 @@ export interface PublicState {
   sessions: Record<string, QuotaSession>;
   /** Accounts with a message waiting for the end of their usage window, by account id. */
   scheduled: Record<string, { text: string; newChat: boolean }>;
+  /** Waking the Mac from sleep for the end of a usage window. */
+  wake: {
+    /** The computer can do it (a Mac). */
+    supported: boolean;
+    enabled: boolean;
+    /** The administrator rule that allows it is in place. */
+    allowed: boolean;
+    /** The moment the Mac is set to wake for, if any (epoch milliseconds). */
+    at: number | null;
+  };
 }
 
 /** The outcome of a shortcut capture (see `MultiApi.captureShortcut`), for the shortcut `target`. */
@@ -174,6 +189,13 @@ export interface MultiApi {
    * none), or removes it when `text` is null. False when it cannot be done.
    */
   setScheduledMessage(id: string, text: string | null): Promise<boolean>;
+  /**
+   * Turns the wake from sleep on or off. Turning it on the first time asks macOS for an
+   * administrator password, once, to allow it.
+   */
+  setWakeMac(enabled: boolean): Promise<WakeOutcome>;
+  /** Takes the administrator rule away again (asks for the password). */
+  removeWakePermission(): Promise<boolean>;
   removeAccount(id: string): Promise<boolean>;
   /** Moves an account just before (or, with `after`, just after) another one in the list. */
   moveAccount(id: string, targetId: string, after: boolean): Promise<boolean>;

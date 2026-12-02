@@ -33,6 +33,10 @@ Les pages des services sont des sites web : l'app ne leur accorde que ce qu'un c
 
 Cénacle n'écrit jamais de lui-même dans un service, sauf pour ce que tu demandes : le **bonjour automatique** que tu coches pour un compte (Paramètres), et un **message que tu programmes** toi-même, conservé dans `state.json` jusqu'à son envoi. Pour le bonjour : quand sa fenêtre d'utilisation se termine, il tape un seul mot dans une page cachée qui utilise la session de ce compte, dans la conversation qu'il avait utilisée la fois d'avant. Rien n'est lu dans la conversation : seulement si la zone de message a été trouvée, si le texte y est entré et si une réponse a démarré. Un message programmé part de la même façon, dans la discussion pour laquelle tu l'as écrit. Par défaut rien n'est jamais envoyé : les deux sont désactivés tant que tu ne le demandes pas.
 
+## Réveil du Mac
+
+Le réglage optionnel **Réveil du Mac** (désactivé par défaut, macOS uniquement) demande ton mot de passe administrateur une fois et écrit une règle sudo dans `/etc/sudoers.d/cenacle-wake`. Cette règle permet seulement à ton utilisateur de planifier ou d'annuler un réveil nommé « Cenacle » avec `pmset` : elle ne permet de rien lancer d'autre en administrateur. Cénacle ne conserve jamais ton mot de passe (macOS gère la demande). **Retirer l'autorisation** supprime le fichier.
+
 ## Mots de passe et clés d'accès
 
 Ce qui **ne fonctionne pas** aujourd'hui, et pourquoi :

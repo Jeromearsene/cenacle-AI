@@ -33,6 +33,10 @@ Service pages are websites, so the app grants them only what a chat needs: notif
 
 Cénacle never writes in a service by itself, except for what you ask for: the **automatic greeting** you tick for an account (Settings), and a **message you schedule** yourself, which is stored in `state.json` until it is sent. For the greeting: when its usage window ends, it types one short word in a hidden page that uses that account's own session, and in the conversation it used the last time. Nothing is read from the conversation: only whether the message box was found, the text went in, and a reply started. A scheduled message goes the same way, in the conversation you wrote it for. By default nothing is ever sent: both are off until you ask.
 
+## Waking the Mac
+
+The optional **Wake the Mac** setting (off by default, macOS only) asks for your administrator password once and writes a sudo rule in `/etc/sudoers.d/cenacle-wake`. The rule only lets your user schedule or cancel a wake event named "Cenacle" with `pmset`: it cannot run anything else as administrator. Cénacle never stores your password (macOS handles the prompt). **Remove the permission** deletes the file.
+
 ## Passwords and passkeys
 
 What does **not** work today, and why:

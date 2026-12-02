@@ -10,6 +10,7 @@ import { IconButton } from './IconButton';
 import { LanguageBadge, MoonIcon, SunIcon, SystemIcon } from './icons';
 import { SegmentedControl } from './SegmentedControl';
 import { ShortcutField } from './ShortcutField';
+import { WakeField } from './WakeField';
 
 // "System" comes first in both groups: it is the default, and the same place in each.
 const THEMES: { value: Theme; label: MessageKey; icon: ComponentType }[] = [
@@ -192,6 +193,7 @@ export function Settings({
             hint="settings.layoutShortcutHint"
           />
           <AutoGreetingField state={state} />
+          <WakeField state={state} />
         </div>
       </div>
     </div>

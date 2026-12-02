@@ -72,6 +72,7 @@ export function defaultState(): PersistedState {
     usage: {},
     greetingChats: {},
     scheduled: {},
+    wakeMac: false,
   };
 }
 
@@ -219,6 +220,8 @@ export function parseState(raw: unknown): PersistedState {
     greetingChats: parseGreetingChats(raw.greetingChats, accounts),
     // state v1 to v6: no "scheduled" field
     scheduled: parseScheduled(raw.scheduled, accounts),
+    // state v1 to v6: no "wakeMac" field, the Mac was never woken
+    wakeMac: raw.wakeMac === true,
   };
 }
 

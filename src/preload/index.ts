@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { Locale } from '../shared/i18n';
-import type { SearchResultEvent } from '../shared/search';
+import type { SearchResultEvent, SearchTarget } from '../shared/search';
 import type { Layout, MultiApi, PublicState, ShortcutCapture, Theme } from '../shared/types';
 
 // Minimal surface exposed to the interface (sidebar). Service pages see none of it: their
@@ -73,6 +73,8 @@ const api: MultiApi = {
     ipcRenderer.on('open-search', listener);
     return () => ipcRenderer.removeListener('open-search', listener);
   },
+  openSearchHit: (accountId: string, target: SearchTarget, query: string) =>
+    ipcRenderer.invoke('search:open', accountId, target, query),
 };
 
 contextBridge.exposeInMainWorld('multi', api);

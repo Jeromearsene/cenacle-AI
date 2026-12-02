@@ -36,6 +36,7 @@ import {
 } from './search-gemini';
 import {
   parsePerplexitySearchOutcome,
+  perplexityReplayClickScript,
   perplexitySearchExtractScript,
   toSearchHits as perplexityToSearchHits,
 } from './search-perplexity';
@@ -117,11 +118,15 @@ export function parseFocusedInput(raw: unknown): FocusedInput {
 /** One entry per provider: how to read its search results once open (the four extractors already
  * built), behind one shared shape — `toHits` always takes `(accountId, origin, raw)`, even for
  * Claude and Perplexity, whose own `toSearchHits` needs no origin (a hit's target comes from the
- * id it was found under, not from resolving a relative href against it). */
+ * id it was found under, not from resolving a relative href against it). `clickScript` is only
+ * for a provider whose hits carry a `replay` target (Perplexity, so far, see SearchTarget) — the
+ * script that clicks through to the one result that still carries a given id, once the results
+ * list is showing again. */
 export interface SearchDriver {
   extractScript(): string;
   parseOutcome(raw: unknown): unknown[];
   toHits(accountId: string, origin: string, raw: unknown[]): SearchHit[];
+  clickScript?(resultId: string): string;
 }
 
 export const DRIVERS: Record<string, SearchDriver> = {
@@ -148,6 +153,7 @@ export const DRIVERS: Record<string, SearchDriver> = {
     parseOutcome: (raw) => parsePerplexitySearchOutcome(raw),
     toHits: (accountId, _origin, raw) =>
       perplexityToSearchHits(accountId, raw as Parameters<typeof perplexityToSearchHits>[1]),
+    clickScript: perplexityReplayClickScript,
   },
 };
 
@@ -185,33 +191,25 @@ export interface DriveResult {
   hits: SearchHit[];
 }
 
-/**
- * Runs the whole sequence against one account's page: open, type, read, close. `wc` only needs
- * `executeJavaScript` and `sendInputEvent` — Electron's WebContents satisfies that, and so does a
- * lighter stand-in in tests.
- */
-export async function searchAccount(
-  wc: Pick<WebContents, 'executeJavaScript' | 'sendInputEvent'>,
-  provider: string,
-  accountId: string,
-  origin: string,
-  query: string,
-  options: {
-    platform?: string;
-    focusSchedule?: number[];
-    resultsSchedule?: number[];
-    sleep?: (ms: number) => Promise<void>;
-  } = {}
-): Promise<DriveResult> {
-  const {
-    platform = process.platform,
-    focusSchedule = FOCUS_SCHEDULE,
-    resultsSchedule = RESULTS_SCHEDULE,
-    sleep,
-  } = options;
-  const driver = DRIVERS[provider];
-  if (!driver || query.length === 0) return { status: 'search-unavailable', hits: [] };
+export interface DriveOptions {
+  platform?: string;
+  focusSchedule?: number[];
+  resultsSchedule?: number[];
+  sleep?: (ms: number) => Promise<void>;
+}
 
+type DriveWebContents = Pick<WebContents, 'executeJavaScript' | 'sendInputEvent'>;
+
+/** The part `searchAccount` and `openReplay` share: open the dialog, wait for it to focus its own
+ * input, then type the query into it. False means the dialog never focused within budget — the
+ * caller's own job (reading results, or clicking through to one) never had anything to work with. */
+async function openAndType(
+  wc: DriveWebContents,
+  provider: string,
+  query: string,
+  options: DriveOptions
+): Promise<boolean> {
+  const { platform = process.platform, focusSchedule = FOCUS_SCHEDULE, sleep } = options;
   for (const ev of openKeyEvents(provider, platform)) wc.sendInputEvent(ev);
 
   const focus = await pollUntil(
@@ -221,9 +219,32 @@ export async function searchAccount(
     { focused: false, tag: null },
     sleep
   );
-  if (!focus.focused) return { status: 'search-unavailable', hits: [] };
+  if (!focus.focused) return false;
 
   for (const ev of typeKeyEvents(query)) wc.sendInputEvent(ev);
+  return true;
+}
+
+/**
+ * Runs the whole sequence against one account's page: open, type, read, close. `wc` only needs
+ * `executeJavaScript` and `sendInputEvent` — Electron's WebContents satisfies that, and so does a
+ * lighter stand-in in tests.
+ */
+export async function searchAccount(
+  wc: DriveWebContents,
+  provider: string,
+  accountId: string,
+  origin: string,
+  query: string,
+  options: DriveOptions = {}
+): Promise<DriveResult> {
+  const { resultsSchedule = RESULTS_SCHEDULE, sleep } = options;
+  const driver = DRIVERS[provider];
+  if (!driver || query.length === 0) return { status: 'search-unavailable', hits: [] };
+
+  if (!(await openAndType(wc, provider, query, options))) {
+    return { status: 'search-unavailable', hits: [] };
+  }
 
   const hits = await pollUntil(
     () =>
@@ -238,4 +259,46 @@ export async function searchAccount(
 
   for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
   return { status: 'ok', hits };
+}
+
+/**
+ * Reopens a Perplexity `replay` result (see SearchTarget): the id-only result has no URL of its
+ * own, so reopening it means doing again, live, exactly what finding it the first time did —
+ * reopen the search, retype the same query, wait for the list — and then, the one extra step,
+ * click through to the option that still carries this id. False at any point along the way
+ * (dialog never focused, results never came back, or this particular id is no longer among them —
+ * the account's own history can change between searching and opening) leaves the dialog closed
+ * again, the same "as if nothing happened" guarantee searchAccount gives on its own failure path.
+ */
+export async function openReplay(
+  wc: DriveWebContents,
+  provider: string,
+  resultId: string,
+  query: string,
+  options: DriveOptions = {}
+): Promise<boolean> {
+  const { resultsSchedule = RESULTS_SCHEDULE, sleep } = options;
+  const driver = DRIVERS[provider];
+  if (!driver?.clickScript || query.length === 0) return false;
+
+  if (!(await openAndType(wc, provider, query, options))) return false;
+
+  const found = await pollUntil(
+    () => wc.executeJavaScript(driver.extractScript()).then((raw) => driver.parseOutcome(raw)),
+    (items) => items.length > 0,
+    resultsSchedule,
+    [] as unknown[],
+    sleep
+  );
+  if (found.length === 0) {
+    for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
+    return false;
+  }
+
+  const clicked = await wc.executeJavaScript(driver.clickScript(resultId)).catch(() => false);
+  if (clicked !== true) {
+    for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
+    return false;
+  }
+  return true;
 }

@@ -76,6 +76,23 @@ export function parsePerplexitySearchOutcome(raw: unknown): PerplexityRawHit[] {
     .filter((it) => it.title.length > 0);
 }
 
+/** Script run once this account's search is reopened and re-filled with the same query that
+ * found `resultId` the first time: clicks through to the one option that still carries this same
+ * id fragment — the same action a person takes themselves, just not by hand (see SearchTarget's
+ * `replay` and search-drive.ts's openReplay). True if that option was there and was clicked. */
+export function perplexityReplayClickScript(resultId: string): string {
+  return `(() => {
+    const idRe = ${ITEM_ID_RE};
+    const match = [...document.querySelectorAll(${JSON.stringify(ITEM_SELECTOR)})].find((el) => {
+      const m = idRe.exec(el.id || '');
+      return !!m && m[1] === ${JSON.stringify(resultId)};
+    });
+    if (!match) return false;
+    match.click();
+    return true;
+  })()`;
+}
+
 /** Turns what the page extracted into the shared shape, dropping hits with no usable id to
  * replay a click against later. */
 export function toSearchHits(accountId: string, raw: PerplexityRawHit[]): SearchHit[] {

@@ -3,6 +3,7 @@ import { translator } from '../shared/i18n';
 import { accountShortcutLabel } from '../shared/shortcuts';
 import { CellHeaders } from './components/CellHeaders';
 import { GridOverlay } from './components/GridOverlay';
+import { SearchPanel } from './components/SearchPanel';
 import { Settings } from './components/Settings';
 import { Sidebar } from './components/Sidebar';
 import { SidebarRail } from './components/SidebarRail';
@@ -11,6 +12,7 @@ import { useAccountDrag, useDividerDrag, useDragCursor, useSidebarDrag } from '.
 import {
   api,
   useMultiState,
+  useOpenSearchRequest,
   useOpenSettingsRequest,
   useRenameRequest,
   useShortcutHint,
@@ -53,6 +55,14 @@ export function App() {
   useEffect(() => {
     if (openSettingsRequest != null) setSettingsOpen(true);
   }, [openSettingsRequest]);
+  // Same reasoning as Settings: belongs to the app, not to a sidebar, and opens from the
+  // shortcut/menu even when there's no button for it on screen.
+  const openSearchRequest = useOpenSearchRequest();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+  useEffect(() => {
+    if (openSearchRequest != null) setSearchOpen(true);
+  }, [openSearchRequest]);
 
   useEffect(() => {
     if (state) document.title = state.appName;
@@ -119,6 +129,7 @@ export function App() {
       />
       <GridOverlay state={state} drag={drag} resizing={resizing} onDividerDown={startDividerDrag} />
       <Settings state={state} open={settingsOpen} onClose={closeSettings} />
+      <SearchPanel state={state} isMac={isMac} open={searchOpen} onClose={closeSearch} />
     </I18nProvider>
   );
 }

@@ -138,3 +138,61 @@ test('a second search supersedes the first: only its own generation is waited fo
   );
   expect(results).toEqual([{ gen: gens[1], accountId, status: 'search-unavailable', hits: [] }]);
 });
+
+test('opening a url hit navigates that account’s page and brings it back to the front', async ({
+  launch,
+  service,
+}) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'Gemini');
+  // Select the second account, so opening a hit on the first one must actively bring it back —
+  // not just happen to already be the one shown.
+  await sidebar.locator('#accounts .account').nth(1).click();
+  await expect(sidebar.locator('#accounts .account').nth(1)).toHaveAttribute(
+    'aria-current',
+    'true'
+  );
+
+  const firstId = await sidebar
+    .locator('#accounts .account')
+    .first()
+    .getAttribute('data-account-id');
+  const targetUrl = `${service.url}conversations/abc123`;
+  const ok = await sidebar.evaluate(
+    ({ id, url }) => window.multi.openSearchHit(id as string, { kind: 'url', url }, 'widget'),
+    { id: firstId, url: targetUrl }
+  );
+  expect(ok).toBe(true);
+
+  await expect(sidebar.locator('#accounts .account').first()).toHaveAttribute(
+    'aria-current',
+    'true'
+  );
+  await expect
+    .poll(() =>
+      app.evaluate(({ BrowserWindow }) => {
+        const view = BrowserWindow.getAllWindows()[0]?.contentView.children[0];
+        return (
+          view as unknown as { webContents: { getURL(): string } } | undefined
+        )?.webContents.getURL();
+      })
+    )
+    .toBe(targetUrl);
+});
+
+test('opening a replay hit on a fake page (no command palette) fails cleanly, false', async ({
+  launch,
+}) => {
+  const { sidebar } = await launch();
+  const id = await sidebar.locator('#accounts .account').first().getAttribute('data-account-id');
+  const ok = await sidebar.evaluate(
+    (accountId) =>
+      window.multi.openSearchHit(
+        accountId as string,
+        { kind: 'replay', resultId: 'TH:abc' },
+        'widget'
+      ),
+    id
+  );
+  expect(ok).toBe(false);
+});

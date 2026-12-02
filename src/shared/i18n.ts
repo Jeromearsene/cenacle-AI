@@ -92,6 +92,14 @@ const en = {
   'settings.shortcutInvalid': 'Add a modifier key (Ctrl, Alt or ⌘) to the key',
   'settings.shortcutTaken': '{shortcut} is already used by the application',
 
+  // global search
+  'search.placeholder': 'Search all spaces…',
+  'search.close': 'Close search',
+  'search.empty': 'No results in your spaces for “{query}”',
+  'search.hintNavigate': 'Browse',
+  'search.hintOpen': 'Open',
+  'search.hintClose': 'Close',
+
   // delete confirmation
   'dialog.deleteTitle': 'Delete “{name}”?',
   'dialog.deleteDetail':
@@ -268,6 +276,13 @@ const fr: Record<MessageKey, string> = {
   'settings.shortcutRecording': 'Appuyez sur le nouveau raccourci… (Échap pour annuler)',
   'settings.shortcutInvalid': 'Ajoutez une touche de modification (Ctrl, Alt ou ⌘) à la touche',
   'settings.shortcutTaken': '{shortcut} est déjà utilisé par l’application',
+
+  'search.placeholder': 'Rechercher dans tous les espaces…',
+  'search.close': 'Fermer la recherche',
+  'search.empty': 'Aucun résultat sur tes espaces pour « {query} »',
+  'search.hintNavigate': 'Parcourir',
+  'search.hintOpen': 'Ouvrir',
+  'search.hintClose': 'Fermer',
 
   'dialog.deleteTitle': 'Supprimer « {name} » ?',
   'dialog.deleteDetail':

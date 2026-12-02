@@ -1,5 +1,19 @@
 # cenacle-ai
 
+## 0.14.0
+
+### Minor Changes
+
+- [#106](https://github.com/Jeromearsene/cenacle-AI/pull/106) [`3e43eeb`](https://github.com/Jeromearsene/cenacle-AI/commit/3e43eebc0f8b013ef7285fe97b38299ae81d1959) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Add an automatic greeting for Claude accounts (Settings → Automatic greeting). When the usage window of a ticked account ends, Cénacle says hello from a hidden page of that account, always in the same conversation, which starts the next window without waiting for you. It is sent as soon as the computer wakes if it was asleep, and a notification tells the time the new window ends (or why the greeting could not be sent).
+
+- [#108](https://github.com/Jeromearsene/cenacle-AI/pull/108) [`408caee`](https://github.com/Jeromearsene/cenacle-AI/commit/408caee0903bc1b176235d1ed82c21f480469623) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Add scheduled messages for Claude accounts: the ◷ button in the header of an account writes a message that is sent once, in the conversation the page shows (or a new one), when the account's usage window ends, which also starts the next window. It goes before the automatic greeting, is caught up with at launch if the window ended while the app was closed, and stays scheduled when it cannot be sent.
+
+### Patch Changes
+
+- [#105](https://github.com/Jeromearsene/cenacle-AI/pull/105) [`49f1d44`](https://github.com/Jeromearsene/cenacle-AI/commit/49f1d44de8497f2bea2d6c6408c95334e772cab1) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Add a development tool (View → Development → Send test message, left out of packaged builds) that sends a message in a new conversation of an account from a window nobody sees, and tells which step worked (page loaded, signed in, message box found, text typed, reply started), to check on the real service the way an automatic message will be sent.
+
+- [#103](https://github.com/Jeromearsene/cenacle-AI/pull/103) [`ea1e7aa`](https://github.com/Jeromearsene/cenacle-AI/commit/ea1e7aa07a1e78335f3193729633e07e3078f6b5) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - When the computer wakes from sleep, a usage limit that came back meanwhile is noticed right away: the "usage limit is back" notification and the sidebar no longer wait for a timer that the sleep left late.
+
 ## 0.13.0
 
 ### Minor Changes

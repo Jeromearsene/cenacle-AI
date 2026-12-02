@@ -4,7 +4,7 @@ import type { Area, Divider, DropZone, GridNode } from './grid';
 import type { Locale } from './i18n';
 import type { ResourceUsage } from './metrics';
 import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
-import type { SearchResultEvent } from './search';
+import type { SearchResultEvent, SearchTarget } from './search';
 import type { SidebarMode } from './sidebar';
 
 export type Layout = 'single' | 'grid';
@@ -203,4 +203,12 @@ export interface MultiApi {
   onSearchResult(cb: (result: SearchResultEvent) => void): () => void;
   /** The ⌘⇧F / Ctrl+Shift+F shortcut or the "Search all spaces" menu item was used. */
   onOpenSearch(cb: () => void): () => void;
+  /**
+   * Opens a search hit's own conversation: brings that account's page to the front, then either
+   * navigates it straight to the hit's URL, or — for a `replay` target, which has none — reopens
+   * that account's own search, retypes `query` (the one that found this hit), and clicks through
+   * to it there. `query` is the hit's own query, not necessarily the panel's current one (the
+   * person may have kept typing since). False if it could not be opened at all.
+   */
+  openSearchHit(accountId: string, target: SearchTarget, query: string): Promise<boolean>;
 }

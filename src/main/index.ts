@@ -55,7 +55,7 @@ import { isId } from '../shared/id';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
 import { activeFilter } from '../shared/provider-view';
 import type { QuotaInfo } from '../shared/quota';
-import type { SearchResultEvent } from '../shared/search';
+import type { SearchResultEvent, SearchTarget } from '../shared/search';
 import {
   acceleratorFromChord,
   DEFAULT_SIDEBAR_SHORTCUT,
@@ -109,7 +109,7 @@ import {
 } from './providers';
 import { createQuotaTracker } from './quota';
 import { captureScript, parseCaptureOutcome } from './search-capture';
-import { searchAccount } from './search-drive';
+import { openReplay, searchAccount } from './search-drive';
 import { countRecognized, createRequestLog, formatRequests, type RequestLog } from './send-capture';
 import { watchSentMessages } from './sent-message';
 import { createShortcutHint, type KeyInput, shortcutModifierFor } from './shortcut-hint';
@@ -831,6 +831,16 @@ function selectAccount(id: string): boolean {
   return true;
 }
 
+/** Makes sure `id`'s own page ends up on screen, whatever the current layout: switches to Single
+ * first if the grid's own current selection does not already include it. Opening a search result
+ * means "go to this specific conversation" — unlike selectAccount on its own (used e.g. for a
+ * quota notification's click), this one is not allowed to just quietly do nothing. */
+function revealAccount(id: string): boolean {
+  if (selectAccount(id)) return true;
+  setLayout('single');
+  return selectAccount(id);
+}
+
 function cycleAccount(step: number): void {
   const ids = selectableIds();
   const n = ids.length;
@@ -1069,6 +1079,37 @@ function runSearch(query: string): number {
       .catch(() => send({ status: 'search-unavailable', hits: [] }));
   }
   return gen;
+}
+
+function isSearchTarget(value: unknown): value is SearchTarget {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  if (v.kind === 'url') return typeof v.url === 'string';
+  if (v.kind === 'replay') return typeof v.resultId === 'string';
+  return false;
+}
+
+/**
+ * Opens one search result's conversation (see SearchTarget): brings that account's page on
+ * screen (revealAccount), then either navigates it straight to the URL the result carries, or —
+ * Perplexity's id-only results, which have none — reopens that account's own search, retypes
+ * `query` (the one that found it), and clicks through to the option that still carries this id
+ * (openReplay, see search-drive.ts). False if the account is gone, its page is gone, or — for a
+ * replay — the result is no longer there to click.
+ */
+async function openSearchHit(
+  accountId: string,
+  target: SearchTarget,
+  query: string
+): Promise<boolean> {
+  const acc = findAccount(accountId);
+  const wc = views.get(accountId)?.webContents;
+  if (!acc || !wc || wc.isDestroyed() || !revealAccount(accountId)) return false;
+  if (target.kind === 'url') {
+    await wc.loadURL(target.url).catch(() => {});
+    return true;
+  }
+  return openReplay(wc, acc.provider, target.resultId, query);
 }
 
 function renameAccount(id: string, name: unknown): boolean {
@@ -1414,6 +1455,11 @@ handle('account:reload', (id) => isId(id) && reloadAccount(id));
 handle('resource-usage:get', () => resourceUsage());
 handle('search:run', (query) => (typeof query === 'string' ? runSearch(query) : -1));
 handle('search:setOpen', (open) => setSearchOpen(open === true));
+handle('search:open', (accountId, target, query) =>
+  isId(accountId) && isSearchTarget(target) && typeof query === 'string'
+    ? openSearchHit(accountId, target, query)
+    : false
+);
 
 // ------------------------------------------------------------------ menu
 

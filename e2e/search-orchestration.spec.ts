@@ -1,6 +1,17 @@
 import type { ElectronApplication } from '@playwright/test';
 import type { SearchResultEvent } from '../src/shared/search';
+import type { MultiApi } from '../src/shared/types';
 import { addAccount, expect, test } from './fixtures';
+
+// `sidebar.evaluate` runs this file's callbacks in the renderer's own `window`, which really does
+// carry `multi` (see preload/index.ts) — but env.d.ts's augmentation of it only applies to the
+// renderer's own tsconfig (tsconfig.web.json), not to this file's (tsconfig.node.json, which
+// covers e2e/), so it is repeated here, scoped to this file only.
+declare global {
+  interface Window {
+    multi: MultiApi;
+  }
+}
 
 // Same technique as settings.spec.ts: the OS-level key binding can't be exercised from here, so
 // these drive the menu item directly, the way Electron itself would once the accelerator fires.

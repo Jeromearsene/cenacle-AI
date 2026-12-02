@@ -834,20 +834,26 @@ test('swapping two cells shows a swap pictogram; the button is hidden with a sin
   await expect.poll(() => headNames(sidebar)).toEqual(['ChatGPT 1', 'Claude 1']);
 });
 
-/** The width of the first header on every frame during `ms` (to see whether it is in motion). */
+/** Records each rendered width change during `ms`, including updates between paint frames. */
 const watchFirstHeader = (sidebar: Page, ms: number) =>
   sidebar.evaluate(
     (duration) =>
       new Promise<number[]>((resolve) => {
-        const widths: number[] = [];
-        const began = performance.now();
-        const sample = () => {
-          const head = document.querySelector('.cell-head');
-          widths.push(Math.round(head?.getBoundingClientRect().width ?? 0));
-          if (performance.now() - began < duration) requestAnimationFrame(sample);
-          else resolve(widths);
-        };
-        sample();
+        const head = document.querySelector('.cell-head');
+        if (!head) {
+          resolve([]);
+          return;
+        }
+        const widths: number[] = [Math.round(head.getBoundingClientRect().width)];
+        const observer = new MutationObserver(() => {
+          widths.push(Math.round(head.getBoundingClientRect().width));
+        });
+        observer.observe(head, { attributes: true, attributeFilter: ['style'] });
+        window.setTimeout(() => {
+          observer.disconnect();
+          widths.push(Math.round(head.getBoundingClientRect().width));
+          resolve(widths);
+        }, duration);
       }),
     ms
   );
@@ -948,7 +954,16 @@ test('the focused cell is framed in the color of its account, and the frame foll
   const around = async (n: number) => {
     const f = await frame.boundingBox();
     const h = await heads(sidebar).nth(n).boundingBox();
-    return !!f && !!h && f.x === h.x && f.y === h.y && f.width === h.width;
+    // Chromium can report sub-pixel geometry slightly differently on Windows (DPI scaling).
+    // The frame and cell should coincide visually; a one-CSS-pixel tolerance avoids comparing
+    // floating-point layout coordinates for exact equality.
+    return (
+      !!f &&
+      !!h &&
+      Math.abs(f.x - h.x) < 1 &&
+      Math.abs(f.y - h.y) < 1 &&
+      Math.abs(f.width - h.width) < 1
+    );
   };
   const dotColor = (n: number) =>
     heads(sidebar)
@@ -957,17 +972,24 @@ test('the focused cell is framed in the color of its account, and the frame foll
       .evaluate((el) => getComputedStyle(el).backgroundColor);
   const frameColor = () => frame.evaluate((el) => getComputedStyle(el).outlineColor);
 
-  // the account added last is the focused one
+  // The account added last is focused. Wait for its initial focus transition to finish before
+  // starting another one: otherwise the next assertion could mistake the first transition's
+  // data-switching="true" for the transition caused by the click (notably on slower Windows CI).
+  const accounts = sidebar.locator('#accounts .account');
+  await expect(accounts.nth(1)).toHaveAttribute('aria-current', 'true');
   await expect.poll(() => around(1)).toBe(true);
   await expect.poll(frameColor).toBe(await dotColor(1));
   await expect(frame).toHaveCSS('outline-width', `${FOCUS_FRAME}px`);
+  await expect(frame).toHaveAttribute('data-switching', 'false', { timeout: 2000 });
 
-  // the focus moves, and the frame glides to the other cell and takes its color
-  await sidebar.locator('#accounts .account').nth(0).click();
+  // The focus moves, and the frame glides to the other cell and takes its color.
+  await accounts.nth(0).click();
+  await expect(accounts.nth(0)).toHaveAttribute('aria-current', 'true');
+  await expect(accounts.nth(1)).toHaveAttribute('aria-current', 'false');
   await expect(frame).toHaveAttribute('data-switching', 'true');
   await expect.poll(() => around(0)).toBe(true);
   await expect.poll(frameColor).toBe(await dotColor(0));
-  // once the focus is settled, the frame has no transition left: it would lag behind a resize
+  // Once the focus is settled, the frame has no transition left: it would lag behind a resize.
   await expect(frame).toHaveAttribute('data-switching', 'false', { timeout: 2000 });
 });
 

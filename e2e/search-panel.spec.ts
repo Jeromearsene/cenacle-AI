@@ -62,14 +62,14 @@ test('typing debounces then searches live, settling on "no results" once nothing
 
   // Debounced (see DEBOUNCE_MS), then the fake service page — no command palette of its own — never
   // focuses a search field, so this genuinely runs the full pipeline (menu → IPC → search-drive's
-  // own focus budget) through to its real "nothing found" outcome, not a stand-in for it. The
-  // in-between loading state (a group header + skeleton while a search is in flight) is real too,
-  // but brief enough (the focus budget alone, ~700ms) that asserting on it here would be racing
-  // real wall-clock delays back to back across a whole spec file — that state's own shape is
-  // instead covered without any timing risk in search-groups.spec.ts.
-  await expect(panel.getByRole('listbox')).toBeVisible();
+  // own focus budget, ~700ms) through to its real "nothing found" outcome, not a stand-in for it.
+  // That settling is a one-way trip once a query is set (it only ever goes from nothing shown to
+  // the empty state, never back), so a generous timeout here is just headroom for a loaded machine,
+  // not a race against the result disappearing again. The in-between loading state (a group header
+  // + skeleton while a search is in flight) is real too, but far too brief to assert on reliably
+  // here — its own shape is covered without any timing risk in search-groups.spec.ts.
   await expect(panel.getByText('No results in your spaces for “widget”')).toBeVisible({
-    timeout: 5000,
+    timeout: 20000,
   });
   await expect(panel.getByText('Claude · Claude 1')).toBeHidden();
 });

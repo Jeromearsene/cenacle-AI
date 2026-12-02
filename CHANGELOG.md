@@ -1,5 +1,17 @@
 # cenacle-ai
 
+## 0.15.0
+
+### Minor Changes
+
+- [#110](https://github.com/Jeromearsene/cenacle-AI/pull/110) [`3c66acb`](https://github.com/Jeromearsene/cenacle-AI/commit/3c66acba0ecf3122d275591ab446dd6bebd349f8) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Add an optional, experimental setting to wake the Mac from sleep at the end of a usage window (Settings → Wake the Mac, macOS only), so that a scheduled message or a greeting goes out while the Mac sleeps. It asks for the administrator password once to add a sudo rule that only allows scheduling and cancelling a `pmset` wake named "Cenacle", keeps the Mac awake until the message is out, and cancels the wake when the app quits.
+
+### Patch Changes
+
+- [#111](https://github.com/Jeromearsene/cenacle-AI/pull/111) [`9ac3e2c`](https://github.com/Jeromearsene/cenacle-AI/commit/9ac3e2c5f8ce9356d1fb86eec41f0a8fd822b4d2) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Fix the "Schedule" button of the scheduled message dialog, which was nearly invisible: its accent background lost against the transparent one of the other buttons.
+
+- [#102](https://github.com/Jeromearsene/cenacle-AI/pull/102) [`01188d9`](https://github.com/Jeromearsene/cenacle-AI/commit/01188d93500682808c46ea888fc437d204306d09) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Fix the account you selected being replaced by another one when that account's page was still loading for the first time.
+
 ## 0.14.0
 
 ### Minor Changes

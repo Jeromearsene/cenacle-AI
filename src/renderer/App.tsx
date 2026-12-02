@@ -7,6 +7,7 @@ import {
 } from '../shared/shortcuts';
 import { CellHeaders } from './components/CellHeaders';
 import { GridOverlay } from './components/GridOverlay';
+import { ScheduleDialog } from './components/ScheduleDialog';
 import { Settings } from './components/Settings';
 import { Sidebar } from './components/Sidebar';
 import { SidebarRail } from './components/SidebarRail';
@@ -57,6 +58,10 @@ export function App() {
   useEffect(() => {
     if (openSettingsRequest != null) setSettingsOpen(true);
   }, [openSettingsRequest]);
+
+  // The account a message is being scheduled for, if any (see ScheduleDialog).
+  const [scheduleFor, setScheduleFor] = useState<string | null>(null);
+  const closeSchedule = useCallback(() => setScheduleFor(null), []);
 
   useEffect(() => {
     if (state) document.title = state.appName;
@@ -127,9 +132,13 @@ export function App() {
         providerLabel={providerLabel}
         shortcutOf={shortcutOf}
         onDragStart={startAccountDrag}
+        onSchedule={setScheduleFor}
       />
       <GridOverlay state={state} drag={drag} resizing={resizing} onDividerDown={startDividerDrag} />
       <Settings state={state} open={settingsOpen} onClose={closeSettings} />
+      {scheduleFor && (
+        <ScheduleDialog state={state} accountId={scheduleFor} onClose={closeSchedule} />
+      )}
     </I18nProvider>
   );
 }

@@ -130,6 +130,7 @@ export function Sidebar({
               shortcut={shortcutOf(acc.id)}
               active={acc.id === state.activeId}
               unread={unreadIds.has(acc.id)}
+              scheduled={acc.id in state.scheduled}
               outsideGrid={state.layout === 'grid' && !gridIds.has(acc.id)}
               onDragStart={(e) => onDragStart(acc.id, e)}
               dragging={drag?.id === acc.id}

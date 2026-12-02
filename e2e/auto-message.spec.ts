@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createAutoGreeting, type GreetingDeps } from '../src/main/auto-greeting';
+import { type AutoMessageDeps, createAutoMessage, type Job } from '../src/main/auto-message';
 import type { SendFailure, SendResult } from '../src/main/auto-send';
 import { MAX_URL_LENGTH } from '../src/main/last-url';
 import { parseState } from '../src/main/state';
+import { MAX_SCHEDULED_LENGTH } from '../src/shared/types';
 import { expect, test } from './fixtures';
 
 const ok = (conversationUrl = 'https://service.test/chat/abc'): SendResult => ({
@@ -14,31 +15,52 @@ const ok = (conversationUrl = 'https://service.test/chat/abc'): SendResult => ({
 });
 const fail = (reason: SendFailure): SendResult => ({ ok: false, reason });
 
-/** An account that has what it takes, and a sender that answers from a list. */
-function setup(answers: SendResult[], overrides: Partial<GreetingDeps> = {}) {
+interface Setup {
+  isEnabled?: (id: string) => boolean;
+  isWindowOpen?: (id: string) => boolean;
+  chatUrl?: (id: string) => string | undefined;
+  /** What the sender does; by default it answers from the list. */
+  send?: (id: string, url: string | null) => Promise<SendResult>;
+  sleep?: (ms: number) => Promise<void>;
+  /** Replaces the greeting as what there is to send. */
+  job?: (id: string, atLaunch: boolean) => Job | null;
+}
+
+/** An account with a greeting to send, and a sender that answers from a list. */
+function setup(answers: SendResult[], overrides: Setup = {}) {
   const log = {
     sends: [] as (string | null)[],
     sent: [] as string[],
+    kinds: [] as string[],
     gaveUp: [] as SendFailure[],
     sleeps: [] as number[],
   };
-  const deps: GreetingDeps = {
-    isEnabled: () => true,
-    isWindowOpen: () => false,
-    chatUrl: () => undefined,
-    send: async (_id, url) => {
+  const isEnabled = overrides.isEnabled ?? (() => true);
+  const chatUrl = overrides.chatUrl ?? (() => undefined);
+  const deps: AutoMessageDeps = {
+    job:
+      overrides.job ??
+      ((id) =>
+        isEnabled(id)
+          ? { kind: 'greeting', text: 'Hello', url: chatUrl(id) ?? null, replaceable: true }
+          : null),
+    isWindowOpen: overrides.isWindowOpen ?? (() => false),
+    send: async (id, job, url) => {
+      if (overrides.send) return overrides.send(id, url);
       log.sends.push(url);
+      log.kinds.push(job.kind);
       return answers.shift() ?? fail('not-sent');
     },
-    onSent: (_id, url) => log.sent.push(url),
-    onGaveUp: (_id, reason) => log.gaveUp.push(reason),
+    onSent: (_id, _job, url) => log.sent.push(url),
+    onGaveUp: (_id, _job, reason) => log.gaveUp.push(reason),
     retryDelays: [10, 20, 30],
-    sleep: async (ms) => {
-      log.sleeps.push(ms);
-    },
-    ...overrides,
+    sleep:
+      overrides.sleep ??
+      (async (ms) => {
+        log.sleeps.push(ms);
+      }),
   };
-  return { greeting: createAutoGreeting(deps), log };
+  return { greeting: createAutoMessage(deps), log };
 }
 
 test('a window that ended gets its greeting, in a new conversation the first time', async () => {
@@ -209,7 +231,111 @@ test('a sender that throws counts as a failed attempt', async () => {
   expect(log.sent).toHaveLength(1);
 });
 
+const scheduled = (url: string | null = 'https://service.test/chat/mine'): Job => ({
+  kind: 'scheduled',
+  text: 'Continue',
+  url,
+  replaceable: false,
+});
+
+test('a scheduled message is sent in its own conversation', async () => {
+  const { greeting, log } = setup([ok('https://service.test/chat/mine')], {
+    job: () => scheduled(),
+  });
+  await greeting.windowEnded('a');
+  expect(log.kinds).toEqual(['scheduled']);
+  expect(log.sends).toEqual(['https://service.test/chat/mine']);
+  expect(log.sent).toEqual(['https://service.test/chat/mine']);
+});
+
+test('a scheduled message for a new conversation is sent in a new one', async () => {
+  const { greeting, log } = setup([ok()], { job: () => scheduled(null) });
+  await greeting.windowEnded('a');
+  expect(log.sends).toEqual([null]);
+});
+
+test('a scheduled message is never moved to another conversation', async () => {
+  const { greeting, log } = setup(
+    [fail('no-composer'), fail('not-sent'), fail('not-sent'), fail('not-sent')],
+    { job: () => scheduled() }
+  );
+  await greeting.windowEnded('a');
+  expect(log.sends).toEqual(Array(4).fill('https://service.test/chat/mine'));
+  expect(log.gaveUp).toEqual(['not-sent']);
+  expect(log.sent).toEqual([]);
+});
+
+test('what is sent is asked for again before each attempt', async () => {
+  let asked = 0;
+  const { greeting, log } = setup([fail('load-failed'), ok()], {
+    // The message is removed while the first attempt waits to be retried.
+    job: () => (++asked <= 2 ? scheduled() : null),
+  });
+  await greeting.windowEnded('a');
+  expect(log.sends).toHaveLength(1);
+  expect(log.gaveUp).toEqual([]);
+  expect(log.sent).toEqual([]);
+});
+
+test('a scheduled message that takes over from a greeting is sent where it belongs', async () => {
+  let asked = 0;
+  const { greeting, log } = setup([fail('load-failed'), ok()], {
+    job: () =>
+      ++asked <= 2
+        ? {
+            kind: 'greeting',
+            text: 'Hello',
+            url: 'https://service.test/chat/old',
+            replaceable: true,
+          }
+        : scheduled(),
+  });
+  await greeting.windowEnded('a');
+  expect(log.kinds).toEqual(['greeting', 'scheduled']);
+  expect(log.sends).toEqual(['https://service.test/chat/old', 'https://service.test/chat/mine']);
+});
+
+test('the job is told when the window ended while the app was closed', async () => {
+  const asked: boolean[] = [];
+  const { greeting, log } = setup([ok()], {
+    // Only a scheduled message is caught up with at launch.
+    job: (_id, atLaunch) => {
+      asked.push(atLaunch);
+      return atLaunch ? scheduled() : null;
+    },
+  });
+  await greeting.windowEnded('a');
+  expect(log.sends).toEqual([]);
+  await greeting.windowEnded('a', { atLaunch: true });
+  expect(log.sends).toHaveLength(1);
+  expect(asked).toContain(true);
+});
+
 test.describe('what state.json keeps', () => {
+  test('a scheduled message is kept for an account that exists, with its text and conversation', () => {
+    const parse = (scheduled: unknown) =>
+      parseState({
+        accounts: [{ id: 'abcd1234', name: 'Claude 1', color: '#d97757', provider: 'claude' }],
+        scheduled,
+      }).scheduled;
+    const chat = 'https://claude.ai/chat/abc';
+    expect(parse({ abcd1234: { text: 'Continue', url: chat } })).toEqual({
+      abcd1234: { text: 'Continue', url: chat },
+    });
+    expect(parse({ abcd1234: { text: 'Continue', url: null } })).toEqual({
+      abcd1234: { text: 'Continue', url: null },
+    });
+    expect(parse({ gone: { text: 'Continue', url: null } })).toEqual({});
+    expect(parse({ abcd1234: { text: '   ', url: null } })).toEqual({});
+    expect(parse({ abcd1234: { text: 'x'.repeat(MAX_SCHEDULED_LENGTH + 1), url: null } })).toEqual(
+      {}
+    );
+    expect(parse({ abcd1234: { text: 'Continue' } })).toEqual({});
+    expect(parse({ abcd1234: { text: 'Continue', url: 42 } })).toEqual({});
+    expect(parse({ abcd1234: 'Continue' })).toEqual({});
+    expect(parse('nope')).toEqual({});
+  });
+
   const account = (extra: Record<string, unknown> = {}) => ({
     id: 'abcd1234',
     name: 'Claude 1',
@@ -303,5 +429,83 @@ test.describe('in the app', () => {
     await new Promise((resolve) => setTimeout(resolve, 6000));
     expect(service.messages).toEqual([]);
     await app.close();
+  });
+
+  test.describe('a scheduled message', () => {
+    const readState = (userDataDir: string) =>
+      parseState(JSON.parse(fs.readFileSync(path.join(userDataDir, 'state.json'), 'utf8')));
+
+    /** An account with a scheduled message, a greeting ticked, and a window that ends in `inMs`. */
+    async function schedule(
+      userDataDir: string,
+      serviceUrl: string,
+      inMs: number,
+      url: string | null
+    ) {
+      const file = path.join(userDataDir, 'state.json');
+      const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const [account] = saved.accounts;
+      account.autoGreeting = true;
+      saved.usage = { [account.id]: { limitEndsAt: Date.now() + inMs } };
+      saved.scheduled = {
+        [account.id]: {
+          text: 'Continue the plan',
+          url: url && new URL(url, serviceUrl).toString(),
+        },
+      };
+      fs.writeFileSync(file, JSON.stringify(saved));
+      return account.id as string;
+    }
+
+    test('is sent in its conversation when the window ends, and goes before the greeting', async ({
+      launch,
+      service,
+      userDataDir,
+    }) => {
+      const first = await launch();
+      await first.app.close();
+      const id = await schedule(userDataDir, service.url, 4000, '/chat/abc');
+
+      const { app } = await launch();
+      await expect.poll(() => service.messages, { timeout: 30_000 }).toEqual(['Continue the plan']);
+      await expect
+        .poll(() => readState(userDataDir).scheduled[id], { timeout: 15_000 })
+        .toBe(undefined);
+      // The message opened the next window: there is nothing left for the greeting to start.
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      expect(service.messages).toEqual(['Continue the plan']);
+      await app.close();
+    });
+
+    test('is caught up with at launch when the window ended while the app was closed', async ({
+      launch,
+      service,
+      userDataDir,
+    }) => {
+      const first = await launch();
+      await first.app.close();
+      const id = await schedule(userDataDir, service.url, -60_000, '/chat/abc');
+
+      const { app } = await launch();
+      await expect.poll(() => service.messages, { timeout: 30_000 }).toEqual(['Continue the plan']);
+      await expect
+        .poll(() => readState(userDataDir).scheduled[id], { timeout: 15_000 })
+        .toBe(undefined);
+      await app.close();
+    });
+
+    test('stays scheduled when it cannot be sent', async ({ launch, service, userDataDir }) => {
+      const first = await launch();
+      await first.app.close();
+      const id = await schedule(userDataDir, service.url, -60_000, null);
+
+      // The session ended: the hidden page is sent to the sign-in page.
+      service.mode = 'signed-out';
+      const { app } = await launch();
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      expect(service.messages).toEqual([]);
+      await app.close();
+      expect(readState(userDataDir).scheduled[id]?.text).toBe('Continue the plan');
+    });
   });
 });

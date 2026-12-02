@@ -62,6 +62,17 @@ Une fenêtre d'utilisation démarre à ton premier message : une limite qui revi
 - En cas d'échec (hors ligne, déconnecté, page modifiée), il réessaie quelques fois pendant environ 15 minutes, puis une notification t'en donne la raison ; la fenêtre démarre alors à ton prochain message.
 - Rien n'est envoyé pour une fenêtre que tu as déjà ouverte toi-même, ni quand la case est décochée. Il ne part que d'une fenêtre que Cénacle a vue se terminer : un compte jamais vu à sa limite, et qui n'a pas envoyé de message depuis, n'en a pas encore.
 
+### Message programmé
+
+Le bouton **◷** de l'en-tête d'un compte Claude ouvre « Programmer un message » : écris un message maintenant, il part **une seule fois**, à la fin de la fenêtre d'utilisation de ce compte, ce qui démarre aussi la fenêtre suivante.
+
+- Il va dans **la discussion que la page du compte affiche** au moment où tu le programmes (une nouvelle discussion si elle n'en affiche aucune), écrit depuis une page cachée qui utilise la session du compte.
+- Le compte affiche une marque **Programmé** dans son en-tête et dans la barre latérale. Un message par compte : programmer de nouveau le remplace, et la fenêtre permet de le supprimer.
+- Il passe **avant le bonjour automatique**, qui n'a alors plus rien à démarrer.
+- Contrairement au bonjour, il est aussi **rattrapé au lancement** : si la fenêtre s'est terminée pendant que Cénacle était fermé, il part dès l'ouverture de l'app.
+- S'il ne peut pas partir (déconnecté, hors ligne, discussion supprimée ou pleine), une notification en donne la raison et le message **reste programmé** pour la fenêtre suivante ; il n'est jamais déplacé dans une autre discussion. La discussion n'affiche le nouveau message qu'après un rechargement de la page (↻).
+- Sans fenêtre d'utilisation connue (compte jamais vu à sa limite et sans message envoyé depuis), il attend la fin de la prochaine que Cénacle verra.
+
 ## Langue et thème
 
 L'interface existe en anglais et en français, et en thème clair, sombre ou système. Les deux suivent le système par défaut (anglais pour toute autre langue système) ; ouvre **⚙ Paramètres** (en bas de la barre latérale, **⌘,** / **Ctrl+,**, ou le menu de l'application — le menu de l'app elle-même sous macOS, Fichier ailleurs) pour les régler indépendamment. Le choix est enregistré et s'applique immédiatement, sans redémarrage.

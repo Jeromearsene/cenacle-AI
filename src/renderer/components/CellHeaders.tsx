@@ -15,6 +15,7 @@ import {
   sessionTooltip,
   toneClasses,
 } from './Quota';
+import { ScheduledBadge } from './ScheduledBadge';
 
 interface Props {
   state: PublicState;
@@ -23,6 +24,8 @@ interface Props {
   shortcutOf: (id: string) => string | null;
   /** A press on the grip of a header: the start of a drag. */
   onDragStart: (id: string, event: PointerEvent) => void;
+  /** The button that schedules a message for an account. */
+  onSchedule: (id: string) => void;
 }
 
 /** How long the frame keeps its transition after the focus changed: a little more than the
@@ -30,13 +33,22 @@ interface Props {
 const FOCUS_SWITCH_MS = 250;
 
 /** A header above each cell; the service views are placed by the main process. */
-export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragStart }: Props) {
+export function CellHeaders({
+  state,
+  isMac,
+  providerLabel,
+  shortcutOf,
+  onDragStart,
+  onSchedule,
+}: Props) {
   const t = useT();
   const now = useNow(
     30_000,
     Object.keys(state.quotas).length > 0 || Object.keys(state.sessions).length > 0
   );
   const grid = state.layout === 'grid';
+  // Services whose accounts can send a message by themselves.
+  const canSchedule = new Set(state.providers.filter((p) => p.autoSend).map((p) => p.id));
   // With a single cell there is nothing to rearrange and the last one cannot be removed.
   const editable = grid && state.rects.length > 1;
   // The frame around the focused cell: with a single cell there is no other to tell it from.
@@ -142,6 +154,7 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
             <span class={`name min-w-0 flex-1 truncate ${current ? 'font-bold' : 'font-medium'}`}>
               {acc.name}
             </span>
+            {state.scheduled[acc.id] && <ScheduledBadge withText />}
             {state.unread.includes(acc.id) && (
               <span
                 role="img"
@@ -164,6 +177,13 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
               <span class="tag flex-none text-[11px] text-muted">
                 {providerLabel(acc.provider)}
               </span>
+            )}
+            {canSchedule.has(acc.provider) && (
+              <IconButton
+                label={t(state.scheduled[acc.id] ? 'scheduled.edit' : 'scheduled.open')}
+                glyph="◷"
+                onClick={() => onSchedule(acc.id)}
+              />
             )}
             <IconButton
               label={t('cell.reload')}

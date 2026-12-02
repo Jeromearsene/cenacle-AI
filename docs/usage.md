@@ -63,6 +63,17 @@ A usage window starts with your first message, so a limit that comes back at 3 p
 - If it fails (offline, signed out, the page changed), it tries again a few times over about 15 minutes, then a notification tells you why; the window then starts with your next message.
 - It does nothing for a window you have already opened yourself, and never when the box is unticked. It only starts from a window Cénacle has seen end: an account that has never been seen at its limit, and has not sent a message since, has none yet.
 
+### Scheduled message
+
+The **◷** button in the header of a Claude account opens "Schedule a message": write a message now and it is sent **once**, when the usage window of that account ends, which also starts the next window.
+
+- It goes to **the conversation the account's page shows** when you schedule it (a new conversation if the page shows none), written from a hidden page that uses the account's own session.
+- The account shows a **Scheduled** mark in its header and in the sidebar. One message per account: scheduling again replaces it, and the dialog can remove it.
+- It goes **before the automatic greeting**, which then has nothing left to start.
+- Unlike the greeting, it is also **caught up with at launch**: if the window ended while Cénacle was closed, it is sent as soon as the app opens.
+- If it cannot be sent (signed out, offline, conversation deleted or full), a notification says why and the message **stays scheduled** for the next window; it is never moved to another conversation. Its conversation shows the new message only once the page is reloaded (↻).
+- Without a known usage window (an account never seen at its limit, with no message sent since), it waits for the end of the next one Cénacle sees.
+
 ## Language and theme
 
 The interface is available in English and French, and in a light, dark or system theme. Both follow the system by default (English for any other system language); open **⚙ Settings** (bottom of the sidebar, **⌘,** / **Ctrl+,**, or the application menu — the app's own menu on macOS, File elsewhere) to override either one. The choice is saved and applies immediately, with no restart.

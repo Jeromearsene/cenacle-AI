@@ -60,6 +60,28 @@ const en = {
   'quota.sessionTooltipDetail': '{left} left out of 5 h · resets around {time} (estimated)',
   'quota.notifyTitle': 'Usage limit is back',
   'quota.notifyBody': 'Your usage limit has been reset. You can resume your conversation.',
+  'scheduled.title': 'Schedule a message · {name}',
+  'scheduled.label': 'Message',
+  'scheduled.placeholder': 'What to send when the usage window ends',
+  'scheduled.target':
+    'It is written in the conversation this account is showing now, or in a new one if it shows none.',
+  'scheduled.targetChat': 'It is written in the conversation it was scheduled from.',
+  'scheduled.targetNewChat': 'It is written in a new conversation.',
+  'scheduled.whenAt':
+    'Sent once, at about {time}, when the current usage window ends. It goes before the automatic greeting.',
+  'scheduled.whenNext':
+    'Sent once, when the next usage window Cénacle sees comes to an end (none is open for this account yet).',
+  'scheduled.failed': 'The message could not be scheduled.',
+  'scheduled.save': 'Schedule',
+  'scheduled.cancel': 'Cancel',
+  'scheduled.remove': 'Remove',
+  'scheduled.open': 'Schedule a message',
+  'scheduled.edit': 'Scheduled message',
+  'scheduled.badge': 'Scheduled',
+  'scheduled.badgeTitle': 'A message will be sent when the usage window ends',
+  'scheduled.sentTitle': 'Scheduled message sent',
+  'scheduled.failedBody':
+    'The usage window ended but the scheduled message could not be sent ({reason}). It stays scheduled for the next one.',
   'autoGreeting.text': 'Hello',
   'autoGreeting.sentTitle': 'Greeting sent',
   'autoGreeting.sentBody': 'A new usage window is open, until about {time}.',
@@ -276,6 +298,28 @@ const fr: Record<MessageKey, string> = {
   'quota.notifyTitle': 'Quota de retour',
   'quota.notifyBody':
     'Votre limite d’utilisation a été réinitialisée. Vous pouvez reprendre la conversation.',
+  'scheduled.title': 'Programmer un message · {name}',
+  'scheduled.label': 'Message',
+  'scheduled.placeholder': 'Ce qui sera envoyé à la fin de la fenêtre d’utilisation',
+  'scheduled.target':
+    'Il est écrit dans la discussion que ce compte affiche maintenant, ou dans une nouvelle s’il n’en affiche aucune.',
+  'scheduled.targetChat': 'Il est écrit dans la discussion d’où il a été programmé.',
+  'scheduled.targetNewChat': 'Il est écrit dans une nouvelle discussion.',
+  'scheduled.whenAt':
+    'Envoyé une fois, vers {time}, à la fin de la fenêtre d’utilisation en cours. Il passe avant le bonjour automatique.',
+  'scheduled.whenNext':
+    'Envoyé une fois, à la fin de la prochaine fenêtre d’utilisation que Cénacle verra (aucune n’est ouverte pour ce compte).',
+  'scheduled.failed': 'Le message n’a pas pu être programmé.',
+  'scheduled.save': 'Programmer',
+  'scheduled.cancel': 'Annuler',
+  'scheduled.remove': 'Supprimer',
+  'scheduled.open': 'Programmer un message',
+  'scheduled.edit': 'Message programmé',
+  'scheduled.badge': 'Programmé',
+  'scheduled.badgeTitle': 'Un message sera envoyé à la fin de la fenêtre d’utilisation',
+  'scheduled.sentTitle': 'Message programmé envoyé',
+  'scheduled.failedBody':
+    'La fenêtre d’utilisation est terminée mais le message programmé n’a pas pu être envoyé ({reason}). Il reste programmé pour la suivante.',
   'autoGreeting.text': 'Bonjour',
   'autoGreeting.sentTitle': 'Bonjour envoyé',
   'autoGreeting.sentBody':

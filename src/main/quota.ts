@@ -31,8 +31,22 @@ export interface QuotaTracker {
    * the page shows its banner again when it loads, and that replaces what is restored.
    */
   restore(saved: Record<string, SavedUsage>): void;
+  /**
+   * The computer woke up from sleep. Timers can be late after it (the clock they count does not
+   * always run while it sleeps): what ended meanwhile is told now, as it would have been at its
+   * end, and the windows still open are timed again from the clock.
+   */
+  resume(): void;
   /** Stops the timers (the app quits). What `save` returns is unchanged. */
   dispose(): void;
+}
+
+/** A usage window that ended: the moment the next one can be opened. */
+export interface WindowEnd {
+  /** When the window ended (epoch milliseconds), even if it is told later (sleep, a launch). */
+  endedAt: number;
+  /** Read from the service's banner (true), or deduced from the first message (false). */
+  exact: boolean;
 }
 
 interface Options {
@@ -40,6 +54,12 @@ interface Options {
   onChange: () => void;
   /** A limit was reset (`level` is the level it had). */
   onReset: (id: string, previous: QuotaInfo) => void;
+  /**
+   * A usage window ended, however it was known: a limit read from the banner, a window deduced
+   * from the first message, or one that ended while the app was closed or the computer asleep
+   * (told then, with its real end). Once per window.
+   */
+  onWindowEnded?: (id: string, end: WindowEnd) => void;
   now?: () => number;
 }
 
@@ -49,7 +69,12 @@ const MAX_DELAY = 2 ** 31 - 1;
 // change of clock). A saved time further than that is not from a banner: it is ignored.
 const MAX_LIMIT_AHEAD = 25 * 3600e3;
 
-export function createQuotaTracker({ onChange, onReset, now = Date.now }: Options): QuotaTracker {
+export function createQuotaTracker({
+  onChange,
+  onReset,
+  onWindowEnded,
+  now = Date.now,
+}: Options): QuotaTracker {
   const entries = new Map<string, { info: QuotaInfo; timer: NodeJS.Timeout }>();
   const deduced = new Map<string, { session: QuotaSession; timer: NodeJS.Timeout }>();
   // A limit read in a previous launch that has not ended yet, and whose banner is not shown (yet):
@@ -79,27 +104,48 @@ export function createQuotaTracker({ onChange, onReset, now = Date.now }: Option
     return pendingEnds.delete(id);
   };
 
+  const delayUntil = (at: number) => Math.min(MAX_DELAY, Math.max(0, at - now()));
+
+  // What happens when a window ends, whether its timer rings or `resume` finds it past its end.
+  // The end told is the window's own, not the moment it was noticed.
+  const expireLimit = (id: string) => {
+    const previous = clear(id);
+    reopenable.add(id);
+    if (previous) {
+      onReset(id, previous);
+      onWindowEnded?.(id, { endedAt: previous.resetsAt, exact: true });
+    }
+    onChange();
+  };
+
+  const expireSession = (id: string) => {
+    const session = deduced.get(id)?.session;
+    clearSession(id);
+    reopenable.add(id);
+    if (session) onWindowEnded?.(id, { endedAt: session.resetsAt, exact: false });
+    onChange();
+  };
+
+  const expirePending = (id: string) => {
+    const end = pendingEnds.get(id)?.at;
+    clearPending(id);
+    reopenable.add(id);
+    if (end !== undefined) onWindowEnded?.(id, { endedAt: end, exact: true });
+    onChange();
+  };
+
+  const armLimit = (id: string, info: QuotaInfo) => {
+    const timer = setTimeout(() => expireLimit(id), delayUntil(info.resetsAt));
+    entries.set(id, { info, timer });
+  };
+
   const armSession = (id: string, session: QuotaSession) => {
-    const timer = setTimeout(
-      () => {
-        clearSession(id);
-        reopenable.add(id);
-        onChange();
-      },
-      Math.min(MAX_DELAY, Math.max(0, session.resetsAt - now()))
-    );
+    const timer = setTimeout(() => expireSession(id), delayUntil(session.resetsAt));
     deduced.set(id, { session, timer });
   };
 
   const armPending = (id: string, at: number) => {
-    const timer = setTimeout(
-      () => {
-        pendingEnds.delete(id);
-        reopenable.add(id);
-        onChange();
-      },
-      Math.min(MAX_DELAY, Math.max(0, at - now()))
-    );
+    const timer = setTimeout(() => expirePending(id), delayUntil(at));
     pendingEnds.set(id, { at, timer });
   };
 
@@ -116,14 +162,7 @@ export function createQuotaTracker({ onChange, onReset, now = Date.now }: Option
       clearSession(id);
       clearPending(id);
       reopenable.delete(id);
-      const delay = Math.min(MAX_DELAY, Math.max(0, info.resetsAt - now()));
-      const timer = setTimeout(() => {
-        const previous = clear(id);
-        reopenable.add(id);
-        if (previous) onReset(id, previous);
-        onChange();
-      }, delay);
-      entries.set(id, { info, timer });
+      armLimit(id, info);
       onChange();
       return true;
     },
@@ -168,19 +207,54 @@ export function createQuotaTracker({ onChange, onReset, now = Date.now }: Option
     },
     restore(saved) {
       const at = now();
+      const ends: [string, WindowEnd][] = [];
       for (const [id, usage] of Object.entries(saved)) {
         let ended = usage.reopenable === true;
+        // When what ended while the app was closed ended, if a time says so (the latest one).
+        let end: WindowEnd | undefined;
         // A start in the future comes from a clock that moved back: it is not trusted.
         if (usage.windowStartedAt !== undefined && usage.windowStartedAt <= at) {
           const session = openSession(usage.windowStartedAt);
-          if (session.resetsAt > at) armSession(id, session);
-          else ended = true;
+          if (session.resetsAt > at) {
+            armSession(id, session);
+          } else {
+            ended = true;
+            end = { endedAt: session.resetsAt, exact: false };
+          }
         }
         if (usage.limitEndsAt !== undefined && usage.limitEndsAt <= at + MAX_LIMIT_AHEAD) {
-          if (usage.limitEndsAt <= at) ended = true;
-          else armPending(id, usage.limitEndsAt);
+          if (usage.limitEndsAt <= at) {
+            ended = true;
+            if (!end || usage.limitEndsAt > end.endedAt) {
+              end = { endedAt: usage.limitEndsAt, exact: true };
+            }
+          } else {
+            armPending(id, usage.limitEndsAt);
+          }
         }
-        if (ended && !deduced.has(id) && !pendingEnds.has(id)) reopenable.add(id);
+        if (ended && !deduced.has(id) && !pendingEnds.has(id)) {
+          reopenable.add(id);
+          if (end) ends.push([id, end]);
+        }
+      }
+      // Told once everything is back, so that a listener finds the tracker complete.
+      for (const [id, end] of ends) onWindowEnded?.(id, end);
+    },
+    resume() {
+      for (const [id, { info, timer }] of [...entries]) {
+        clearTimeout(timer);
+        if (info.resetsAt <= now()) expireLimit(id);
+        else armLimit(id, info);
+      }
+      for (const [id, { session, timer }] of [...deduced]) {
+        clearTimeout(timer);
+        if (session.resetsAt <= now()) expireSession(id);
+        else armSession(id, session);
+      }
+      for (const [id, { at, timer }] of [...pendingEnds]) {
+        clearTimeout(timer);
+        if (at <= now()) expirePending(id);
+        else armPending(id, at);
       }
     },
     dispose() {

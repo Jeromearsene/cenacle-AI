@@ -10,6 +10,10 @@ const api: MultiApi = {
   addAccount: (providerId: string) => ipcRenderer.invoke('accounts:add', providerId),
   selectAccount: (id: string) => ipcRenderer.invoke('accounts:select', id),
   renameAccount: (id: string, name: string) => ipcRenderer.invoke('accounts:rename', id, name),
+  setAutoGreeting: (id: string, enabled: boolean) =>
+    ipcRenderer.invoke('accounts:setAutoGreeting', id, enabled),
+  setScheduledMessage: (id: string, text: string | null) =>
+    ipcRenderer.invoke('accounts:setScheduledMessage', id, text),
   removeAccount: (id: string) => ipcRenderer.invoke('accounts:remove', id),
   moveAccount: (id, targetId, after) => ipcRenderer.invoke('accounts:move', id, targetId, after),
   setLayout: (mode: Layout) => ipcRenderer.invoke('layout:set', mode),

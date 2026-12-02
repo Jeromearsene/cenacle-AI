@@ -14,6 +14,16 @@ export type Theme = 'light' | 'dark' | 'system';
 
 export const isTheme = (v: unknown): v is Theme => v === 'light' || v === 'dark' || v === 'system';
 
+/** Longest message that can be scheduled (characters). */
+export const MAX_SCHEDULED_LENGTH = 2000;
+
+/** A message the user wrote for an account, to be sent once, when its usage window ends. */
+export interface ScheduledMessage {
+  text: string;
+  /** The conversation it goes to, or null for a new one. */
+  url: string | null;
+}
+
 export interface Account {
   id: string;
   name: string;
@@ -22,6 +32,11 @@ export interface Account {
   provider: string;
   /** Address of the conversation the account was on, reopened at the next launch. */
   lastUrl?: string;
+  /**
+   * Say hello when a usage window ends, so the next one starts by itself (see
+   * main/auto-greeting.ts). Only for services that can be written to from a hidden page.
+   */
+  autoGreeting?: boolean;
 }
 
 /** `manual`: the order of the accounts as they are (shortcuts follow it). `provider`: grouped by service. */
@@ -68,6 +83,10 @@ export interface PersistedState {
   layoutShortcut: string;
   /** What the usage tracker keeps between launches, by account id (see main/quota.ts). */
   usage: Record<string, SavedUsage>;
+  /** The conversation each account's greeting goes to, by account id (always the same one). */
+  greetingChats: Record<string, string>;
+  /** The message waiting for the end of the usage window of each account, by account id. */
+  scheduled: Record<string, ScheduledMessage>;
 }
 
 /** Position of a cell (header + service view below it), in window pixels. */
@@ -86,6 +105,8 @@ export interface ProviderInfo {
   label: string;
   /** The service's own icon, once known (a data URL). */
   icon?: string;
+  /** Accounts of this service can say hello by themselves (see `Account.autoGreeting`). */
+  autoSend?: true;
 }
 
 /** What the interface receives from the main process. */
@@ -125,6 +146,8 @@ export interface PublicState {
    * account id. An account in `quotas` has the exact time from the page: that one wins.
    */
   sessions: Record<string, QuotaSession>;
+  /** Accounts with a message waiting for the end of their usage window, by account id. */
+  scheduled: Record<string, { text: string; newChat: boolean }>;
 }
 
 /** The outcome of a shortcut capture (see `MultiApi.captureShortcut`), for the shortcut `target`. */
@@ -144,6 +167,13 @@ export interface MultiApi {
   addAccount(providerId: string): Promise<string>;
   selectAccount(id: string): Promise<boolean>;
   renameAccount(id: string, name: string): Promise<boolean>;
+  /** Ticks or unticks the automatic greeting of an account. False when it cannot be done. */
+  setAutoGreeting(id: string, enabled: boolean): Promise<boolean>;
+  /**
+   * Schedules a message for an account, in the conversation its page shows (a new one if it shows
+   * none), or removes it when `text` is null. False when it cannot be done.
+   */
+  setScheduledMessage(id: string, text: string | null): Promise<boolean>;
   removeAccount(id: string): Promise<boolean>;
   /** Moves an account just before (or, with `after`, just after) another one in the list. */
   moveAccount(id: string, targetId: string, after: boolean): Promise<boolean>;

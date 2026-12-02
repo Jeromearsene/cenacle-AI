@@ -18,7 +18,9 @@ import {
   type AccountView,
   type Bounds,
   isTheme,
+  MAX_SCHEDULED_LENGTH,
   type PersistedState,
+  type ScheduledMessage,
 } from '../shared/types';
 import { MAX_URL_LENGTH } from './last-url';
 import { parseProviderIcons } from './provider-icons';
@@ -68,6 +70,8 @@ export function defaultState(): PersistedState {
     sidebarShortcut: DEFAULT_SIDEBAR_SHORTCUT,
     layoutShortcut: DEFAULT_LAYOUT_SHORTCUT,
     usage: {},
+    greetingChats: {},
+    scheduled: {},
   };
 }
 
@@ -87,6 +91,8 @@ function parseAccount(a: unknown): Account | null {
     provider: isProviderId(provider) ? provider : DEFAULT_PROVIDER,
     // Only the shape is checked here: the site it must belong to is checked when it is reopened.
     ...(typeof lastUrl === 'string' && lastUrl.length <= MAX_URL_LENGTH ? { lastUrl } : {}),
+    // state v1 to v6: no "autoGreeting" field, nothing was sent by itself
+    ...(a.autoGreeting === true ? { autoGreeting: true as const } : {}),
   };
 }
 
@@ -137,6 +143,37 @@ export function parseUsage(raw: unknown, accounts: Account[]): Record<string, Sa
   return usage;
 }
 
+/** The conversation of each account's greeting: only accounts that still exist, only the shape. */
+export function parseGreetingChats(raw: unknown, accounts: Account[]): Record<string, string> {
+  if (!isRecord(raw)) return {};
+  const known = new Set(accounts.map((a) => a.id));
+  const chats: Record<string, string> = {};
+  for (const [id, url] of Object.entries(raw)) {
+    if (known.has(id) && typeof url === 'string' && url.length <= MAX_URL_LENGTH) chats[id] = url;
+  }
+  return chats;
+}
+
+/** The messages waiting for a window to end: only accounts that still exist, only the shape. */
+export function parseScheduled(
+  raw: unknown,
+  accounts: Account[]
+): Record<string, ScheduledMessage> {
+  if (!isRecord(raw)) return {};
+  const known = new Set(accounts.map((a) => a.id));
+  const scheduled: Record<string, ScheduledMessage> = {};
+  for (const [id, value] of Object.entries(raw)) {
+    if (!known.has(id) || !isRecord(value)) continue;
+    const { text, url } = value;
+    if (typeof text !== 'string' || text.trim() === '' || text.length > MAX_SCHEDULED_LENGTH) {
+      continue;
+    }
+    if (url !== null && !(typeof url === 'string' && url.length <= MAX_URL_LENGTH)) continue;
+    scheduled[id] = { text, url };
+  }
+  return scheduled;
+}
+
 function parseBounds(b: unknown): Bounds | null {
   if (!isRecord(b)) return null;
   const { x, y, width, height } = b;
@@ -178,6 +215,10 @@ export function parseState(raw: unknown): PersistedState {
     ...parseShortcuts(raw.sidebarShortcut, raw.layoutShortcut),
     // state v1 to v4: no "usage" field
     usage: parseUsage(raw.usage, accounts),
+    // state v1 to v6: no "greetingChats" field
+    greetingChats: parseGreetingChats(raw.greetingChats, accounts),
+    // state v1 to v6: no "scheduled" field
+    scheduled: parseScheduled(raw.scheduled, accounts),
   };
 }
 

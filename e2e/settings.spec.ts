@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { parseState } from '../src/main/state';
 import { addAccount, expect, test } from './fixtures';
 
@@ -65,9 +65,15 @@ test('Tab stays inside the open panel', async ({ launch }) => {
     .getByRole('group', { name: 'Shortcut to switch the layout' })
     .getByRole('button', { name: 'Change' });
   const greeting = panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch');
-  // The wake setting only exists where the Mac can be woken (macOS): it comes after the greeting.
-  const wake = panel.getByTestId('wake-mac');
-  const hasWake = (await wake.count()) > 0;
+  // The wake setting only exists where the Mac can be woken (macOS) and comes after the greeting,
+  // followed by its "remove the permission" button when that permission is already in place.
+  const wakeStops: Locator[] = [];
+  for (const stop of [
+    panel.getByTestId('wake-mac'),
+    panel.getByRole('button', { name: 'Remove the permission' }),
+  ]) {
+    if ((await stop.count()) > 0) wakeStops.push(stop);
+  }
   const close = panel.getByRole('button', { name: 'Close' });
   await expect(languageSystem).toBeFocused();
 
@@ -81,9 +87,9 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   await expect(changeLayout).toBeFocused();
   await sidebar.keyboard.press('Tab');
   await expect(greeting).toBeFocused();
-  if (hasWake) {
+  for (const stop of wakeStops) {
     await sidebar.keyboard.press('Tab');
-    await expect(wake).toBeFocused();
+    await expect(stop).toBeFocused();
   }
   // Wraps to the first stop in the DOM (the close button) instead of leaving the dialog.
   await sidebar.keyboard.press('Tab');
@@ -94,9 +100,9 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   // Same the other way around.
   await sidebar.keyboard.press('Shift+Tab');
   await expect(close).toBeFocused();
-  if (hasWake) {
+  for (const stop of [...wakeStops].reverse()) {
     await sidebar.keyboard.press('Shift+Tab');
-    await expect(wake).toBeFocused();
+    await expect(stop).toBeFocused();
   }
   await sidebar.keyboard.press('Shift+Tab');
   await expect(greeting).toBeFocused();

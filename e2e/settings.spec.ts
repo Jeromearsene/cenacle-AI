@@ -64,7 +64,7 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   const changeLayout = panel
     .getByRole('group', { name: 'Shortcut to switch the layout' })
     .getByRole('button', { name: 'Change' });
-  const greeting = panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch');
+  const greeting = panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
   // The wake setting only exists where the Mac can be woken (macOS) and comes after the greeting,
   // followed by its "remove the permission" button when that permission is already in place.
   const wakeStops: Locator[] = [];
@@ -316,14 +316,14 @@ test('opening Settings hides the service pages, so the dialog covers them too', 
   await expect.poll(() => nativeViewsVisible(app)).toEqual([true, true]);
 });
 
-test.describe('automatic greeting', () => {
+test.describe('automatic relaunch', () => {
   test('is off by default, and each account of a service that can has its own switch', async ({
     launch,
   }) => {
     const { sidebar } = await launch();
     await addAccount(sidebar, 'Claude');
     const panel = await openSettings(sidebar);
-    const switches = panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch');
+    const switches = panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
     await expect(switches).toHaveCount(2);
     await expect(switches.first()).toHaveAttribute('aria-checked', 'false');
     await expect(switches.last()).toHaveAttribute('aria-checked', 'false');
@@ -335,7 +335,7 @@ test.describe('automatic greeting', () => {
     const panel = await openSettings(sidebar);
     // Only the Claude account of the first launch.
     await expect(
-      panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch')
+      panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch')
     ).toHaveCount(1);
   });
 
@@ -345,7 +345,7 @@ test.describe('automatic greeting', () => {
   }) => {
     const first = await launch();
     const panel = await openSettings(first.sidebar);
-    const greeting = panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch');
+    const greeting = panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
     await greeting.focus();
     await first.sidebar.keyboard.press('Space');
     await expect(greeting).toHaveAttribute('aria-checked', 'true');
@@ -358,7 +358,7 @@ test.describe('automatic greeting', () => {
 
     const second = await launch();
     const again = (await openSettings(second.sidebar))
-      .getByRole('group', { name: 'Automatic greeting' })
+      .getByRole('group', { name: 'Automatic relaunch' })
       .getByRole('switch');
     await expect(again).toHaveAttribute('aria-checked', 'true');
     await again.click();

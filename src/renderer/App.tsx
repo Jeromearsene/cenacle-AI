@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { translator } from '../shared/i18n';
 import {
   accountShortcutLabel,
@@ -8,6 +8,8 @@ import {
 import { CellHeaders } from './components/CellHeaders';
 import { GridOverlay } from './components/GridOverlay';
 import { ScheduleDialog } from './components/ScheduleDialog';
+import { type ScheduledActions, ScheduledActionsContext } from './components/ScheduledBadge';
+import { ScheduledMenu } from './components/ScheduledMenu';
 import { Settings } from './components/Settings';
 import { Sidebar } from './components/Sidebar';
 import { SidebarRail } from './components/SidebarRail';
@@ -22,6 +24,9 @@ import {
 } from './use-multi';
 
 const isMac = api.platform === 'darwin';
+
+/** How long a cancelled scheduling can be taken back (ms). */
+const UNDO_MS = 8000;
 
 export function App() {
   const state = useMultiState();
@@ -62,6 +67,27 @@ export function App() {
   // The account a message is being scheduled for, if any (see ScheduleDialog).
   const [scheduleFor, setScheduleFor] = useState<string | null>(null);
   const closeSchedule = useCallback(() => setScheduleFor(null), []);
+  // The menu of a scheduled message (see ScheduledMenu), and the message cancelled last, which
+  // stays easy to take back for a few seconds.
+  const [menu, setMenu] = useState<{ id: string; anchor: HTMLElement } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const [cancelledId, setCancelledId] = useState<string | null>(null);
+  useEffect(() => {
+    if (cancelledId === null) return;
+    const timer = setTimeout(() => setCancelledId(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [cancelledId]);
+  const scheduledActions = useMemo<ScheduledActions>(
+    () => ({
+      openMenu: (id, anchor) => setMenu({ id, anchor }),
+      cancelledId,
+      restore: (id) => {
+        setCancelledId(null);
+        void api.restoreScheduledMessage(id);
+      },
+    }),
+    [cancelledId]
+  );
 
   useEffect(() => {
     if (state) document.title = state.appName;
@@ -97,48 +123,73 @@ export function App() {
 
   return (
     <I18nProvider value={translator(state.locale)}>
-      {state.sidebarMode === 'full' && (
-        <Sidebar
+      <ScheduledActionsContext.Provider value={scheduledActions}>
+        {state.sidebarMode === 'full' && (
+          <Sidebar
+            state={state}
+            isMac={isMac}
+            renamingId={renamingId}
+            setRenamingId={setRenamingId}
+            providerLabel={providerLabel}
+            shortcutOf={shortcutOf}
+            layoutHint={layoutHint}
+            onDragStart={(id, e) => startAccountDrag(id, e, true)}
+            drag={drag}
+            settingsOpen={settingsOpen}
+            onToggleSettings={toggleSettings}
+            onResizeStart={startSidebarDrag}
+            resizing={resizingSidebar}
+          />
+        )}
+        {state.sidebarMode === 'icons' && (
+          <SidebarRail
+            state={state}
+            providerLabel={providerLabel}
+            shortcutOf={shortcutOf}
+            layoutHint={layoutHintRest}
+            onDragStart={(id, e) => startAccountDrag(id, e, true)}
+            drag={drag}
+            settingsOpen={settingsOpen}
+            onToggleSettings={toggleSettings}
+          />
+        )}
+        <CellHeaders
           state={state}
           isMac={isMac}
-          renamingId={renamingId}
-          setRenamingId={setRenamingId}
           providerLabel={providerLabel}
           shortcutOf={shortcutOf}
-          layoutHint={layoutHint}
-          onDragStart={(id, e) => startAccountDrag(id, e, true)}
-          drag={drag}
-          settingsOpen={settingsOpen}
-          onToggleSettings={toggleSettings}
-          onResizeStart={startSidebarDrag}
-          resizing={resizingSidebar}
+          onDragStart={startAccountDrag}
+          onSchedule={setScheduleFor}
         />
-      )}
-      {state.sidebarMode === 'icons' && (
-        <SidebarRail
+        <GridOverlay
           state={state}
-          providerLabel={providerLabel}
-          shortcutOf={shortcutOf}
-          layoutHint={layoutHintRest}
-          onDragStart={(id, e) => startAccountDrag(id, e, true)}
           drag={drag}
-          settingsOpen={settingsOpen}
-          onToggleSettings={toggleSettings}
+          resizing={resizing}
+          onDividerDown={startDividerDrag}
         />
-      )}
-      <CellHeaders
-        state={state}
-        isMac={isMac}
-        providerLabel={providerLabel}
-        shortcutOf={shortcutOf}
-        onDragStart={startAccountDrag}
-        onSchedule={setScheduleFor}
-      />
-      <GridOverlay state={state} drag={drag} resizing={resizing} onDividerDown={startDividerDrag} />
-      <Settings state={state} open={settingsOpen} onClose={closeSettings} />
-      {scheduleFor && (
-        <ScheduleDialog state={state} accountId={scheduleFor} onClose={closeSchedule} />
-      )}
+        <Settings state={state} open={settingsOpen} onClose={closeSettings} />
+        {menu && (
+          <ScheduledMenu
+            state={state}
+            accountId={menu.id}
+            anchor={menu.anchor}
+            onClose={closeMenu}
+            onEdit={() => {
+              setScheduleFor(menu.id);
+              closeMenu();
+            }}
+            onCancel={() => {
+              void api.cancelScheduledMessage(menu.id).then((done) => {
+                if (done) setCancelledId(menu.id);
+              });
+              closeMenu();
+            }}
+          />
+        )}
+        {scheduleFor && (
+          <ScheduleDialog state={state} accountId={scheduleFor} onClose={closeSchedule} />
+        )}
+      </ScheduledActionsContext.Provider>
     </I18nProvider>
   );
 }

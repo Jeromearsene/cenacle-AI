@@ -1,18 +1,79 @@
+import { createContext } from 'preact';
+import { useContext } from 'preact/hooks';
 import { useT } from '../i18n';
 
-/** Tells that a message waits for the end of the usage window of an account. */
-export function ScheduledBadge({ withText = false }: { withText?: boolean }) {
+/** What the marks of a scheduled message can do (provided by the app, see ScheduledMenu). */
+export interface ScheduledActions {
+  /** Opens the menu of an account's scheduled message under the element that was pressed. */
+  openMenu: (accountId: string, anchor: HTMLElement) => void;
+  /** The account whose scheduled message was just cancelled, and can still be restored. */
+  cancelledId: string | null;
+  restore: (accountId: string) => void;
+}
+
+export const ScheduledActionsContext = createContext<ScheduledActions>({
+  openMenu: () => {},
+  cancelledId: null,
+  restore: () => {},
+});
+
+const pill = 'flex-none cursor-pointer whitespace-nowrap rounded-full border-0 px-1.5 text-[11px]';
+const focus = 'focus-visible:outline-2 focus-visible:outline-accent';
+
+/**
+ * The mark of an account: "Scheduled" while a message waits for the end of its usage window, and
+ * for a few seconds after it was cancelled, a way to take that back. Nothing otherwise.
+ */
+export function ScheduledMark({
+  accountId,
+  scheduled,
+  withText = false,
+}: {
+  accountId: string;
+  scheduled: boolean;
+  withText?: boolean;
+}) {
   const t = useT();
-  return (
-    <span
-      role="img"
-      aria-label={t('scheduled.badge')}
-      title={t('scheduled.badgeTitle')}
-      data-testid="scheduled-badge"
-      class="flex-none whitespace-nowrap rounded-full bg-accent/10 px-1.5 text-[11px] font-medium text-accent"
-    >
-      <span aria-hidden="true">◷</span>
-      {withText && <span aria-hidden="true"> {t('scheduled.badge')}</span>}
-    </span>
-  );
+  const actions = useContext(ScheduledActionsContext);
+  if (scheduled) {
+    return (
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-label={t('scheduled.badgeOpen')}
+        title={t('scheduled.badgeTitle')}
+        data-testid="scheduled-badge"
+        class={`${pill} bg-accent/10 font-medium text-accent hover:bg-accent/20 [-webkit-app-region:no-drag] ${focus}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          actions.openMenu(accountId, e.currentTarget);
+        }}
+      >
+        <span aria-hidden="true">◷</span>
+        {withText && <span aria-hidden="true"> {t('scheduled.badge')}</span>}
+        {withText && (
+          <span aria-hidden="true" class="ml-0.5 text-[9px] opacity-80">
+            ▾
+          </span>
+        )}
+      </button>
+    );
+  }
+  if (actions.cancelledId === accountId) {
+    return (
+      <button
+        type="button"
+        aria-label={t('scheduled.undoLabel')}
+        data-testid="scheduled-undo"
+        class={`${pill} bg-hover font-medium text-ink hover:bg-active [-webkit-app-region:no-drag] ${focus}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          actions.restore(accountId);
+        }}
+      >
+        {t('scheduled.undo')}
+      </button>
+    );
+  }
+  return null;
 }

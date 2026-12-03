@@ -1,0 +1,120 @@
+import { useEffect, useRef } from 'preact/hooks';
+import { formatTime } from '../../shared/quota';
+import type { PublicState } from '../../shared/types';
+import { useT } from '../i18n';
+import { hideServiceViews } from '../views-hidden';
+
+/** Width of the menu, and the space kept between it and the edges of the window (px). */
+const MENU_WIDTH = 288;
+const MARGIN = 8;
+
+/**
+ * The menu of a scheduled message, opened from its mark: edit it, or cancel it. Like the dialogs,
+ * it needs the service pages out of the way while it is open (they are native views above this
+ * interface), so the page behind it is blank for as long as it stays open.
+ */
+export function ScheduledMenu({
+  state,
+  accountId,
+  anchor,
+  onClose,
+  onEdit,
+  onCancel,
+}: {
+  state: PublicState;
+  accountId: string;
+  /** The mark that opened it: the menu hangs under it, and gets the focus back when it closes. */
+  anchor: HTMLElement;
+  onClose: () => void;
+  onEdit: () => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  const menu = useRef<HTMLDivElement>(null);
+  const message = state.scheduled[accountId];
+
+  useEffect(() => hideServiceViews(), []);
+  useEffect(() => {
+    menu.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus();
+  }, []);
+  // Gone with its message (it was sent, or removed from elsewhere): nothing left to show.
+  useEffect(() => {
+    if (!message) onClose();
+  }, [message, onClose]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'Tab') {
+        // Tab leaves the menu, as in a native one; the focus goes back where it was.
+        e.preventDefault();
+        onClose();
+        if (anchor.isConnected) anchor.focus();
+        return;
+      }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])];
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      items[(at + step + items.length) % items.length]?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [anchor, onClose]);
+
+  if (!message) return null;
+  const endsAt = state.quotas[accountId]?.resetsAt ?? state.sessions[accountId]?.resetsAt;
+  const box = anchor.getBoundingClientRect();
+  const left = Math.max(
+    MARGIN,
+    Math.min(box.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - MARGIN)
+  );
+  const item =
+    'flex h-[34px] w-full cursor-pointer items-center gap-2.5 rounded-[7px] border-0 bg-transparent px-2.5 text-left text-[13px] text-ink hover:bg-hover focus-visible:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent';
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the backdrop only closes the menu; the keyboard closes it with Escape
+    <div
+      data-testid="scheduled-menu-backdrop"
+      class="fixed inset-0 z-50"
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={menu}
+        role="menu"
+        aria-label={t('scheduled.edit')}
+        class="absolute rounded-[10px] border border-line bg-bg p-1.5 shadow-2xl"
+        style={{ top: `${box.bottom + 6}px`, left: `${left}px`, width: `${MENU_WIDTH}px` }}
+      >
+        <div class="mb-1.5 border-line border-b px-2.5 pt-2 pb-2.5">
+          <p class="m-0 mb-1 text-[11px] text-muted">
+            {endsAt === undefined
+              ? t('scheduled.menuNext')
+              : t('scheduled.menuAt', { time: formatTime(endsAt, state.locale) })}
+          </p>
+          <p
+            data-testid="scheduled-menu-text"
+            class="m-0 line-clamp-2 break-words text-[13px] text-ink leading-snug"
+          >
+            {message.text}
+          </p>
+          <p class="m-0 mt-1.5 text-[11px] text-muted leading-snug">
+            {t(message.newChat ? 'scheduled.targetNewChat' : 'scheduled.targetChat')}
+          </p>
+        </div>
+        <button type="button" role="menuitem" class={item} onClick={onEdit}>
+          <span aria-hidden="true" class="w-4 text-center text-muted">
+            ✎
+          </span>
+          {t('scheduled.modify')}
+        </button>
+        <button type="button" role="menuitem" class={`${item} text-danger`} onClick={onCancel}>
+          <span aria-hidden="true" class="w-4 text-center">
+            ✕
+          </span>
+          {t('scheduled.cancelSchedule')}
+        </button>
+      </div>
+    </div>
+  );
+}

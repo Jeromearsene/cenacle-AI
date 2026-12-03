@@ -14,7 +14,7 @@ import {
   toneClasses,
 } from './Quota';
 import { RenameInput } from './RenameInput';
-import { ScheduledBadge } from './ScheduledBadge';
+import { ScheduledMark } from './ScheduledBadge';
 
 interface Props {
   account: Account;
@@ -152,7 +152,7 @@ export function AccountItem({
             >
               {account.name}
             </span>
-            {scheduled && <ScheduledBadge />}
+            <ScheduledMark accountId={account.id} scheduled={scheduled === true} />
             {unread && (
               <span
                 role="img"

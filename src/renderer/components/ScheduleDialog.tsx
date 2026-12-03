@@ -3,6 +3,7 @@ import { formatTime } from '../../shared/quota';
 import { MAX_SCHEDULED_LENGTH, type PublicState } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
+import { hideServiceViews } from '../views-hidden';
 
 /**
  * The dialog that schedules a message for an account: written now, sent once when its usage
@@ -27,10 +28,7 @@ export function ScheduleDialog({
 
   // The service pages are native views above this interface: they step aside while it is open
   // (the same way as for the settings, see Settings.tsx).
-  useEffect(() => {
-    void api.setSettingsOpen(true);
-    return () => void api.setSettingsOpen(false);
-  }, []);
+  useEffect(() => hideServiceViews(), []);
   useEffect(() => field.current?.focus(), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

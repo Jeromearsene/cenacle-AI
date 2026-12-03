@@ -5,7 +5,7 @@ import { api } from '../use-multi';
 import { useNow } from '../use-now';
 import { useRecentChange } from '../use-recent-change';
 import { IconButton } from './IconButton';
-import { GripIcon, SidebarIcon } from './icons';
+import { GripIcon, RelaunchIcon, SidebarIcon } from './icons';
 import {
   QuotaBar,
   QuotaPill,
@@ -31,6 +31,9 @@ interface Props {
 /** How long the frame keeps its transition after the focus changed: a little more than the
  * duration set in styles.css, so a render that comes in the middle of it does not cut it short. */
 const FOCUS_SWITCH_MS = 250;
+
+/** Below this width (px) a header keeps the icon of the relaunch and drops its word. */
+const NARROW_CELL = 360;
 
 /** A header above each cell; the service views are placed by the main process. */
 export function CellHeaders({
@@ -178,6 +181,35 @@ export function CellHeaders({
                 {providerLabel(acc.provider)}
               </span>
             )}
+            {canSchedule.has(acc.provider) &&
+              (acc.autoGreeting ? (
+                <button
+                  type="button"
+                  title={t('relaunch.turnOff')}
+                  aria-label={t('relaunch.turnOff')}
+                  aria-pressed="true"
+                  data-testid="relaunch-toggle"
+                  class="relaunch flex h-5 flex-none cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-accent/10 px-1.5 text-[11px] font-medium text-accent [-webkit-app-region:no-drag] hover:bg-accent/20 focus-visible:outline-2 focus-visible:outline-accent"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void api.setAutoGreeting(acc.id, false);
+                  }}
+                >
+                  <RelaunchIcon size={13} />
+                  {/* With a scheduled message too, or in a narrow cell, the icon alone is enough. */}
+                  {!(acc.id in state.scheduled) && r.width >= NARROW_CELL && (
+                    <span aria-hidden="true">{t('relaunch.label')}</span>
+                  )}
+                </button>
+              ) : (
+                <IconButton
+                  label={t('relaunch.turnOn')}
+                  glyph={<RelaunchIcon />}
+                  pressed={false}
+                  testId="relaunch-toggle"
+                  onClick={() => void api.setAutoGreeting(acc.id, true)}
+                />
+              ))}
             {canSchedule.has(acc.provider) && (
               <IconButton
                 label={t(state.scheduled[acc.id] ? 'scheduled.edit' : 'scheduled.open')}

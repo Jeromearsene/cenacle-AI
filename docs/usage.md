@@ -57,6 +57,7 @@ The banner is recognized by what it says (a short text that names a limit and gi
 
 A usage window starts with your first message, so a limit that comes back at 3 p.m. only starts counting again when you next write. To have the next window start by itself, tick **⚙ Settings → Automatic relaunch** for a Claude account: as soon as its quota resets, Cénacle sends a short message ("Hello") in that account to start the count again, and sends a notification with the time the new window ends.
 
+- Each account that has it on shows a **ring-and-play icon** in the sidebar, and a **Relaunch** button in its header (a quiet icon while it is off). Click that button, or the one that appears when you hover the account in the sidebar, to turn it on or off without opening Settings; Settings shows the same switch.
 - It is **always the same conversation**, reused each time so that no new one is created for every window. A new one is started (and then reused) only if the old one was deleted or can no longer take messages.
 - It is written from a hidden page that uses the account's own session, exactly as you would write it: no API, no replay of requests.
 - When the computer was asleep at the end of the window, the relaunch goes out as soon as it wakes. A window that ended while Cénacle was **closed** is not relaunched: the next window then starts with your own message.

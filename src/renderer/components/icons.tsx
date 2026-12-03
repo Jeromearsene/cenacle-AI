@@ -108,6 +108,24 @@ export const SystemIcon = () => (
   </Icon>
 );
 
+/** A ring with a "play" inside: the next usage window is started again by itself. */
+export const RelaunchIcon = ({ size = 14 }: { size?: number }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <circle cx="8" cy="8" r="6" />
+    <path d="M6.9 5.7v4.6l3.7-2.3z" fill="currentColor" stroke="none" />
+  </svg>
+);
+
 /** A sun: the light theme. */
 export const SunIcon = () => (
   <Icon size={14}>

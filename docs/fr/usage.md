@@ -56,6 +56,7 @@ Le bandeau est reconnu à ce qu'il dit (un court texte qui nomme une limite et d
 
 Une fenêtre d'utilisation démarre à ton premier message : une limite qui revient à 15 h ne recommence à compter que quand tu écris de nouveau. Pour que la fenêtre suivante démarre toute seule, coche **⚙ Paramètres → Relance automatique** pour un compte Claude : dès que son quota est réinitialisé, Cénacle envoie un court message (« Bonjour ») dans ce compte pour relancer le décompte, et envoie une notification avec l'heure de fin de la nouvelle fenêtre.
 
+- Chaque compte qui l'a activée affiche une **icône cercle et lecture** dans la barre latérale, et un bouton **Relance** dans son en-tête (une icône discrète tant qu'elle est coupée). Un clic sur ce bouton, ou sur celui qui apparaît au survol du compte dans la barre latérale, l'active ou la coupe sans ouvrir les Paramètres ; les Paramètres montrent le même interrupteur.
 - C'est **toujours la même conversation**, réutilisée à chaque fois pour ne pas en créer une nouvelle à chaque fenêtre. Une nouvelle n'est ouverte (puis réutilisée) que si l'ancienne a été supprimée ou n'accepte plus de messages.
 - Le message est écrit depuis une page cachée qui utilise la session du compte, exactement comme tu l'écrirais : pas d'API, pas de rejeu de requêtes.
 - Si l'ordinateur était en veille à la fin de la fenêtre, la relance part dès son réveil. Une fenêtre terminée pendant que Cénacle était **fermé** n'est pas relancée : la fenêtre suivante démarre alors à ton propre message.

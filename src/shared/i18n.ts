@@ -133,6 +133,11 @@ const en = {
   'settings.wakeCancelled': 'The password prompt was closed: the Mac will not be woken.',
   'settings.wakeFailed': 'The permission could not be put in place.',
   'settings.wakeRemove': 'Remove the permission',
+  'relaunch.label': 'Relaunch',
+  'relaunch.turnOn': 'Turn on automatic relaunch',
+  'relaunch.turnOff':
+    'Automatic relaunch is on. As soon as the quota resets, a short message starts the count again. Click to turn it off',
+  'relaunch.mark': 'Automatic relaunch is on',
   'settings.autoGreeting': 'Automatic relaunch',
   'settings.autoGreetingLabel': 'Relaunch when the quota resets',
   'settings.autoGreetingHint':
@@ -382,6 +387,11 @@ const fr: Record<MessageKey, string> = {
     'La demande de mot de passe a été fermée : le Mac ne sera pas réveillé.',
   'settings.wakeFailed': 'L’autorisation n’a pas pu être mise en place.',
   'settings.wakeRemove': 'Retirer l’autorisation',
+  'relaunch.label': 'Relance',
+  'relaunch.turnOn': 'Activer la relance automatique',
+  'relaunch.turnOff':
+    'Relance automatique activée. Dès que le quota est réinitialisé, un court message relance le décompte. Cliquer pour la désactiver',
+  'relaunch.mark': 'Relance automatique activée',
   'settings.autoGreeting': 'Relance automatique',
   'settings.autoGreetingLabel': 'Relancer à la réinitialisation du quota',
   'settings.autoGreetingHint':

@@ -134,6 +134,39 @@
   }
 }
 
+/* Focus in grid mode: the frame around the focused cell and the tint of its header ease from one
+   cell to the next. The frame only has its transition for a change of focus (`data-switching`,
+   see CellHeaders.tsx): while the cells themselves move, it must follow them without a delay. */
+:root {
+  --focus-transition: 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.focus-frame {
+  outline-style: solid;
+}
+
+.focus-frame[data-switching="true"] {
+  transition:
+    left var(--focus-transition),
+    top var(--focus-transition),
+    width var(--focus-transition),
+    height var(--focus-transition),
+    outline-color var(--focus-transition);
+}
+
+.cell-head {
+  transition:
+    background-color var(--focus-transition),
+    box-shadow var(--focus-transition);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-frame[data-switching="true"],
+  .cell-head {
+    transition: none;
+  }
+}
+
 /* A usage window whose end is deduced (the first message after a reset), not read from the page:
    its bar is hatched instead of plain, so it reads as an estimate next to an exact one. */
 .quota-hatch {

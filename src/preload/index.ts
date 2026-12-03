@@ -11,6 +11,12 @@ const api: MultiApi = {
   addAccount: (providerId: string) => ipcRenderer.invoke('accounts:add', providerId),
   selectAccount: (id: string) => ipcRenderer.invoke('accounts:select', id),
   renameAccount: (id: string, name: string) => ipcRenderer.invoke('accounts:rename', id, name),
+  setAutoGreeting: (id: string, enabled: boolean) =>
+    ipcRenderer.invoke('accounts:setAutoGreeting', id, enabled),
+  setScheduledMessage: (id: string, text: string | null) =>
+    ipcRenderer.invoke('accounts:setScheduledMessage', id, text),
+  setWakeMac: (enabled: boolean) => ipcRenderer.invoke('wake:set', enabled),
+  removeWakePermission: () => ipcRenderer.invoke('wake:removePermission'),
   removeAccount: (id: string) => ipcRenderer.invoke('accounts:remove', id),
   moveAccount: (id, targetId, after) => ipcRenderer.invoke('accounts:move', id, targetId, after),
   setLayout: (mode: Layout) => ipcRenderer.invoke('layout:set', mode),
@@ -27,8 +33,9 @@ const api: MultiApi = {
   setSettingsOpen: (open: boolean) => ipcRenderer.invoke('settings:setOpen', open),
   setSidebarMode: (mode) => ipcRenderer.invoke('sidebar:setMode', mode),
   cycleSidebarMode: () => ipcRenderer.invoke('sidebar:cycle'),
-  captureSidebarShortcut: (active) => ipcRenderer.invoke('settings:captureShortcut', active),
-  resetSidebarShortcut: () => ipcRenderer.invoke('settings:resetShortcut'),
+  captureShortcut: (target, active) =>
+    ipcRenderer.invoke('settings:captureShortcut', target, active),
+  resetShortcut: (target) => ipcRenderer.invoke('settings:resetShortcut', target),
   onShortcutCapture: (cb) => {
     const listener = (_event: unknown, result: ShortcutCapture) => cb(result);
     ipcRenderer.on('shortcut-capture', listener);

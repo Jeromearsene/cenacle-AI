@@ -10,12 +10,31 @@ export function accountShortcutLabel(index: number, isMac: boolean): string | nu
   return `${isMac ? '⌘' : 'Ctrl+'}${index + 1}`;
 }
 
-// Shortcut that switches the sidebar mode. It is an Electron accelerator ("CmdOrCtrl+Shift+B"),
-// chosen by the user in the settings and applied through the application menu, so it works
-// whichever page has the focus. Modifiers are always written in the same order (see
+// Two shortcuts can be changed by the user: the one that switches the sidebar mode and the one
+// that switches the layout (single account or grid). Each is an Electron accelerator
+// ("CmdOrCtrl+Shift+B"), chosen in the settings and applied through the application menu, so it
+// works whichever page has the focus. Modifiers are always written in the same order (see
 // `MODIFIER_ORDER`), so that two spellings of one shortcut are the same string.
 
 export const DEFAULT_SIDEBAR_SHORTCUT = 'CmdOrCtrl+Shift+B';
+export const DEFAULT_LAYOUT_SHORTCUT = 'CmdOrCtrl+Shift+L';
+
+/** The shortcuts the user can change. */
+export type ShortcutTarget = 'sidebar' | 'layout';
+
+export const SHORTCUT_TARGETS: readonly ShortcutTarget[] = ['sidebar', 'layout'];
+
+export const DEFAULT_SHORTCUTS: Record<ShortcutTarget, string> = {
+  sidebar: DEFAULT_SIDEBAR_SHORTCUT,
+  layout: DEFAULT_LAYOUT_SHORTCUT,
+};
+
+export const isShortcutTarget = (v: unknown): v is ShortcutTarget =>
+  typeof v === 'string' && (SHORTCUT_TARGETS as readonly string[]).includes(v);
+
+/** The other changeable shortcut: two shortcuts may never be the same. */
+export const otherShortcutTarget = (target: ShortcutTarget): ShortcutTarget =>
+  target === 'sidebar' ? 'layout' : 'sidebar';
 
 /** `CmdOrCtrl` is ⌘ on macOS, Ctrl elsewhere; `Ctrl` is the Control key (macOS only). */
 const MODIFIER_ORDER = ['CmdOrCtrl', 'Ctrl', 'Alt', 'Shift'] as const;
@@ -81,7 +100,6 @@ export function reservedAccelerators(isMac: boolean): ReadonlySet<string> {
     ...Array.from({ length: MAX_ACCOUNT_SHORTCUTS }, (_, i) => `CmdOrCtrl+${i + 1}`),
     'CmdOrCtrl+,',
     'CmdOrCtrl+R',
-    'CmdOrCtrl+Shift+L',
     'CmdOrCtrl+Shift+F',
     'CmdOrCtrl+Plus',
     'CmdOrCtrl+=',
@@ -187,4 +205,14 @@ export function formatAccelerator(accelerator: string, isMac: boolean): string {
   const all = [...parts.modifiers, parts.key];
   if (isMac) return all.map((p) => MAC_SYMBOLS[p] ?? p).join('');
   return all.map((p) => (p === 'CmdOrCtrl' ? 'Ctrl' : p === 'Plus' ? '+' : p)).join('+');
+}
+
+/**
+ * What is left to press once ⌘ / Ctrl is held: "⇧L" for `CmdOrCtrl+Shift+L`. A shortcut that does
+ * not start with that key is written whole, since holding ⌘ / Ctrl would not be part of it.
+ */
+export function formatAcceleratorRest(accelerator: string, isMac: boolean): string {
+  const parts = splitAccelerator(accelerator);
+  if (!parts || parts.modifiers[0] !== 'CmdOrCtrl') return formatAccelerator(accelerator, isMac);
+  return formatAccelerator([...parts.modifiers.slice(1), parts.key].join('+'), isMac);
 }

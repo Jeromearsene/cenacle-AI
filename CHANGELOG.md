@@ -1,5 +1,45 @@
 # cenacle-ai
 
+## 0.15.0
+
+### Minor Changes
+
+- [#110](https://github.com/Jeromearsene/cenacle-AI/pull/110) [`3c66acb`](https://github.com/Jeromearsene/cenacle-AI/commit/3c66acba0ecf3122d275591ab446dd6bebd349f8) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Add an optional, experimental setting to wake the Mac from sleep at the end of a usage window (Settings → Wake the Mac, macOS only), so that a scheduled message or a greeting goes out while the Mac sleeps. It asks for the administrator password once to add a sudo rule that only allows scheduling and cancelling a `pmset` wake named "Cenacle", keeps the Mac awake until the message is out, and cancels the wake when the app quits.
+
+### Patch Changes
+
+- [#111](https://github.com/Jeromearsene/cenacle-AI/pull/111) [`9ac3e2c`](https://github.com/Jeromearsene/cenacle-AI/commit/9ac3e2c5f8ce9356d1fb86eec41f0a8fd822b4d2) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Fix the "Schedule" button of the scheduled message dialog, which was nearly invisible: its accent background lost against the transparent one of the other buttons.
+
+- [#102](https://github.com/Jeromearsene/cenacle-AI/pull/102) [`01188d9`](https://github.com/Jeromearsene/cenacle-AI/commit/01188d93500682808c46ea888fc437d204306d09) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Fix the account you selected being replaced by another one when that account's page was still loading for the first time.
+
+## 0.14.0
+
+### Minor Changes
+
+- [#106](https://github.com/Jeromearsene/cenacle-AI/pull/106) [`3e43eeb`](https://github.com/Jeromearsene/cenacle-AI/commit/3e43eebc0f8b013ef7285fe97b38299ae81d1959) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Add an automatic greeting for Claude accounts (Settings → Automatic greeting). When the usage window of a ticked account ends, Cénacle says hello from a hidden page of that account, always in the same conversation, which starts the next window without waiting for you. It is sent as soon as the computer wakes if it was asleep, and a notification tells the time the new window ends (or why the greeting could not be sent).
+
+- [#108](https://github.com/Jeromearsene/cenacle-AI/pull/108) [`408caee`](https://github.com/Jeromearsene/cenacle-AI/commit/408caee0903bc1b176235d1ed82c21f480469623) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Add scheduled messages for Claude accounts: the ◷ button in the header of an account writes a message that is sent once, in the conversation the page shows (or a new one), when the account's usage window ends, which also starts the next window. It goes before the automatic greeting, is caught up with at launch if the window ended while the app was closed, and stays scheduled when it cannot be sent.
+
+### Patch Changes
+
+- [#105](https://github.com/Jeromearsene/cenacle-AI/pull/105) [`49f1d44`](https://github.com/Jeromearsene/cenacle-AI/commit/49f1d44de8497f2bea2d6c6408c95334e772cab1) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Add a development tool (View → Development → Send test message, left out of packaged builds) that sends a message in a new conversation of an account from a window nobody sees, and tells which step worked (page loaded, signed in, message box found, text typed, reply started), to check on the real service the way an automatic message will be sent.
+
+- [#103](https://github.com/Jeromearsene/cenacle-AI/pull/103) [`ea1e7aa`](https://github.com/Jeromearsene/cenacle-AI/commit/ea1e7aa07a1e78335f3193729633e07e3078f6b5) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - When the computer wakes from sleep, a usage limit that came back meanwhile is noticed right away: the "usage limit is back" notification and the sidebar no longer wait for a timer that the sleep left late.
+
+## 0.13.0
+
+### Minor Changes
+
+- [#93](https://github.com/Jeromearsene/cenacle-AI/pull/93) [`087e56f`](https://github.com/Jeromearsene/cenacle-AI/commit/087e56f7e6cb663281a08bee28cc40328098def1) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - In grid mode, the focused cell is now easier to spot: a thin frame in the color of its account surrounds it and slides to the next cell when the focus changes, and its header is tinted and bold.
+
+- [#91](https://github.com/Jeromearsene/cenacle-AI/pull/91) [`27bf616`](https://github.com/Jeromearsene/cenacle-AI/commit/27bf61626c94b08af980645b81a0413418b6e882) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The shortcut that switches between a single account and the grid (⌘⇧L / Ctrl+Shift+L by default) is now shown next to the layout switch while ⌘ / Ctrl is held, like the account numbers, and can be changed in Settings.
+
+## 0.12.0
+
+### Minor Changes
+
+- [#87](https://github.com/Jeromearsene/cenacle-AI/pull/87) [`8fc6b41`](https://github.com/Jeromearsene/cenacle-AI/commit/8fc6b41792e1243a4860debc83c6c9159a2462cd) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The sidebar now has three modes: full, a narrow rail of icons, or hidden. A shortcut (⌘⇧B / Ctrl+Shift+B by default, changeable in Settings) switches between them, as do the buttons in the sidebar and top bar, View → Sidebar, and Settings. The mode is kept between launches.
+
 ## 0.11.2
 
 ### Patch Changes

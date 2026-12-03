@@ -1,7 +1,9 @@
+import { FOCUS_FRAME } from '../../shared/grid';
 import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { useNow } from '../use-now';
+import { useRecentChange } from '../use-recent-change';
 import { IconButton } from './IconButton';
 import { GripIcon, SidebarIcon } from './icons';
 import {
@@ -13,6 +15,7 @@ import {
   sessionTooltip,
   toneClasses,
 } from './Quota';
+import { ScheduledBadge } from './ScheduledBadge';
 
 interface Props {
   state: PublicState;
@@ -21,20 +24,55 @@ interface Props {
   shortcutOf: (id: string) => string | null;
   /** A press on the grip of a header: the start of a drag. */
   onDragStart: (id: string, event: PointerEvent) => void;
+  /** The button that schedules a message for an account. */
+  onSchedule: (id: string) => void;
 }
 
+/** How long the frame keeps its transition after the focus changed: a little more than the
+ * duration set in styles.css, so a render that comes in the middle of it does not cut it short. */
+const FOCUS_SWITCH_MS = 250;
+
 /** A header above each cell; the service views are placed by the main process. */
-export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragStart }: Props) {
+export function CellHeaders({
+  state,
+  isMac,
+  providerLabel,
+  shortcutOf,
+  onDragStart,
+  onSchedule,
+}: Props) {
   const t = useT();
   const now = useNow(
     30_000,
     Object.keys(state.quotas).length > 0 || Object.keys(state.sessions).length > 0
   );
   const grid = state.layout === 'grid';
+  // Services whose accounts can send a message by themselves.
+  const canSchedule = new Set(state.providers.filter((p) => p.autoSend).map((p) => p.id));
   // With a single cell there is nothing to rearrange and the last one cannot be removed.
   const editable = grid && state.rects.length > 1;
+  // The frame around the focused cell: with a single cell there is no other to tell it from.
+  const focused = editable ? state.rects.find((r) => r.id === state.activeId) : undefined;
+  const frameColor = focused ? state.accounts.find((a) => a.id === focused.id)?.color : undefined;
+  const switching = useRecentChange(state.activeId, FOCUS_SWITCH_MS);
   return (
     <div class="pointer-events-none absolute inset-0">
+      {focused && frameColor && (
+        // One element for the whole grid: when the focus moves, it slides to the next cell.
+        // It is drawn just outside the cell (an outline), in the margin the grid keeps free.
+        <div
+          class="focus-frame absolute"
+          data-switching={switching}
+          style={{
+            left: `${focused.x}px`,
+            top: `${focused.y}px`,
+            width: `${focused.width}px`,
+            height: `${focused.height}px`,
+            outlineWidth: `${FOCUS_FRAME}px`,
+            outlineColor: frameColor,
+          }}
+        />
+      )}
       {state.rects.map((r) => {
         const acc = state.accounts.find((a) => a.id === r.id);
         if (!acc) return null;
@@ -42,14 +80,19 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
         const quota = state.quotas[acc.id];
         // The exact time from the page wins over the deduced one.
         const session = quota ? undefined : state.sessions[acc.id];
+        // The line under the header of the focused cell and the usage bar share the same edge and
+        // blur into each other. With a bar, the frame, the tint and the bold name are enough: the
+        // line goes, and the bar keeps its usual place.
+        const focusLine = current && !quota && !session;
         // On macOS the top row of headers is the title bar: it moves the window, so only the grip
-        // starts a drag there. Everywhere else the whole header does.
-        const titleBar = isMac && r.y === 0;
+        // starts a drag there. Everywhere else the whole header does. In grid mode the top row
+        // starts below the margin kept for the frame, hence `<=`.
+        const titleBar = isMac && r.y <= FOCUS_FRAME;
         const windowDrag = titleBar ? '[-webkit-app-region:drag]' : '';
         const headerDrag = editable && !titleBar;
         // With the sidebar hidden the top left cell starts at the window's edge: it holds the
         // button that brings the sidebar back, and on macOS it leaves room for the window buttons.
-        const corner = state.sidebarMode === 'hidden' && r.x === 0 && r.y === 0;
+        const corner = state.sidebarMode === 'hidden' && r.x <= FOCUS_FRAME && r.y <= FOCUS_FRAME;
         const windowButtons = corner && isMac && !state.fullscreen;
         return (
           <div
@@ -70,7 +113,10 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
               top: `${r.y}px`,
               width: `${r.width}px`,
               height: `${r.headerH}px`,
-              boxShadow: current ? `inset 0 -2px 0 ${acc.color}` : undefined,
+              boxShadow: focusLine ? `inset 0 -2px 0 ${acc.color}` : undefined,
+              backgroundColor: current
+                ? `color-mix(in srgb, ${acc.color} 8%, var(--color-bg))`
+                : undefined,
               paddingLeft: windowButtons ? '84px' : undefined,
             }}
           >
@@ -105,7 +151,10 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
               class="dot size-[9px] flex-none rounded-full"
               style={{ backgroundColor: acc.color }}
             />
-            <span class="name min-w-0 flex-1 truncate font-medium">{acc.name}</span>
+            <span class={`name min-w-0 flex-1 truncate ${current ? 'font-bold' : 'font-medium'}`}>
+              {acc.name}
+            </span>
+            {state.scheduled[acc.id] && <ScheduledBadge withText />}
             {state.unread.includes(acc.id) && (
               <span
                 role="img"
@@ -129,6 +178,13 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
                 {providerLabel(acc.provider)}
               </span>
             )}
+            {canSchedule.has(acc.provider) && (
+              <IconButton
+                label={t(state.scheduled[acc.id] ? 'scheduled.edit' : 'scheduled.open')}
+                glyph="◷"
+                onClick={() => onSchedule(acc.id)}
+              />
+            )}
             <IconButton
               label={t('cell.reload')}
               glyph="↻"
@@ -145,14 +201,14 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
               <SessionBar
                 session={session}
                 now={now}
-                class={`pointer-events-none absolute right-0 left-0 rounded-none ${current ? 'bottom-[2px] h-[2px]' : 'bottom-0 h-[3px]'}`}
+                class="pointer-events-none absolute right-0 bottom-0 left-0 h-[3px] rounded-none"
               />
             )}
             {quota && (
               <QuotaBar
                 info={quota}
                 now={now}
-                class={`pointer-events-none absolute right-0 left-0 rounded-none ${current ? 'bottom-[2px] h-[2px]' : 'bottom-0 h-[3px]'}`}
+                class="pointer-events-none absolute right-0 bottom-0 left-0 h-[3px] rounded-none"
               />
             )}
           </div>

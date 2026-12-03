@@ -22,6 +22,8 @@ yarn start      # run the built app
 
 The project uses Yarn 4 (4.18.1) with `nodeLinker: node-modules` in `.yarnrc.yml`: Electron does not work with Plug'n'Play.
 
+Run from source, the app shows a different icon (the mark with a "DEV" pill) in the Dock, the taskbar and the window switcher, so you can tell it from an installed Cénacle. Packaged builds (`yarn dist`, `yarn dist:dir`) keep the real icon.
+
 **Pinned versions**
 
 - With [Volta](https://volta.sh): the `volta` key in `package.json` pins Node (22.23.5) and Yarn (4.18.1).
@@ -49,7 +51,7 @@ yarn test:scripts # tests of the scripts/ folder (the Homebrew cask updater)
 
 The tests drive the Electron app with Playwright against a fake local service (the `MULTI_TEST_URL` variable, ignored in a packaged app): no network access, no real account. They cover adding and renaming an account, the grid layout (dragging, removing, resizing), cookie and storage isolation between accounts, the browser identifier of each service, persistence after a restart, and the right-click context menu. On Linux without a display: `xvfb-run -a yarn test:e2e` (the tests add `--no-sandbox` by themselves when running as root or in CI). On Linux, if Electron stops at startup with a "SUID sandbox helper" error (common on recent Ubuntu), run `yarn dev --no-sandbox`.
 
-**Continuous integration** (`.github/workflows/ci.yml`) runs on every push to `main` and on every pull request: lint and format, type check and build on Linux, then the end-to-end tests on macOS, Linux and Windows. Dependabot proposes weekly dependency updates. A second workflow (`.github/workflows/cask.yml`) runs when the Homebrew cask changes: on Apple Silicon and Intel runners it taps the repository, runs `brew style` and `brew audit`, installs the app, checks its version, architecture, signature and quarantine flag, launches it, then uninstalls it with `--zap`.
+**Continuous integration** (`.github/workflows/ci.yml`) runs on every push to `main` and on every pull request: lint and format, type check and build on Linux, and the end-to-end tests on macOS, Linux and Windows at the same time, the suite of each system being split across two machines (`yarn test:e2e --shard=1/2` runs the first half locally). Dependabot proposes weekly dependency updates. A second workflow (`.github/workflows/cask.yml`) runs when the Homebrew cask changes: on Apple Silicon and Intel runners it taps the repository, runs `brew style` and `brew audit`, installs the app, checks its version, architecture, signature and quarantine flag, launches it, then uninstalls it with `--zap`.
 
 **Releases and changelog** use [Changesets](https://github.com/changesets/changesets). A change that users can notice comes with a changeset (`yarn changeset`, one line describing it). Once merged on `main`, a bot keeps a "Version packages" pull request up to date; merging it bumps the version, updates `CHANGELOG.md`, tags the release and builds the installers for the three systems (`.github/workflows/release.yml`). The app checks for updates on startup when packaged (`src/main/updater.ts`).
 
@@ -70,7 +72,7 @@ src/shared/metrics.ts             memory / CPU per account from the process list
 src/main/quota.ts                 usage-limit state per account, reset timers
 src/shared/types.ts               types shared by the three
 src/renderer/                     Preact + Tailwind interface (sidebar, cell headers, grid overlay)
-resources/                        app icon (SVG source, PNG, ICO, ICNS)
+resources/                        app icon (SVG source, PNG, ICO, ICNS) and its dev variant (icon-dev.*, icon-mac-dev.png)
 e2e/                              Playwright tests
 Casks/cenacle.rb                  Homebrew cask (this repository is its own tap)
 scripts/homebrew/                 updates the cask after a release, with its tests

@@ -5,6 +5,7 @@ import type { Locale } from './i18n';
 import type { ResourceUsage } from './metrics';
 import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
 import type { SearchResultEvent, SearchTarget } from './search';
+import type { ShortcutTarget } from './shortcuts';
 import type { SidebarMode } from './sidebar';
 
 export type Layout = 'single' | 'grid';
@@ -14,6 +15,19 @@ export type Theme = 'light' | 'dark' | 'system';
 
 export const isTheme = (v: unknown): v is Theme => v === 'light' || v === 'dark' || v === 'system';
 
+/** How turning the wake on went: done, the password prompt was closed, or it did not work. */
+export type WakeOutcome = 'ok' | 'cancelled' | 'failed';
+
+/** Longest message that can be scheduled (characters). */
+export const MAX_SCHEDULED_LENGTH = 2000;
+
+/** A message the user wrote for an account, to be sent once, when its usage window ends. */
+export interface ScheduledMessage {
+  text: string;
+  /** The conversation it goes to, or null for a new one. */
+  url: string | null;
+}
+
 export interface Account {
   id: string;
   name: string;
@@ -22,6 +36,11 @@ export interface Account {
   provider: string;
   /** Address of the conversation the account was on, reopened at the next launch. */
   lastUrl?: string;
+  /**
+   * Say hello when a usage window ends, so the next one starts by itself (see
+   * main/auto-greeting.ts). Only for services that can be written to from a hidden page.
+   */
+  autoGreeting?: boolean;
 }
 
 /** `manual`: the order of the accounts as they are (shortcuts follow it). `provider`: grouped by service. */
@@ -64,8 +83,16 @@ export interface PersistedState {
   sidebarMode: SidebarMode;
   /** Accelerator that switches the sidebar mode (see shared/shortcuts.ts). */
   sidebarShortcut: string;
+  /** Accelerator that switches between a single account and the grid. */
+  layoutShortcut: string;
   /** What the usage tracker keeps between launches, by account id (see main/quota.ts). */
   usage: Record<string, SavedUsage>;
+  /** The conversation each account's greeting goes to, by account id (always the same one). */
+  greetingChats: Record<string, string>;
+  /** The message waiting for the end of the usage window of each account, by account id. */
+  scheduled: Record<string, ScheduledMessage>;
+  /** Wake the Mac from sleep for the end of a usage window (see main/wake.ts). */
+  wakeMac: boolean;
 }
 
 /** Position of a cell (header + service view below it), in window pixels. */
@@ -84,6 +111,8 @@ export interface ProviderInfo {
   label: string;
   /** The service's own icon, once known (a data URL). */
   icon?: string;
+  /** Accounts of this service can say hello by themselves (see `Account.autoGreeting`). */
+  autoSend?: true;
 }
 
 /** What the interface receives from the main process. */
@@ -112,6 +141,8 @@ export interface PublicState {
   sidebarMode: SidebarMode;
   /** Accelerator that switches the sidebar mode, as written in the application menu. */
   sidebarShortcut: string;
+  /** Accelerator that switches between a single account and the grid, written the same way. */
+  layoutShortcut: string;
   /** The window is in full screen (on macOS, the window buttons are then hidden). */
   fullscreen: boolean;
   /** Accounts whose usage limit is close or reached, by account id. */
@@ -121,16 +152,29 @@ export interface PublicState {
    * account id. An account in `quotas` has the exact time from the page: that one wins.
    */
   sessions: Record<string, QuotaSession>;
+  /** Accounts with a message waiting for the end of their usage window, by account id. */
+  scheduled: Record<string, { text: string; newChat: boolean }>;
+  /** Waking the Mac from sleep for the end of a usage window. */
+  wake: {
+    /** The computer can do it (a Mac). */
+    supported: boolean;
+    enabled: boolean;
+    /** The administrator rule that allows it is in place. */
+    allowed: boolean;
+    /** The moment the Mac is set to wake for, if any (epoch milliseconds). */
+    at: number | null;
+  };
 }
 
-/** The outcome of a shortcut capture (see `MultiApi.captureSidebarShortcut`). */
-export type ShortcutCapture =
+/** The outcome of a shortcut capture (see `MultiApi.captureShortcut`), for the shortcut `target`. */
+export type ShortcutCapture = { target: ShortcutTarget } & (
   | { status: 'saved' }
   | { status: 'cancelled' }
   /** Not a usable shortcut (for example a letter alone): keep capturing. */
   | { status: 'invalid' }
-  /** Already used by the application menu: keep capturing. */
-  | { status: 'taken'; shortcut: string };
+  /** Already used by the application menu or by the other shortcut: keep capturing. */
+  | { status: 'taken'; shortcut: string }
+);
 
 /** API exposed by the preload as `window.multi`. */
 export interface MultiApi {
@@ -139,6 +183,20 @@ export interface MultiApi {
   addAccount(providerId: string): Promise<string>;
   selectAccount(id: string): Promise<boolean>;
   renameAccount(id: string, name: string): Promise<boolean>;
+  /** Ticks or unticks the automatic greeting of an account. False when it cannot be done. */
+  setAutoGreeting(id: string, enabled: boolean): Promise<boolean>;
+  /**
+   * Schedules a message for an account, in the conversation its page shows (a new one if it shows
+   * none), or removes it when `text` is null. False when it cannot be done.
+   */
+  setScheduledMessage(id: string, text: string | null): Promise<boolean>;
+  /**
+   * Turns the wake from sleep on or off. Turning it on the first time asks macOS for an
+   * administrator password, once, to allow it.
+   */
+  setWakeMac(enabled: boolean): Promise<WakeOutcome>;
+  /** Takes the administrator rule away again (asks for the password). */
+  removeWakePermission(): Promise<boolean>;
   removeAccount(id: string): Promise<boolean>;
   /** Moves an account just before (or, with `after`, just after) another one in the list. */
   moveAccount(id: string, targetId: string, after: boolean): Promise<boolean>;
@@ -162,13 +220,13 @@ export interface MultiApi {
   /** Goes to the next mode: full, icons, hidden, then full again. */
   cycleSidebarMode(): Promise<void>;
   /**
-   * Starts or stops capturing the next key combination as the sidebar shortcut. While capturing,
+   * Starts or stops capturing the next key combination as the shortcut `target`. While capturing,
    * the menu shortcuts are off (a press must not reload a page or close the window), and the
    * outcome comes back through `onShortcutCapture`.
    */
-  captureSidebarShortcut(active: boolean): Promise<void>;
-  /** Restores the default sidebar shortcut. */
-  resetSidebarShortcut(): Promise<void>;
+  captureShortcut(target: ShortcutTarget, active: boolean): Promise<void>;
+  /** Restores the default of the shortcut `target`. */
+  resetShortcut(target: ShortcutTarget): Promise<void>;
   /** A key combination was captured: it became the shortcut, or it was refused (and why). */
   onShortcutCapture(cb: (result: ShortcutCapture) => void): () => void;
   /** True while the interface is dragging or resizing: the service pages are hidden meanwhile. */

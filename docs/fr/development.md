@@ -22,6 +22,8 @@ yarn start      # lance l'app construite
 
 Le projet utilise Yarn 4 (4.18.1), avec `nodeLinker: node-modules` dans `.yarnrc.yml` : Electron ne fonctionne pas avec le mode Plug'n'Play.
 
+Lancée depuis les sources, l'app affiche une autre icône (la marque avec une pastille « DEV ») dans le Dock, la barre des tâches et le sélecteur de fenêtres, pour la distinguer d'un Cénacle installé. Les builds empaquetés (`yarn dist`, `yarn dist:dir`) gardent la vraie icône.
+
 **Versions fixées**
 
 - Avec [Volta](https://volta.sh) : la clé `volta` de `package.json` fixe Node (22.23.5) et Yarn (4.18.1).
@@ -49,7 +51,7 @@ yarn test:scripts # tests du dossier scripts/ (la mise à jour du cask Homebrew)
 
 Les tests lancent l'app Electron avec Playwright, contre un faux service local (variable `MULTI_TEST_URL`, ignorée dans une app empaquetée) : aucun accès réseau ni compte réel. Ils vérifient l'ajout et le renommage d'un compte, la grille (glisser-déposer, retrait, redimensionnement), l'isolation des cookies et du stockage entre comptes, l'identifiant de navigateur de chaque service, la persistance après redémarrage et le menu du clic droit. Sous Linux sans écran : `xvfb-run -a yarn test:e2e` (les tests ajoutent `--no-sandbox` tout seuls quand ils tournent en root ou en CI). Sous Linux, si Electron s'arrête au démarrage avec une erreur « SUID sandbox helper » (fréquent sur Ubuntu récent), lance `yarn dev --no-sandbox`.
 
-**Intégration continue** (`.github/workflows/ci.yml`) : à chaque envoi sur `main` et à chaque pull request, lint et format, vérification des types et build sous Linux, puis tests de bout en bout sous macOS, Linux et Windows. Dependabot propose chaque semaine les mises à jour des dépendances. Un second workflow (`.github/workflows/cask.yml`) tourne quand le cask Homebrew change : sur des machines Apple Silicon et Intel, il ajoute le dépôt comme tap, lance `brew style` et `brew audit`, installe l'app, vérifie sa version, son architecture, sa signature et l'attribut de quarantaine, la lance, puis la désinstalle avec `--zap`.
+**Intégration continue** (`.github/workflows/ci.yml`) : à chaque envoi sur `main` et à chaque pull request, lint et format, vérification des types et build sous Linux, et tests de bout en bout sous macOS, Linux et Windows en même temps, la suite de chaque système étant répartie sur deux machines (`yarn test:e2e --shard=1/2` lance la première moitié en local). Dependabot propose chaque semaine les mises à jour des dépendances. Un second workflow (`.github/workflows/cask.yml`) tourne quand le cask Homebrew change : sur des machines Apple Silicon et Intel, il ajoute le dépôt comme tap, lance `brew style` et `brew audit`, installe l'app, vérifie sa version, son architecture, sa signature et l'attribut de quarantaine, la lance, puis la désinstalle avec `--zap`.
 
 **Versions et changelog** passent par [Changesets](https://github.com/changesets/changesets). Un changement visible par les utilisateurs s'accompagne d'un changeset (`yarn changeset`, une ligne qui le décrit). Une fois fusionné sur `main`, un robot tient à jour une pull request « Version packages » ; la fusionner augmente la version, met à jour `CHANGELOG.md`, crée le tag et construit les installateurs pour les trois systèmes (`.github/workflows/release.yml`). L'app cherche une mise à jour au démarrage quand elle est installée (`src/main/updater.ts`).
 
@@ -70,7 +72,7 @@ src/shared/metrics.ts             mémoire / CPU par compte à partir de la list
 src/main/quota.ts                 état de limite par compte, minuteurs de réinitialisation
 src/shared/types.ts               types partagés entre les trois
 src/renderer/                     interface Preact + Tailwind (barre latérale, en-têtes de cases, grille)
-resources/                        icône de l'app (source SVG, PNG, ICO, ICNS)
+resources/                        icône de l'app (source SVG, PNG, ICO, ICNS) et sa variante dev (icon-dev.*, icon-mac-dev.png)
 e2e/                              tests Playwright
 Casks/cenacle.rb                  cask Homebrew (ce dépôt est son propre tap)
 scripts/homebrew/                 met à jour le cask après une release, avec ses tests

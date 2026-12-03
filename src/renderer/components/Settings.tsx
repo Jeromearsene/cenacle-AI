@@ -5,10 +5,12 @@ import type { SidebarMode } from '../../shared/sidebar';
 import type { PublicState, Theme } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
+import { AutoGreetingField } from './AutoGreetingField';
 import { IconButton } from './IconButton';
 import { LanguageBadge, MoonIcon, SunIcon, SystemIcon } from './icons';
 import { SegmentedControl } from './SegmentedControl';
 import { ShortcutField } from './ShortcutField';
+import { WakeField } from './WakeField';
 
 // "System" comes first in both groups: it is the default, and the same place in each.
 const THEMES: { value: Theme; label: MessageKey; icon: ComponentType }[] = [
@@ -178,7 +180,20 @@ export function Settings({
             options={SIDEBAR_MODES.map(({ value, label }) => ({ value, label: t(label) }))}
             onChange={(mode) => void api.setSidebarMode(mode)}
           />
-          <ShortcutField accelerator={state.sidebarShortcut} />
+          <ShortcutField
+            target="sidebar"
+            accelerator={state.sidebarShortcut}
+            label="settings.sidebarShortcut"
+            hint="settings.sidebarShortcutHint"
+          />
+          <ShortcutField
+            target="layout"
+            accelerator={state.layoutShortcut}
+            label="settings.layoutShortcut"
+            hint="settings.layoutShortcutHint"
+          />
+          <AutoGreetingField state={state} />
+          <WakeField state={state} />
         </div>
       </div>
     </div>

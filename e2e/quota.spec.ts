@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mock } from 'node:test';
 import { PROVIDERS } from '../src/main/providers';
-import { createQuotaTracker, type QuotaTracker } from '../src/main/quota';
+import { createQuotaTracker, type QuotaTracker, type WindowEnd } from '../src/main/quota';
 import { isAcceptedMessage, responseType, type SentMessageShape } from '../src/main/sent-message';
 import { parseState, parseUsage } from '../src/main/state';
 import {
@@ -217,24 +217,29 @@ test.describe('next reset deduced from the first message', () => {
   });
 
   // What must outlive the app: a tracker is saved, thrown away, and a new one restores it after
-  // some time with the app closed (no timer runs while it is closed).
+  // some time with the app closed (no timer runs while it is closed). `sleep` is the computer
+  // sleeping: the clock moves on, the timers do not (they are late once it wakes).
   function withClock(
     body: (ctx: {
       create: () => QuotaTracker;
       advance: (ms: number) => void;
+      sleep: (ms: number) => void;
       now: () => number;
       resets: string[];
+      ends: ({ id: string } & WindowEnd)[];
     }) => void
   ): void {
     mock.timers.enable({ apis: ['setTimeout'] });
     let clock = start;
     const resets: string[] = [];
+    const ends: ({ id: string } & WindowEnd)[] = [];
     const created: QuotaTracker[] = [];
     const create = () => {
       const tracker = createQuotaTracker({
         now: () => clock,
         onChange: () => {},
         onReset: (id, previous) => resets.push(`${id}:${previous.level}`),
+        onWindowEnded: (id, end) => ends.push({ id, ...end }),
       });
       created.push(tracker);
       return tracker;
@@ -246,8 +251,12 @@ test.describe('next reset deduced from the first message', () => {
           clock += ms;
           mock.timers.tick(ms);
         },
+        sleep: (ms) => {
+          clock += ms;
+        },
         now: () => clock,
         resets,
+        ends,
       });
     } finally {
       for (const tracker of created) tracker.dispose();
@@ -394,6 +403,153 @@ test.describe('next reset deduced from the first message', () => {
       expect(tracker.messageSent('a')).toBe(false);
       expect(tracker.messageSent('b')).toBe(false);
       expect(tracker.save()).toEqual({});
+    });
+  });
+
+  // The end of a window is told once, with its own time, however it came to be known.
+  test('a limit that is reset tells the window ended, with its exact end', () => {
+    withClock(({ create, advance, ends }) => {
+      const tracker = create();
+      tracker.report('a', limitReached); // back at 18:00
+      advance(3 * HOUR);
+      expect(ends).toEqual([]);
+      advance(HOUR);
+      expect(ends).toEqual([{ id: 'a', endedAt: start + 4 * HOUR, exact: true }]);
+    });
+  });
+
+  test('a window deduced from a message ends as an estimate', () => {
+    withClock(({ create, advance, now, ends }) => {
+      const tracker = create();
+      tracker.report('a', limitReached);
+      advance(4 * HOUR);
+      tracker.messageSent('a');
+      const openedAt = now();
+      advance(5 * HOUR);
+      expect(ends).toEqual([
+        { id: 'a', endedAt: start + 4 * HOUR, exact: true },
+        { id: 'a', endedAt: openedAt + 5 * HOUR, exact: false },
+      ]);
+    });
+  });
+
+  test('a limit that ended while the computer slept is told on waking, with its real end', () => {
+    withClock(({ create, sleep, resets, ends }) => {
+      const tracker = create();
+      tracker.report('a', limitReached); // back at 18:00
+      sleep(6 * HOUR); // 20:00: the timer did not ring
+      expect(ends).toEqual([]);
+      expect(tracker.snapshot().a?.level).toBe('reached');
+
+      tracker.resume();
+      expect(ends).toEqual([{ id: 'a', endedAt: start + 4 * HOUR, exact: true }]);
+      expect(resets).toEqual(['a:reached']);
+      expect(tracker.snapshot()).toEqual({});
+      expect(tracker.messageSent('a')).toBe(true);
+    });
+  });
+
+  test('a deduced window that ended while the computer slept is told on waking', () => {
+    withClock(({ create, advance, sleep, now, ends }) => {
+      const tracker = create();
+      tracker.report('a', limitReached);
+      advance(4 * HOUR);
+      tracker.messageSent('a');
+      const openedAt = now();
+      ends.length = 0;
+
+      sleep(6 * HOUR);
+      expect(tracker.sessions().a).toBeDefined();
+      tracker.resume();
+      expect(ends).toEqual([{ id: 'a', endedAt: openedAt + 5 * HOUR, exact: false }]);
+      expect(tracker.sessions()).toEqual({});
+      expect(tracker.messageSent('a')).toBe(true);
+    });
+  });
+
+  test('waking up while a window is still open times it again from the clock', () => {
+    withClock(({ create, advance, sleep, ends }) => {
+      const tracker = create();
+      tracker.report('a', limitReached); // back at 18:00
+      sleep(HOUR); // 15:00, but the timer still has its 4 hours to wait
+      tracker.resume();
+      expect(ends).toEqual([]);
+      advance(3 * HOUR); // 18:00 by the clock
+      expect(ends).toEqual([{ id: 'a', endedAt: start + 4 * HOUR, exact: true }]);
+    });
+  });
+
+  test('waking up again tells nothing twice', () => {
+    withClock(({ create, advance, resets, ends }) => {
+      const tracker = create();
+      tracker.report('a', limitReached);
+      advance(4 * HOUR);
+      expect(ends).toHaveLength(1);
+      tracker.resume();
+      tracker.resume();
+      expect(ends).toHaveLength(1);
+      expect(resets).toEqual(['a:reached']);
+    });
+  });
+
+  test('a limit that ended while the app was closed is told at launch, with its end', () => {
+    withClock(({ create, advance, resets, ends }) => {
+      const before = create();
+      before.report('a', limitReached); // back at 18:00
+      const saved = before.save();
+      before.dispose();
+
+      advance(5 * HOUR);
+      const after = create();
+      after.restore(saved);
+      expect(ends).toEqual([{ id: 'a', endedAt: start + 4 * HOUR, exact: true }]);
+      expect(resets).toEqual([]); // no "limit is back" notification for a user who was away
+      after.resume();
+      expect(ends).toHaveLength(1);
+    });
+  });
+
+  test('a window deduced before the app was closed is told at launch if it ended meanwhile', () => {
+    withClock(({ create, advance, now, ends }) => {
+      const before = create();
+      before.report('a', limitReached);
+      advance(4 * HOUR);
+      before.messageSent('a');
+      const openedAt = now();
+      const saved = before.save();
+      before.dispose();
+      ends.length = 0;
+
+      advance(6 * HOUR);
+      const after = create();
+      after.restore(saved);
+      expect(ends).toEqual([{ id: 'a', endedAt: openedAt + 5 * HOUR, exact: false }]);
+    });
+  });
+
+  test('a limit still standing at launch tells its end when it comes', () => {
+    withClock(({ create, advance, resets, ends }) => {
+      const before = create();
+      before.report('a', limitReached);
+      const saved = before.save();
+      before.dispose();
+
+      advance(2 * HOUR);
+      const after = create();
+      after.restore(saved);
+      expect(ends).toEqual([]);
+      advance(2 * HOUR);
+      expect(ends).toEqual([{ id: 'a', endedAt: start + 4 * HOUR, exact: true }]);
+      expect(resets).toEqual([]);
+    });
+  });
+
+  test('a window already known to be over, without a time, tells nothing at launch', () => {
+    withClock(({ create, ends }) => {
+      const tracker = create();
+      tracker.restore({ a: { reopenable: true } });
+      expect(ends).toEqual([]);
+      expect(tracker.messageSent('a')).toBe(true);
     });
   });
 });
@@ -573,6 +729,33 @@ test('the limit stays when the banner disappears, and the column header shows it
 
   await sidebar.getByRole('radio', { name: 'Grid' }).click();
   await expect(sidebar.locator('.cell-head .quota-pill')).toContainText('back');
+});
+
+test('in the grid, the line under the focused header gives way to the usage bar', async ({
+  launch,
+  service,
+}) => {
+  const { app, sidebar } = await launch();
+  const [id] = await waitForServices(app, service.url, 1);
+  await sidebar.getByRole('radio', { name: 'Grid' }).click();
+  const head = sidebar.locator('.cell-head');
+
+  // no bar: the focused cell has its line (an inset shadow)
+  await expect(head).toHaveCount(1);
+  await expect(head).toHaveCSS('box-shadow', /inset/);
+
+  // a bar: no line, and the bar is back along the bottom edge of the header, 3 px tall
+  await evalIn(app, id as number, showBanner(`You are out of free messages until ${clockIn(2)}.`));
+  const bar = head.locator('.quota-bar');
+  await expect(bar).toBeVisible();
+  await expect(head).toHaveCSS('box-shadow', 'none');
+  const geometry = async () => {
+    const h = (await head.boundingBox()) as { y: number; height: number };
+    const b = (await bar.boundingBox()) as { y: number; height: number };
+    // the header has a 1 px border under the bar
+    return { height: Math.round(b.height), gap: Math.round(h.y + h.height - (b.y + b.height)) };
+  };
+  await expect.poll(geometry).toEqual({ height: 3, gap: 1 });
 });
 
 test('the French interface says "Plein"', async ({ launch, service }) => {

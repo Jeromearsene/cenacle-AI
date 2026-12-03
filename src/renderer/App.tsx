@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { translator } from '../shared/i18n';
-import { accountShortcutLabel } from '../shared/shortcuts';
+import {
+  accountShortcutLabel,
+  formatAccelerator,
+  formatAcceleratorRest,
+} from '../shared/shortcuts';
 import { CellHeaders } from './components/CellHeaders';
 import { GridOverlay } from './components/GridOverlay';
+import { ScheduleDialog } from './components/ScheduleDialog';
 import { SearchPanel } from './components/SearchPanel';
 import { Settings } from './components/Settings';
 import { Sidebar } from './components/Sidebar';
@@ -64,6 +69,10 @@ export function App() {
     if (openSearchRequest != null) setSearchOpen(true);
   }, [openSearchRequest]);
 
+  // The account a message is being scheduled for, if any (see ScheduleDialog).
+  const [scheduleFor, setScheduleFor] = useState<string | null>(null);
+  const closeSchedule = useCallback(() => setScheduleFor(null), []);
+
   useEffect(() => {
     if (state) document.title = state.appName;
   }, [state?.appName]);
@@ -91,6 +100,11 @@ export function App() {
         )
       : null;
 
+  // The layout shortcut, only while ⌘ / Ctrl is held: whole in the sidebar, and without that
+  // key on the icon rail, where it is already held.
+  const layoutHint = showHints ? formatAccelerator(state.layoutShortcut, isMac) : null;
+  const layoutHintRest = showHints ? formatAcceleratorRest(state.layoutShortcut, isMac) : null;
+
   return (
     <I18nProvider value={translator(state.locale)}>
       {state.sidebarMode === 'full' && (
@@ -101,6 +115,7 @@ export function App() {
           setRenamingId={setRenamingId}
           providerLabel={providerLabel}
           shortcutOf={shortcutOf}
+          layoutHint={layoutHint}
           onDragStart={(id, e) => startAccountDrag(id, e, true)}
           drag={drag}
           settingsOpen={settingsOpen}
@@ -114,6 +129,7 @@ export function App() {
           state={state}
           providerLabel={providerLabel}
           shortcutOf={shortcutOf}
+          layoutHint={layoutHintRest}
           onDragStart={(id, e) => startAccountDrag(id, e, true)}
           drag={drag}
           settingsOpen={settingsOpen}
@@ -126,10 +142,14 @@ export function App() {
         providerLabel={providerLabel}
         shortcutOf={shortcutOf}
         onDragStart={startAccountDrag}
+        onSchedule={setScheduleFor}
       />
       <GridOverlay state={state} drag={drag} resizing={resizing} onDividerDown={startDividerDrag} />
       <Settings state={state} open={settingsOpen} onClose={closeSettings} />
       <SearchPanel state={state} isMac={isMac} open={searchOpen} onClose={closeSearch} />
+      {scheduleFor && (
+        <ScheduleDialog state={state} accountId={scheduleFor} onClose={closeSchedule} />
+      )}
     </I18nProvider>
   );
 }

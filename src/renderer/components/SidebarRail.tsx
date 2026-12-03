@@ -15,6 +15,8 @@ interface Props {
   state: PublicState;
   providerLabel: (id: string) => string;
   shortcutOf: (id: string) => string | null;
+  /** What to press with ⌘ / Ctrl to switch the layout, while it is held; else null. */
+  layoutHint: string | null;
   /** A press on an account: it may turn into a drag onto the grid, or to another place. */
   onDragStart: (id: string, event: PointerEvent) => void;
   /** The account being dragged, if any: the rail shows where it would land. */
@@ -32,6 +34,7 @@ export function SidebarRail({
   state,
   providerLabel,
   shortcutOf,
+  layoutHint,
   onDragStart,
   drag,
   settingsOpen,
@@ -104,10 +107,16 @@ export function SidebarRail({
           type="button"
           title={t(nextLayout === 'grid' ? 'layout.grid' : 'layout.single')}
           aria-label={t(nextLayout === 'grid' ? 'layout.grid' : 'layout.single')}
-          class="layout-toggle mb-1 grid size-10 flex-none cursor-pointer place-items-center rounded-[10px] border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+          class="layout-toggle relative mb-1 grid size-10 flex-none cursor-pointer place-items-center rounded-[10px] border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
           onClick={() => void api.setLayout(nextLayout)}
         >
           {nextLayout === 'grid' ? <GridLayoutIcon /> : <SingleLayoutIcon />}
+          {layoutHint && (
+            // What comes after ⌘ / Ctrl: the whole shortcut does not fit on an icon.
+            <kbd class="shortcut absolute top-0 right-0 grid h-4 min-w-4 place-items-center rounded-full bg-ink px-1 font-sans text-[10px] font-semibold text-bg">
+              {layoutHint}
+            </kbd>
+          )}
         </button>
         <SettingsButton variant="icon" open={settingsOpen} onToggle={onToggleSettings} />
       </div>

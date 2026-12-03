@@ -1,9 +1,11 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type {
   HandlerDetails,
   IpcMainEvent,
   MenuItemConstructorOptions,
+  MessageBoxOptions,
   Rectangle,
   WebContents,
   WindowOpenHandlerResponse,
@@ -18,6 +20,8 @@ import {
   Notification,
   nativeImage,
   nativeTheme,
+  powerMonitor,
+  powerSaveBlocker,
   type Session,
   screen,
   session,
@@ -35,6 +39,8 @@ import {
   type DropZone,
   equalizeAll,
   equalizeSplit,
+  FOCUS_FRAME,
+  insetArea,
   isDropZone,
   layoutAllowed,
   leaves,
@@ -54,14 +60,17 @@ import {
 import { isId } from '../shared/id';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
 import { activeFilter } from '../shared/provider-view';
-import type { QuotaInfo } from '../shared/quota';
+import { formatTime, type QuotaInfo } from '../shared/quota';
 import type { SearchResultEvent, SearchTarget } from '../shared/search';
 import {
   acceleratorFromChord,
-  DEFAULT_SIDEBAR_SHORTCUT,
+  DEFAULT_SHORTCUTS,
   formatAccelerator,
+  isShortcutTarget,
   MAX_ACCOUNT_SHORTCUTS,
+  otherShortcutTarget,
   reservedAccelerators,
+  type ShortcutTarget,
 } from '../shared/shortcuts';
 import {
   clampSidebarW,
@@ -75,14 +84,20 @@ import {
   type Account,
   isTheme,
   type Layout,
+  MAX_SCHEDULED_LENGTH,
   type PersistedState,
   type PublicState,
   type Rect,
   type ShortcutCapture,
+  type WakeOutcome,
 } from '../shared/types';
 import { dotDataUrl, identityArgument } from './account-notifications';
+import { dockIconFile, windowIconFile } from './app-icon';
+import { createAutoMessage } from './auto-message';
+import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
 import { attachContextMenu } from './context-menu';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
+import { closeHiddenPages, createHiddenPage } from './hidden-window';
 import { OAUTH_PATH, restorableUrl } from './last-url';
 import {
   formatReport,
@@ -116,6 +131,17 @@ import { createShortcutHint, type KeyInput, shortcutModifierFor } from './shortc
 import { MAX_NAME, makeAccount, readState, writeStateFile } from './state';
 import { createUnread } from './unread';
 import { checkForUpdates } from './updater';
+import {
+  asAdministrator,
+  cancelCommand,
+  createWakePlanner,
+  installScript,
+  isSafeUserName,
+  probeCommand,
+  uninstallScript,
+  wakeTarget,
+} from './wake';
+import { createFakeRun, createRun, runNow } from './wake-run';
 
 // ------------------------------------------------------------------ constants
 
@@ -201,9 +227,9 @@ let dragging = false;
 // "centered") can never paint over them on its own. Hiding them is the only way a dialog in the
 // window's own page can appear to cover the whole window.
 let settingsOpen = false;
-// True while the Settings dialog waits for the next key combination to make it the sidebar
-// shortcut: every key press is then taken by `captureShortcut` instead of the menu or the page.
-let capturingShortcut = false;
+// The shortcut the Settings dialog waits for a new key combination for (null when none): every
+// key press is then taken by `captureShortcut` instead of the menu or the page.
+let capturingShortcut: ShortcutTarget | null = null;
 // True while the global-search panel is open: hidden the same way, for the same reason, as
 // `settingsOpen` — see `placeViews`.
 let searchOpen = false;
@@ -271,18 +297,37 @@ const quota = createQuotaTracker({
   onChange: () => {
     notify();
     scheduleSave();
+    updateWake();
   },
   onReset: (id, previous) => notifyQuotaBack(id, previous),
+  // What ended while the computer slept is told when it wakes (see `powerMonitor` below), what
+  // ended while the app was closed when the state is put back (`launching`).
+  onWindowEnded: (id) => {
+    // A Mac woken for this must not fall asleep again before the message is out (retries wait).
+    const blocker = powerSaveBlocker.start('prevent-app-suspension');
+    void autoMessage.windowEnded(id, { atLaunch: launching }).finally(() => {
+      powerSaveBlocker.stop(blocker);
+    });
+  },
 });
+// True until the previous launch's state is put back: the windows that ended meanwhile are told then.
+let launching = true;
 
 // A limit that was reached is back: tell the user, as the service's own notifications do (the
 // account name, its color dot). Nothing for the simple "more than 90 %" warning.
 function notifyQuotaBack(id: string, previous: QuotaInfo): void {
   const acc = findAccount(id);
-  if (!acc || previous.level !== 'reached' || !Notification.isSupported()) return;
+  if (!acc || previous.level !== 'reached') return;
+  notifyAccount(acc, t('quota.notifyTitle'), t('quota.notifyBody'));
+}
+
+// A system notification about an account: its name and color dot, and a click that goes to it.
+function notifyAccount(acc: Account, title: string, body: string): void {
+  if (!Notification.isSupported()) return;
+  const id = acc.id;
   const n = new Notification({
-    title: `${acc.name} · ${t('quota.notifyTitle')}`,
-    body: t('quota.notifyBody'),
+    title: `${acc.name} · ${title}`,
+    body,
     icon: nativeImage.createFromDataURL(dotDataUrl(acc.color)),
   });
   n.on('click', () => {
@@ -294,6 +339,212 @@ function notifyQuotaBack(id: string, previous: QuotaInfo): void {
     selectAccount(id);
   });
   n.show();
+}
+
+// ------------------------------------------------------------------ automatic messages
+
+// When a usage window ends, an account sends by itself, from a hidden page, what it has to send: a
+// message the user scheduled (once, then it is removed), else a greeting if its box is ticked.
+// Either one starts the next window (see auto-message.ts). A greeting always goes to the same
+// conversation, a new one when it is gone; a scheduled message goes to the one it was written for.
+const autoMessage = createAutoMessage({
+  job: (id, atLaunch) => {
+    const acc = findAccount(id);
+    if (!acc || !providerOf(acc.provider).autoSend) return null;
+    const scheduled = state.scheduled[id];
+    if (scheduled) {
+      return {
+        kind: 'scheduled',
+        text: scheduled.text,
+        url: scheduled.url === null ? null : restorableUrl(scheduled.url, urlOf(acc)),
+        replaceable: false,
+      };
+    }
+    // What ended while the app was closed is only caught up with for a message the user wrote:
+    // they are back, and their own next message opens the window.
+    if (atLaunch || acc.autoGreeting !== true) return null;
+    return {
+      kind: 'greeting',
+      text: t('autoGreeting.text'),
+      url: restorableUrl(state.greetingChats[id], urlOf(acc)),
+      replaceable: true,
+    };
+  },
+  // A banner that is shown (even a warning) or a deduced window: one is open, nothing to start.
+  isWindowOpen: (id) => id in quota.snapshot() || id in quota.sessions(),
+  send: async (id, job, url) => {
+    const acc = findAccount(id);
+    const provider = acc ? providerOf(acc.provider) : undefined;
+    const shape = provider?.autoSend;
+    if (!acc || !provider || !shape) return { ok: false, reason: 'no-composer' };
+    return sendMessage(
+      createHiddenPage({
+        partition: partitionOf(acc.id),
+        userAgent: provider.ua === 'clean' ? CLEAN_USER_AGENT : undefined,
+      }),
+      { url: url ?? newChatUrl(urlOf(acc), shape), text: job.text, shape }
+    );
+  },
+  onSent: (id, job, conversationUrl) => {
+    const acc = findAccount(id);
+    const shape = acc && providerOf(acc.provider).autoSend;
+    if (!acc || !shape) return;
+    // The hidden page has no link with the tracker: it is told here that a message went out.
+    quota.messageSent(id);
+    if (job.kind === 'greeting') {
+      // A conversation address, not the page that starts one (the service did not move it yet).
+      const saved = restorableUrl(conversationUrl, urlOf(acc));
+      if (
+        saved &&
+        new URL(saved).pathname !== shape.newChatPath &&
+        state.greetingChats[id] !== saved
+      ) {
+        state.greetingChats[id] = saved;
+        scheduleSave();
+      }
+    } else {
+      delete state.scheduled[id];
+      scheduleSave();
+      notify();
+    }
+    const end = quota.sessions()[id]?.resetsAt;
+    notifyAccount(
+      acc,
+      t(job.kind === 'greeting' ? 'autoGreeting.sentTitle' : 'scheduled.sentTitle'),
+      end === undefined
+        ? t('autoGreeting.sentBodyUnknown')
+        : t('autoGreeting.sentBody', { time: formatTime(end, locale) })
+    );
+  },
+  onGaveUp: (id, job, reason: SendFailure) => {
+    const acc = findAccount(id);
+    if (!acc) return;
+    const why = t(`autoGreeting.reason.${reason}`);
+    notifyAccount(
+      acc,
+      t('autoGreeting.failedTitle'),
+      job.kind === 'greeting'
+        ? t('autoGreeting.failedBody', { reason: why })
+        : t('scheduled.failedBody', { reason: why })
+    );
+  },
+});
+
+// ------------------------------------------------------------------ waking the Mac
+
+// A Mac asleep at the end of a usage window sends nothing. With the setting on, it is woken just
+// after the earliest end among the accounts that have something to send (see wake.ts). The test
+// harness replaces the Mac by a log: CENACLE_TEST_WAKE_LOG (ignored in a packaged app).
+const wakeTestLog = (!app.isPackaged && process.env.CENACLE_TEST_WAKE_LOG) || undefined;
+const fakeMac = wakeTestLog ? createFakeRun(wakeTestLog) : undefined;
+const runWake = fakeMac?.run ?? createRun();
+const runWakeNow = fakeMac?.runNow ?? runNow;
+const WAKE_SUPPORTED = process.platform === 'darwin' || fakeMac !== undefined;
+const wakePlanner = createWakePlanner(runWake);
+// The administrator rule that lets the app schedule a wake without a password is in place.
+let wakeAllowed = false;
+let wakeTimer: NodeJS.Timeout | undefined;
+
+async function probeWake(): Promise<void> {
+  wakeAllowed = WAKE_SUPPORTED && (await runWake(probeCommand())).ok;
+}
+
+/** The moment to wake the Mac for, if any (see `wakeTarget`). */
+function wantedWake(): number | null {
+  if (!WAKE_SUPPORTED || !state.wakeMac || !wakeAllowed) return null;
+  const limits = quota.snapshot();
+  const sessions = quota.sessions();
+  const ends: number[] = [];
+  for (const acc of state.accounts) {
+    if (!providerOf(acc.provider).autoSend) continue;
+    // Nothing to send when its window ends: no reason to wake the Mac for it.
+    if (!state.scheduled[acc.id] && acc.autoGreeting !== true) continue;
+    const end = limits[acc.id]?.resetsAt ?? sessions[acc.id]?.resetsAt;
+    if (end !== undefined) ends.push(end);
+  }
+  return wakeTarget(ends, Date.now());
+}
+
+// Called whenever what decides the moment may have changed; many changes come at once.
+function updateWake(): void {
+  if (!state || !WAKE_SUPPORTED) return;
+  clearTimeout(wakeTimer);
+  wakeTimer = setTimeout(async () => {
+    const ok = await wakePlanner.plan(wantedWake());
+    // Refused: the rule was probably taken away since. The setting then says so.
+    if (!ok) await probeWake();
+    notify();
+  }, 500);
+}
+
+async function setWake(enabled: boolean): Promise<WakeOutcome> {
+  if (!WAKE_SUPPORTED) return 'failed';
+  if (enabled && !wakeAllowed) {
+    const user = os.userInfo().username;
+    if (!isSafeUserName(user)) return 'failed';
+    const done = await runWake(asAdministrator(installScript(user)));
+    if (done.cancelled) return 'cancelled';
+    await probeWake();
+    if (!done.ok || !wakeAllowed) return 'failed';
+  }
+  state.wakeMac = enabled;
+  scheduleSave();
+  updateWake();
+  notify();
+  return 'ok';
+}
+
+async function removeWakePermission(): Promise<boolean> {
+  if (!WAKE_SUPPORTED) return false;
+  // The wake event is cancelled while the rule still allows it.
+  await wakePlanner.plan(null);
+  const done = await runWake(asAdministrator(uninstallScript()));
+  await probeWake();
+  if (done.ok && !wakeAllowed) {
+    state.wakeMac = false;
+    scheduleSave();
+  }
+  updateWake();
+  notify();
+  return done.ok;
+}
+
+function setAutoGreeting(id: string, enabled: boolean): boolean {
+  const acc = findAccount(id);
+  if (!acc || !providerOf(acc.provider).autoSend) return false;
+  if (enabled) acc.autoGreeting = true;
+  else delete acc.autoGreeting;
+  updateWake();
+  refresh({ relayout: false });
+  return true;
+}
+
+// The address a message written now is meant for: the conversation the account's page shows, or
+// null (a new conversation) when it shows the page that starts one, or none that can be reopened.
+function conversationOf(acc: Account): string | null {
+  const shape = providerOf(acc.provider).autoSend;
+  const view = views.get(acc.id);
+  const shown = view && !view.webContents.isDestroyed() ? view.webContents.getURL() : acc.lastUrl;
+  const url = restorableUrl(shown, urlOf(acc));
+  if (!url || !shape) return null;
+  const { pathname } = new URL(url);
+  return pathname === shape.newChatPath || pathname === '/' ? null : url;
+}
+
+function setScheduledMessage(id: string, text: unknown): boolean {
+  const acc = findAccount(id);
+  if (!acc || !providerOf(acc.provider).autoSend) return false;
+  if (text === null) {
+    delete state.scheduled[id];
+  } else {
+    const clean = typeof text === 'string' ? text.trim() : '';
+    if (!clean || clean.length > MAX_SCHEDULED_LENGTH) return false;
+    state.scheduled[id] = { text: clean, url: conversationOf(acc) };
+  }
+  scheduleSave();
+  updateWake();
+  notify();
+  return true;
 }
 
 // ------------------------------------------------------------------ settings (language, theme)
@@ -551,10 +802,21 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
     child.webContents.setWindowOpenHandler(onWindowOpen);
     attachContextMenu(child.webContents, t);
   });
+  // On Windows a view takes the native focus while its first page is still committing. When that load
+  // is slow, the account the user selected in the meantime must not be overridden by this late focus.
+  let firstLoadDone = false;
+  wc.once('did-stop-loading', () => {
+    firstLoadDone = true;
+  });
   wc.on('focus', () => {
     // A hidden view (another account, "single" mode) does not choose the active account: when the
     // app closes, Chromium may give it the focus back and skew the account kept at next launch.
     if (!view.getVisible()) return;
+    if (!firstLoadDone && state.activeId !== acc.id) {
+      // Not a choice of the user: give the focus back to the account that is really active.
+      activeContents()?.focus();
+      return;
+    }
     unread.clear(acc.id);
     if (state.activeId !== acc.id && findAccount(acc.id)) {
       state.activeId = acc.id;
@@ -607,11 +869,17 @@ function contentArea(w: BrowserWindow): Area {
   return { x: sidebar, y: 0, width: Math.max(0, width - sidebar), height };
 }
 
+/** Where the cells of the grid are drawn: the content area minus the margin that lets the frame of
+ * the focused cell close on every side, including against the edges of the window. */
+const gridArea = (w: BrowserWindow): Area => insetArea(contentArea(w), FOCUS_FRAME);
+
 /** Same as `contentArea`, but measured against `displaySidebarW`: what the interface should draw
- * right now, mid-glide included, rather than the layout's final target. */
+ * right now, mid-glide included, rather than the layout's final target. In grid mode it has the
+ * same margin as `gridArea`. */
 function displayArea(w: BrowserWindow): Area {
   const [width = 0, height = 0] = w.getContentSize();
-  return { x: displaySidebarW, y: 0, width: Math.max(0, width - displaySidebarW), height };
+  const area = { x: displaySidebarW, y: 0, width: Math.max(0, width - displaySidebarW), height };
+  return state.layout === 'grid' ? insetArea(area, FOCUS_FRAME) : area;
 }
 
 /** Brings the grid in line with the accounts (and, in grid mode, makes the active account one of
@@ -622,14 +890,13 @@ function syncGridState(): void {
     state.grid,
     state.accounts.map((a) => a.id),
     state.activeId,
-    contentArea(win)
+    gridArea(win)
   );
   state.grid = synced.grid;
   if (state.layout === 'grid') state.activeId = synced.activeId;
 }
 
 function computeRects(w: BrowserWindow): { rects: Rect[]; dividers: Divider[] } {
-  const area = contentArea(w);
   const toRect = (c: {
     id: string;
     x: number;
@@ -641,10 +908,10 @@ function computeRects(w: BrowserWindow): { rects: Rect[]; dividers: Divider[] } 
     headerH: HEADER_H,
   });
   if (state.layout === 'grid') {
-    const geometry = computeGrid(state.grid, area);
+    const geometry = computeGrid(state.grid, gridArea(w));
     return { rects: geometry.cells.map(toRect), dividers: geometry.dividers };
   }
-  return { rects: [toRect({ id: state.activeId, ...area })], dividers: [] };
+  return { rects: [toRect({ id: state.activeId, ...contentArea(w) })], dividers: [] };
 }
 
 /** Puts each service page where its cell is, and hides the ones that have no cell. */
@@ -760,9 +1027,14 @@ function publicState(): PublicState {
     locale,
     localeOverride: state.localeOverride,
     theme: state.theme,
-    providers: Object.values(PROVIDERS).map(({ id, label }) => {
+    providers: Object.values(PROVIDERS).map(({ id, label, autoSend }) => {
       const icon = bundledIcons[id] ?? state.providerIcons[id];
-      return icon ? { id, label, icon } : { id, label };
+      return {
+        id,
+        label,
+        ...(icon ? { icon } : {}),
+        ...(autoSend ? { autoSend: true as const } : {}),
+      };
     }),
     accounts: state.accounts,
     activeId: state.activeId,
@@ -781,9 +1053,22 @@ function publicState(): PublicState {
     sidebarW: displaySidebarW,
     sidebarMode: state.sidebarMode,
     sidebarShortcut: state.sidebarShortcut,
+    layoutShortcut: state.layoutShortcut,
     fullscreen: win && !win.isDestroyed() ? win.isFullScreen() : false,
     quotas: quota.snapshot(),
     sessions: quota.sessions(),
+    wake: {
+      supported: WAKE_SUPPORTED,
+      enabled: state.wakeMac,
+      allowed: wakeAllowed,
+      at: wakePlanner.current(),
+    },
+    scheduled: Object.fromEntries(
+      Object.entries(state.scheduled).map(([id, m]) => [
+        id,
+        { text: m.text, newChat: m.url === null },
+      ])
+    ),
   };
 }
 
@@ -809,7 +1094,7 @@ function addAccount(providerId: string): string {
   state.activeId = acc.id;
   // A new account joins the grid where there is room (a grid not shown yet will include it).
   if (state.grid && win && !win.isDestroyed()) {
-    state.grid = appendFitting(state.grid, acc.id, contentArea(win)) ?? state.grid;
+    state.grid = appendFitting(state.grid, acc.id, gridArea(win)) ?? state.grid;
   }
   refresh();
   void discoverProviderIcons();
@@ -876,7 +1161,7 @@ function setAccountView(filter: unknown, sort: unknown): void {
 function placeAccount(id: string, targetId: string, zone: DropZone): boolean {
   if (state.layout !== 'grid' || !win || !findAccount(id) || !findAccount(targetId)) return false;
   const next = placeLeaf(state.grid, id, targetId, zone);
-  if (!next || next === state.grid || !layoutAllowed(state.grid, next, contentArea(win))) {
+  if (!next || next === state.grid || !layoutAllowed(state.grid, next, gridArea(win))) {
     return false;
   }
   state.grid = next;
@@ -918,7 +1203,7 @@ function equalizeGrid(path?: number[]): void {
 
 function resizeGrid(path: number[], index: number, size: number): void {
   if (state.layout !== 'grid' || !win || win.isDestroyed()) return;
-  state.grid = resizeSplit(state.grid, contentArea(win), path, index, size);
+  state.grid = resizeSplit(state.grid, gridArea(win), path, index, size);
   // Called for every mouse move: only the layout (no menu rebuild).
   applyLayout();
   notify();
@@ -964,8 +1249,12 @@ function cycleSidebarMode(): void {
   setSidebarMode(nextSidebarMode(state.sidebarMode));
 }
 
-function setSidebarShortcut(accelerator: string): void {
-  state.sidebarShortcut = accelerator;
+const shortcutFor = (target: ShortcutTarget): string =>
+  target === 'layout' ? state.layoutShortcut : state.sidebarShortcut;
+
+function setShortcut(target: ShortcutTarget, accelerator: string): void {
+  if (target === 'layout') state.layoutShortcut = accelerator;
+  else state.sidebarShortcut = accelerator;
   // The menu holds the accelerator, so it is rebuilt; the pages do not move.
   refresh({ relayout: false });
 }
@@ -974,19 +1263,44 @@ function sendShortcutCapture(result: ShortcutCapture): void {
   if (win && !win.isDestroyed()) win.webContents.send('shortcut-capture', result);
 }
 
-function setCapturingShortcut(active: boolean): void {
-  capturingShortcut = active;
+function setCapturingShortcut(target: ShortcutTarget, active: boolean): void {
+  if (!active) {
+    // Another field may have taken over meanwhile: only stop our own capture.
+    if (capturingShortcut === target) capturingShortcut = null;
+    return;
+  }
+  // Only one field waits at a time: the one that was waiting must stop saying so.
+  if (capturingShortcut && capturingShortcut !== target) {
+    sendShortcutCapture({ target: capturingShortcut, status: 'cancelled' });
+  }
+  capturingShortcut = target;
+}
+
+/** Puts a shortcut back to its default, unless the other shortcut already uses that one. */
+function resetShortcut(target: ShortcutTarget): void {
+  if (capturingShortcut === target) capturingShortcut = null;
+  const accelerator = DEFAULT_SHORTCUTS[target];
+  if (accelerator === shortcutFor(otherShortcutTarget(target))) {
+    sendShortcutCapture({
+      target,
+      status: 'taken',
+      shortcut: formatAccelerator(accelerator, isMac),
+    });
+    return;
+  }
+  setShortcut(target, accelerator);
 }
 
 const MODIFIER_ONLY_CODE = /^(Control|Shift|Alt|Meta|OS)(Left|Right)$/;
 
-/** A key press while the Settings dialog captures the sidebar shortcut (`capturingShortcut`). */
+/** A key press while the Settings dialog captures a shortcut (`capturingShortcut`). */
 function captureShortcut(input: Electron.Input): void {
-  if (input.isAutoRepeat || MODIFIER_ONLY_CODE.test(input.code)) return;
+  const target = capturingShortcut;
+  if (!target || input.isAutoRepeat || MODIFIER_ONLY_CODE.test(input.code)) return;
   const bare = !input.control && !input.meta && !input.alt && !input.shift;
   if (input.code === 'Escape' && bare) {
-    capturingShortcut = false;
-    sendShortcutCapture({ status: 'cancelled' });
+    capturingShortcut = null;
+    sendShortcutCapture({ target, status: 'cancelled' });
     return;
   }
   const accelerator = acceleratorFromChord(
@@ -1000,13 +1314,20 @@ function captureShortcut(input: Electron.Input): void {
     isMac
   );
   if (!accelerator) {
-    sendShortcutCapture({ status: 'invalid' });
-  } else if (reservedAccelerators(isMac).has(accelerator)) {
-    sendShortcutCapture({ status: 'taken', shortcut: formatAccelerator(accelerator, isMac) });
+    sendShortcutCapture({ target, status: 'invalid' });
+  } else if (
+    reservedAccelerators(isMac).has(accelerator) ||
+    accelerator === shortcutFor(otherShortcutTarget(target))
+  ) {
+    sendShortcutCapture({
+      target,
+      status: 'taken',
+      shortcut: formatAccelerator(accelerator, isMac),
+    });
   } else {
-    capturingShortcut = false;
-    setSidebarShortcut(accelerator);
-    sendShortcutCapture({ status: 'saved' });
+    capturingShortcut = null;
+    setShortcut(target, accelerator);
+    sendShortcutCapture({ target, status: 'saved' });
   }
 }
 
@@ -1142,6 +1463,9 @@ async function removeAccount(id: string): Promise<boolean> {
 
   destroyView(id);
   quota.forget(id);
+  autoMessage.cancel(id);
+  delete state.greetingChats[id];
+  delete state.scheduled[id];
   requestLogs.delete(id);
   unread.forget(id);
   const ses = session.fromPartition(partitionOf(id));
@@ -1292,6 +1616,58 @@ async function captureConversationDom(): Promise<void> {
   );
 }
 
+// What View → Development → Send test message sends.
+const TEST_MESSAGE = 'Bonjour';
+
+// View → Development → Send test message (dev builds only, see auto-send.ts): sends a message in a
+// new conversation of the active account, from a window nobody sees, and tells which step worked.
+// It uses a message of the account's usage limit, so it asks first. The way to check, on the real
+// service, that the message box and the reply mark in providers.ts still match the page.
+async function sendTestMessage(): Promise<void> {
+  const acc = findAccount(state.activeId);
+  const show = (options: MessageBoxOptions) =>
+    win && !win.isDestroyed()
+      ? dialog.showMessageBox(win, options)
+      : dialog.showMessageBox(options);
+  const info = (detail: string) => show({ type: 'info', message: t('sendTest.title'), detail });
+  if (!acc) {
+    await info(t('sendTest.noAccount'));
+    return;
+  }
+  const shape = providerOf(acc.provider).autoSend;
+  if (!shape) {
+    await info(t('sendTest.unsupported', { provider: acc.provider }));
+    return;
+  }
+  const answer = await show({
+    type: 'question',
+    message: t('sendTest.title'),
+    detail: t('sendTest.confirm', { name: acc.name, text: TEST_MESSAGE }),
+    buttons: [t('sendTest.send'), t('sendTest.cancel')],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  if (answer.response !== 0) return;
+  const result = await sendMessage(
+    createHiddenPage({
+      partition: partitionOf(acc.id),
+      userAgent: providerOf(acc.provider).ua === 'clean' ? CLEAN_USER_AGENT : undefined,
+    }),
+    { url: newChatUrl(urlOf(acc), shape), text: TEST_MESSAGE, shape }
+  );
+  if (!result.ok) {
+    await info(t(`sendTest.failed.${result.reason satisfies SendFailure}`));
+    return;
+  }
+  await info(
+    t(result.replyFinished ? 'sendTest.ok' : 'sendTest.okUnfinished', {
+      name: acc.name,
+      seconds: (result.replyStartedMs / 1000).toFixed(1),
+      url: result.conversationUrl,
+    })
+  );
+}
+
 function zoomActive(delta: number): void {
   const wc = activeContents();
   if (!wc) return;
@@ -1408,6 +1784,16 @@ handle('accounts:add', (providerId) =>
 );
 handle('accounts:select', (id) => isId(id) && selectAccount(id));
 handle('accounts:rename', (id, name) => isId(id) && renameAccount(id, name));
+handle('wake:set', (enabled) => (typeof enabled === 'boolean' ? setWake(enabled) : 'failed'));
+handle('wake:removePermission', () => removeWakePermission());
+handle('accounts:setScheduledMessage', (id, text) => {
+  if (!isId(id) || (text !== null && typeof text !== 'string')) return false;
+  return setScheduledMessage(id, text);
+});
+handle(
+  'accounts:setAutoGreeting',
+  (id, enabled) => isId(id) && typeof enabled === 'boolean' && setAutoGreeting(id, enabled)
+);
 handle('accounts:remove', (id) => (isId(id) ? removeAccount(id) : false));
 handle(
   'accounts:move',
@@ -1446,10 +1832,11 @@ handle('settings:setTheme', (pref) => setTheme(pref));
 handle('settings:setOpen', (open) => setSettingsOpen(open === true));
 handle('sidebar:setMode', (mode) => setSidebarMode(mode));
 handle('sidebar:cycle', () => cycleSidebarMode());
-handle('settings:captureShortcut', (active) => setCapturingShortcut(active === true));
-handle('settings:resetShortcut', () => {
-  setCapturingShortcut(false);
-  setSidebarShortcut(DEFAULT_SIDEBAR_SHORTCUT);
+handle('settings:captureShortcut', (target, active) => {
+  if (isShortcutTarget(target)) setCapturingShortcut(target, active === true);
+});
+handle('settings:resetShortcut', (target) => {
+  if (isShortcutTarget(target)) resetShortcut(target);
 });
 handle('account:reload', (id) => isId(id) && reloadAccount(id));
 handle('resource-usage:get', () => resourceUsage());
@@ -1559,8 +1946,9 @@ function buildMenu(): void {
         },
         { type: 'separator' },
         {
+          id: 'toggle-layout',
           label: state.layout === 'grid' ? t('menu.showSingle') : t('menu.showGrid'),
-          accelerator: 'CmdOrCtrl+Shift+L',
+          accelerator: state.layoutShortcut,
           click: () => setLayout(state.layout === 'grid' ? 'single' : 'grid'),
         },
         {
@@ -1645,6 +2033,11 @@ function buildMenu(): void {
                     label: t('menu.captureConversationDom'),
                     click: () => void captureConversationDom(),
                   },
+                  {
+                    id: 'send-test-message',
+                    label: t('menu.sendTestMessage'),
+                    click: () => void sendTestMessage(),
+                  },
                 ]),
           ],
         },
@@ -1659,6 +2052,7 @@ function buildMenu(): void {
 
 function createWindow(): void {
   const b = initialBounds();
+  const iconFile = windowIconFile(process.platform, app.isPackaged);
   const w = new BrowserWindow({
     x: b.x,
     y: b.y,
@@ -1670,8 +2064,9 @@ function createWindow(): void {
     maximizable: true,
     fullscreenable: true, // green button / ⌃⌘F on macOS
     title: app.getName(),
-    // macOS takes the icon from the bundle (or the Dock, see below); Windows prefers .ico, Linux .png
-    icon: isMac ? undefined : resource(process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+    // Packaged: macOS takes the icon from the bundle (the Dock icon is set below), Windows prefers
+    // .ico, Linux .png. Run from source: every system shows the dev icon (see app-icon.ts).
+    icon: iconFile ? resource(iconFile) : undefined,
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? BG_DARK : BG_LIGHT,
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
@@ -1696,7 +2091,7 @@ function createWindow(): void {
   w.webContents.on('will-navigate', (e) => e.preventDefault());
   w.on('page-title-updated', (e) => e.preventDefault());
   trackShortcutHint(w.webContents);
-  // Capturing a new sidebar shortcut: preventDefault keeps the key away from the menu shortcuts
+  // Capturing a new shortcut: preventDefault keeps the key away from the menu shortcuts
   // (⌘R must not reload a page, ⌘W must not close the window) as well as from the page.
   w.webContents.on('before-input-event', (event, input) => {
     if (!capturingShortcut || input.type !== 'keyDown') return;
@@ -1706,8 +2101,8 @@ function createWindow(): void {
   w.on('blur', () => {
     shortcutHint.reset();
     if (capturingShortcut) {
-      capturingShortcut = false;
-      sendShortcutCapture({ status: 'cancelled' });
+      sendShortcutCapture({ target: capturingShortcut, status: 'cancelled' });
+      capturingShortcut = null;
     }
   });
   // Coming back to the app: the account on screen counts as seen.
@@ -1743,6 +2138,8 @@ function createWindow(): void {
     dragging = false;
     views.clear();
     win = null;
+    // A message being sent from a hidden window must not keep the app alive.
+    closeHiddenPages();
   });
 
   applyLayout();
@@ -1762,12 +2159,21 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     state = readState(stateFile());
     quota.restore(state.usage);
+    launching = false;
+    // A computer that sleeps leaves the usage timers late: check them as soon as it wakes.
+    powerMonitor.on('resume', () => quota.resume());
+    // A Mac woken for a window may not say it woke (the screen can stay off): while one is
+    // planned, the timers are checked against the clock now and then too.
+    setInterval(() => {
+      if (wakePlanner.current() !== null) quota.resume();
+    }, 30_000).unref();
+    void probeWake().then(updateWake);
     bundledIcons = readBundledIcons(iconsDir(), isProviderId);
     applyLocale();
     applyTheme();
-    // Outside a package (yarn dev / start), the Dock shows Electron's icon: set ours.
-    if (isMac && !app.isPackaged)
-      app.dock?.setIcon(nativeImage.createFromPath(resource('icon-mac.png')));
+    // Outside a package (yarn dev / start), the Dock shows Electron's icon: set the dev one.
+    const dockIcon = dockIconFile(process.platform, app.isPackaged);
+    if (dockIcon) app.dock?.setIcon(nativeImage.createFromPath(resource(dockIcon)));
     buildMenu();
     createWindow();
     void discoverProviderIcons();
@@ -1777,6 +2183,12 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     if (state) writeState();
     quota.dispose();
+    autoMessage.dispose();
+    // The app will not be there to use it: no reason to wake the Mac.
+    clearTimeout(wakeTimer);
+    const planned = wakePlanner.current();
+    if (planned !== null) runWakeNow(cancelCommand(planned));
+    closeHiddenPages();
   });
   app.on('window-all-closed', () => app.quit());
 }

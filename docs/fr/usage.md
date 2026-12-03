@@ -16,7 +16,7 @@
 - Les comptes masqués restent chargés : leurs conversations continuent en arrière-plan.
 - **Conversation mémorisée** : chaque compte se rouvre sur la conversation où il était à la fermeture, et non sur la page d'accueil du service. Seule son adresse est conservée (dans `state.json`) ; les pages de connexion et les autres sites ne sont jamais rouverts.
 - **Affichage → Développement → Utilisation des ressources** montre la mémoire et le CPU pris par chaque compte, la part commune (interface, graphismes, réseau) et le total, actualisés toutes les 2 secondes. Pratique pour voir quel compte pèse le plus ; un compte dont la page n’est pas encore chargée affiche un tiret. Les chiffres sont approximatifs.
-- **Maintiens ⌘ (macOS) ou Ctrl (Windows, Linux)** un instant : le numéro de raccourci de chaque compte (⌘1…⌘9 / Ctrl+1…9) s'affiche à côté de son nom, dans la barre latérale (sur l'icône, dans le rail d'icônes) et au-dessus de chaque case de la grille.
+- **Maintiens ⌘ (macOS) ou Ctrl (Windows, Linux)** un instant : le numéro de raccourci de chaque compte (⌘1…⌘9 / Ctrl+1…9) s'affiche à côté de son nom, dans la barre latérale (sur l'icône, dans le rail d'icônes) et au-dessus de chaque case de la grille. Le raccourci qui bascule entre un seul compte et la grille (**⌘⇧L** / **Ctrl+Maj+L** par défaut) s'affiche aussi, à côté du sélecteur de disposition en bas de la barre latérale (sur le bouton de disposition, sans ⌘ / Ctrl, dans le rail d'icônes). Tu peux le changer dans **⚙ Paramètres → Raccourci pour changer de disposition** (clique sur **Modifier**, puis tape la nouvelle combinaison ; une combinaison déjà utilisée par l'application, ou par le raccourci de la barre latérale, est refusée) ou rétablir celui par défaut.
 - **Notifications** : une notification web émise par un service affiche le nom du compte dans son titre et la pastille de couleur du compte en guise d'icône, pour savoir de quel compte elle vient. Un clic dessus ramène l'app au premier plan sur ce compte. Si tu ne regardes pas ce compte quand il notifie, une pastille apparaît à côté de son nom (et au-dessus de sa colonne) jusqu'à ce que tu l'ouvres, l'icône du Dock rebondit (macOS) ou l'entrée de la barre des tâches clignote (Windows, Linux), et le badge de l'app indique combien de comptes attendent (Dock macOS, lanceur Unity sous Linux). Rien n'apparaît ? **Affichage → Développement → Tester les notifications…** indique si le système les affiche.
 - **Clic droit** dans une page de service : menu contextuel avec couper / copier / coller, suggestions d'orthographe, ouvrir ou copier un lien, copier une image, inspecter l'élément.
 
@@ -24,17 +24,17 @@
 
 Sur macOS, ⌘ est la touche Commande ; sous Windows et Linux, utilise Ctrl à la place.
 
-| Raccourci               | Action                                  |
-| ----------------------- | --------------------------------------- |
-| ⌘1 … ⌘9 / Ctrl+1 … 9    | Aller au compte n                       |
-| Ctrl+Tab / Ctrl+Maj+Tab | Compte suivant / précédent              |
-| ⌘Maj+L / Ctrl+Maj+L     | Basculer un seul / grille               |
-| ⌘Maj+B / Ctrl+Maj+B     | Changer le mode de la barre latérale    |
-| ⌘R / Ctrl+R             | Recharger le compte actif               |
-| ⌘+ ⌘- ⌘0 / Ctrl+ + - 0  | Zoom du compte actif                    |
-| ⌘⌥I / Ctrl+Alt+I        | Outils de développement du compte actif |
-| ⌃⌘F (macOS) / F11       | Plein écran                             |
-| ⌘, / Ctrl+,             | Ouvrir les paramètres                   |
+| Raccourci               | Action                                            |
+| ----------------------- | ------------------------------------------------- |
+| ⌘1 … ⌘9 / Ctrl+1 … 9    | Aller au compte n                                 |
+| Ctrl+Tab / Ctrl+Maj+Tab | Compte suivant / précédent                        |
+| ⌘Maj+L / Ctrl+Maj+L     | Basculer un seul / grille (modifiable)            |
+| ⌘Maj+B / Ctrl+Maj+B     | Changer le mode de la barre latérale (modifiable) |
+| ⌘R / Ctrl+R             | Recharger le compte actif                         |
+| ⌘+ ⌘- ⌘0 / Ctrl+ + - 0  | Zoom du compte actif                              |
+| ⌘⌥I / Ctrl+Alt+I        | Outils de développement du compte actif           |
+| ⌃⌘F (macOS) / F11       | Plein écran                                       |
+| ⌘, / Ctrl+,             | Ouvrir les paramètres                             |
 
 Nouveau compte : menu Comptes → Nouveau compte, ou bouton de la barre latérale.
 
@@ -50,7 +50,38 @@ _Un compte à sa limite, dans la barre latérale et dans son en-tête. Le conten
 - l'heure à laquelle la limite **revient**, le temps restant, et une barre en forme de sablier dessinée sur la fenêtre de 5 heures (elle passe au vert quand la limite est sur le point de revenir) ;
 - une **notification**, avec le nom et la couleur du compte, quand une limite atteinte est réinitialisée.
 
-Le bandeau est reconnu à ce qu'il dit (un court texte qui nomme une limite et donne une heure), et non à la structure de la page, en anglais comme en français. Seule cette phrase est lue ; elle est analysée sur ton ordinateur et n'en sort jamais. La limite reste affichée jusqu'à l'heure de réinitialisation même si la page n'affiche plus le bandeau. Claude uniquement, pour l'instant.
+Le bandeau est reconnu à ce qu'il dit (un court texte qui nomme une limite et donne une heure), et non à la structure de la page, en anglais comme en français. Seule cette phrase est lue ; elle est analysée sur ton ordinateur et n'en sort jamais. La limite reste affichée jusqu'à l'heure de réinitialisation même si la page n'affiche plus le bandeau. Si l'ordinateur était en veille quand la limite est revenue, Cénacle le remarque dès qu'il se réveille. Claude uniquement, pour l'instant.
+
+### Bonjour automatique
+
+Une fenêtre d'utilisation démarre à ton premier message : une limite qui revient à 15 h ne recommence à compter que quand tu écris de nouveau. Pour que la fenêtre suivante démarre toute seule, coche **⚙ Paramètres → Bonjour automatique** pour un compte Claude : quand sa fenêtre se termine, Cénacle dit « Bonjour » dans ce compte et envoie une notification avec l'heure de fin de la nouvelle fenêtre.
+
+- C'est **toujours la même conversation**, réutilisée à chaque fois pour ne pas en créer une nouvelle à chaque fenêtre. Une nouvelle n'est ouverte (puis réutilisée) que si l'ancienne a été supprimée ou n'accepte plus de messages.
+- Le message est écrit depuis une page cachée qui utilise la session du compte, exactement comme tu l'écrirais : pas d'API, pas de rejeu de requêtes.
+- Si l'ordinateur était en veille à la fin de la fenêtre, le bonjour part dès son réveil. Une fenêtre terminée pendant que Cénacle était **fermé** n'est pas saluée : la fenêtre suivante démarre alors à ton propre message.
+- En cas d'échec (hors ligne, déconnecté, page modifiée), il réessaie quelques fois pendant environ 15 minutes, puis une notification t'en donne la raison ; la fenêtre démarre alors à ton prochain message.
+- Rien n'est envoyé pour une fenêtre que tu as déjà ouverte toi-même, ni quand la case est décochée. Il ne part que d'une fenêtre que Cénacle a vue se terminer : un compte jamais vu à sa limite, et qui n'a pas envoyé de message depuis, n'en a pas encore.
+
+### Message programmé
+
+Le bouton **◷** de l'en-tête d'un compte Claude ouvre « Programmer un message » : écris un message maintenant, il part **une seule fois**, à la fin de la fenêtre d'utilisation de ce compte, ce qui démarre aussi la fenêtre suivante.
+
+- Il va dans **la discussion que la page du compte affiche** au moment où tu le programmes (une nouvelle discussion si elle n'en affiche aucune), écrit depuis une page cachée qui utilise la session du compte.
+- Le compte affiche une marque **Programmé** dans son en-tête et dans la barre latérale. Un message par compte : programmer de nouveau le remplace, et la fenêtre permet de le supprimer.
+- Il passe **avant le bonjour automatique**, qui n'a alors plus rien à démarrer.
+- Contrairement au bonjour, il est aussi **rattrapé au lancement** : si la fenêtre s'est terminée pendant que Cénacle était fermé, il part dès l'ouverture de l'app.
+- S'il ne peut pas partir (déconnecté, hors ligne, discussion supprimée ou pleine), une notification en donne la raison et le message **reste programmé** pour la fenêtre suivante ; il n'est jamais déplacé dans une autre discussion. La discussion n'affiche le nouveau message qu'après un rechargement de la page (↻).
+- Sans fenêtre d'utilisation connue (compte jamais vu à sa limite et sans message envoyé depuis), il attend la fin de la prochaine que Cénacle verra.
+
+### Réveil du Mac (expérimental, macOS)
+
+Un Mac en veille à la fin d'une fenêtre d'utilisation n'envoie rien avant de se réveiller. **⚙ Paramètres → Réveil du Mac** fait que Cénacle le réveille juste après la plus proche fin parmi les comptes qui ont quelque chose à envoyer (un message programmé ou un bonjour coché), le garde éveillé jusqu'à l'envoi, et annule le réveil quand tu quittes l'app.
+
+- **Une seule fois**, macOS demande ton mot de passe administrateur. Cénacle ajoute alors une règle sudo, `/etc/sudoers.d/cenacle-wake`, qui permet à ton utilisateur de lancer `pmset schedule wake` et `pmset schedule cancel wake` avec une date et le nom « Cenacle », **et rien d'autre**, sans mot de passe. Le fichier est vérifié par `visudo` avant de remplacer quoi que ce soit.
+- **Retirer l'autorisation**, dans les mêmes paramètres, supprime ce fichier (le mot de passe est redemandé). Désactiver le réglage la garde, pour éviter une demande la fois suivante.
+- Le réveil prévu est visible dans les paramètres (« Prochain réveil : … ») et avec `pmset -g sched` dans un terminal.
+- Il réveille le Mac pour les fenêtres dont Cénacle connaît déjà la fin (lue dans la bannière du service, ou déduite du premier message). Si le Mac ne peut pas être réveillé (capot fermé sur batterie, par exemple), ce qui est dû part quand il se réveille de lui-même, comme avant.
+- Pas encore testé sur un vrai Mac par son auteur : si le Mac ne se réveille pas, `pmset -g sched` dit si l'événement a bien été planifié.
 
 ## Langue et thème
 

@@ -15,7 +15,11 @@ interface Props<T extends string> {
   value: T;
   options: Option<T>[];
   onChange: (value: T) => void;
+  /** A shortcut shown at the right of the label (for example while ⌘ / Ctrl is held). */
+  hint?: string | null;
 }
+
+const LABEL_CLASS = 'mb-1 flex items-center justify-between px-0.5 text-[11px] text-muted';
 
 // A single-choice button group: the WAI-ARIA "radiogroup" pattern (selection follows focus, only
 // the selected option sits in the Tab order, arrow keys move the selection). Shared by
@@ -26,6 +30,7 @@ export function SegmentedControl<T extends string>({
   value,
   options,
   onChange,
+  hint = null,
 }: Props<T>) {
   const wrap = useRef<HTMLDivElement>(null);
 
@@ -44,7 +49,14 @@ export function SegmentedControl<T extends string>({
 
   return (
     <div>
-      <div class={hideLabel ? 'sr-only' : 'mb-1 px-0.5 text-[11px] text-muted'}>{label}</div>
+      <div class={hideLabel ? 'sr-only' : LABEL_CLASS}>
+        {label}
+        {hint && (
+          <kbd class="shortcut rounded-full bg-ink px-1.5 py-px font-sans text-[10px] font-semibold text-bg">
+            {hint}
+          </kbd>
+        )}
+      </div>
       <div
         ref={wrap}
         role="radiogroup"

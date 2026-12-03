@@ -17,7 +17,7 @@
 - Hidden accounts stay loaded, so their conversations keep running in the background.
 - **Conversations remembered**: each account reopens on the conversation it was on when you quit, instead of the service's home page. Only its address is kept (in `state.json`); sign-in pages and other sites are never reopened.
 - **View → Development → Resource usage** shows the memory and CPU taken by each account, what is shared (interface, graphics, network) and the total, refreshed every 2 seconds. Useful to see which account weighs the most; an account whose page is not loaded yet shows a dash. Figures are approximate.
-- **Hold ⌘ (macOS) or Ctrl (Windows, Linux)** for a moment: the shortcut number of each account (⌘1…⌘9 / Ctrl+1…9) appears next to its name, in the sidebar (on the icon, in the icon rail) and above each cell of the grid.
+- **Hold ⌘ (macOS) or Ctrl (Windows, Linux)** for a moment: the shortcut number of each account (⌘1…⌘9 / Ctrl+1…9) appears next to its name, in the sidebar (on the icon, in the icon rail) and above each cell of the grid. The shortcut that switches between a single account and the grid (**⌘⇧L** / **Ctrl+Shift+L** by default) shows too, next to the layout switch at the bottom of the sidebar (on the layout button, without ⌘ / Ctrl, in the icon rail). You can change it in **⚙ Settings → Shortcut to switch the layout** (press **Change**, then the new combination; one the application already uses, or the sidebar shortcut, is refused) or restore the default.
 - **Notifications**: a web notification raised by a service shows the account's name in its title and the account's color dot as its icon, so you know which account it comes from. Clicking it brings the app forward on that account. If you are not looking at that account when it notifies, a dot appears next to its name (and above its column) until you open it, the Dock icon bounces (macOS) or the taskbar entry flashes (Windows, Linux), and the app badge shows how many accounts are waiting (macOS Dock, Linux Unity launcher). Nothing appears? **View → Development → Test notifications…** tells whether the system displays them.
 - **Right-click** in a service page opens a context menu: cut / copy / paste, spelling suggestions, open or copy a link, copy an image, inspect element.
 
@@ -29,8 +29,8 @@ On macOS ⌘ is the Command key; on Windows and Linux use Ctrl instead.
 | ------------------------- | ------------------------------------- |
 | ⌘1 … ⌘9 / Ctrl+1 … 9      | Go to account n                       |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous account               |
-| ⌘⇧L / Ctrl+Shift+L        | Toggle single / grid                  |
-| ⌘⇧B / Ctrl+Shift+B        | Cycle the sidebar mode                |
+| ⌘⇧L / Ctrl+Shift+L        | Toggle single / grid (changeable)     |
+| ⌘⇧B / Ctrl+Shift+B        | Cycle the sidebar mode (changeable)   |
 | ⌘R / Ctrl+R               | Reload the active account             |
 | ⌘+ ⌘- ⌘0 / Ctrl+ + - 0    | Zoom the active account               |
 | ⌘⌥I / Ctrl+Alt+I          | Developer tools of the active account |
@@ -51,7 +51,38 @@ _An account at its limit, in the sidebar and in its cell header. Page content is
 - the time the limit **comes back**, the time left, and an hourglass bar drawn against the 5-hour window (it turns green when the limit is about to come back);
 - a **notification**, with the account's name and color, when a limit that was reached is reset.
 
-The banner is recognized by what it says (a short text that names a limit and gives a time of day), not by the page's markup, in English or in French. Only that sentence is read; it is parsed on your computer and never leaves it. The limit stays shown until its reset time even if the page stops displaying the banner. Claude only, for now.
+The banner is recognized by what it says (a short text that names a limit and gives a time of day), not by the page's markup, in English or in French. Only that sentence is read; it is parsed on your computer and never leaves it. The limit stays shown until its reset time even if the page stops displaying the banner. If the computer was asleep when the limit came back, Cénacle notices it as soon as the computer wakes. Claude only, for now.
+
+### Automatic greeting
+
+A usage window starts with your first message, so a limit that comes back at 3 p.m. only starts counting again when you next write. To have the next window start by itself, tick **⚙ Settings → Automatic greeting** for a Claude account: when its window ends, Cénacle says "Hello" in that account and sends a notification with the time the new window ends.
+
+- It is **always the same conversation**, reused each time so that no new one is created for every window. A new one is started (and then reused) only if the old one was deleted or can no longer take messages.
+- It is written from a hidden page that uses the account's own session, exactly as you would write it: no API, no replay of requests.
+- When the computer was asleep at the end of the window, the greeting goes out as soon as it wakes. A window that ended while Cénacle was **closed** is not greeted: the next window then starts with your own message.
+- If it fails (offline, signed out, the page changed), it tries again a few times over about 15 minutes, then a notification tells you why; the window then starts with your next message.
+- It does nothing for a window you have already opened yourself, and never when the box is unticked. It only starts from a window Cénacle has seen end: an account that has never been seen at its limit, and has not sent a message since, has none yet.
+
+### Scheduled message
+
+The **◷** button in the header of a Claude account opens "Schedule a message": write a message now and it is sent **once**, when the usage window of that account ends, which also starts the next window.
+
+- It goes to **the conversation the account's page shows** when you schedule it (a new conversation if the page shows none), written from a hidden page that uses the account's own session.
+- The account shows a **Scheduled** mark in its header and in the sidebar. One message per account: scheduling again replaces it, and the dialog can remove it.
+- It goes **before the automatic greeting**, which then has nothing left to start.
+- Unlike the greeting, it is also **caught up with at launch**: if the window ended while Cénacle was closed, it is sent as soon as the app opens.
+- If it cannot be sent (signed out, offline, conversation deleted or full), a notification says why and the message **stays scheduled** for the next window; it is never moved to another conversation. Its conversation shows the new message only once the page is reloaded (↻).
+- Without a known usage window (an account never seen at its limit, with no message sent since), it waits for the end of the next one Cénacle sees.
+
+### Waking the Mac (experimental, macOS)
+
+A Mac that sleeps at the end of a usage window sends nothing until it wakes. **⚙ Settings → Wake the Mac** makes Cénacle wake it just after the earliest end among the accounts that have something to send (a scheduled message or a ticked greeting), keeps it awake until the message is out, and cancels the wake when you quit the app.
+
+- **Once**, macOS asks for your administrator password. Cénacle then adds a sudo rule, `/etc/sudoers.d/cenacle-wake`, that lets your user run `pmset schedule wake` and `pmset schedule cancel wake` with a date and the name "Cenacle", **and nothing else**, without a password. The file is checked with `visudo` before it replaces anything.
+- **Remove the permission** in the same settings deletes that file (it asks for the password again). Turning the setting off keeps it, to avoid a prompt next time.
+- The planned wake is visible in the settings ("Next wake: …") and with `pmset -g sched` in a terminal.
+- It wakes the Mac for windows Cénacle already knows the end of (read from the service's banner, or deduced from the first message). If the Mac cannot be woken (lid closed on battery, for example), what is due goes out when it wakes by itself, as before.
+- Not tested on a real Mac by its author yet: if the Mac does not wake, `pmset -g sched` tells whether the event was planned.
 
 ## Language and theme
 

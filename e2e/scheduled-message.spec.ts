@@ -6,11 +6,11 @@ import { addAccount, evalIn, expect, test, waitForServices } from './fixtures';
 
 const header = (sidebar: Page) => sidebar.locator('.cell-head').first();
 // Opens the dialog of the first account: from its "Schedule" button, or, once a message is
-// scheduled, from the menu of its mark.
-const openDialog = async (sidebar: Page) => {
-  const badge = header(sidebar).getByTestId('scheduled-badge');
-  if ((await badge.count()) > 0) {
-    await badge.click();
+// scheduled, from the menu of its mark. The state comes back from the main process a moment after
+// the dialog closes, so `scheduled` says which one to wait for instead of guessing from the page.
+const openDialog = async (sidebar: Page, { scheduled = false } = {}) => {
+  if (scheduled) {
+    await header(sidebar).getByTestId('scheduled-badge').click();
     await sidebar.getByRole('menuitem', { name: 'Edit message…' }).click();
   } else {
     await header(sidebar).getByRole('button', { name: 'Schedule a message' }).click();
@@ -61,13 +61,13 @@ test('the message is kept, shown again, changed and removed', async ({ launch, u
   expect(saved.scheduled[id as string]).toEqual({ text: 'Continue the plan', url: null });
 
   const second = await launch();
-  dialog = await openDialog(second.sidebar);
+  dialog = await openDialog(second.sidebar, { scheduled: true });
   await expect(dialog.getByRole('textbox')).toHaveValue('Continue the plan');
   await expect(dialog).toContainText('new conversation');
   await dialog.getByRole('textbox').fill('Another one');
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(dialog).toBeHidden();
-  dialog = await openDialog(second.sidebar);
+  dialog = await openDialog(second.sidebar, { scheduled: true });
   await expect(dialog.getByRole('textbox')).toHaveValue('Another one');
   await dialog.getByRole('button', { name: 'Remove' }).click();
   await expect(dialog).toBeHidden();
@@ -80,16 +80,16 @@ test('Escape and Cancel leave what was scheduled as it was', async ({ launch }) 
   await dialog.getByRole('textbox').fill('Kept');
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
 
-  dialog = await openDialog(sidebar);
+  dialog = await openDialog(sidebar, { scheduled: true });
   await dialog.getByRole('textbox').fill('Not kept');
   await sidebar.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  dialog = await openDialog(sidebar);
+  dialog = await openDialog(sidebar, { scheduled: true });
   await expect(dialog.getByRole('textbox')).toHaveValue('Kept');
   await dialog.getByRole('textbox').fill('Not kept either');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
-  dialog = await openDialog(sidebar);
+  dialog = await openDialog(sidebar, { scheduled: true });
   await expect(dialog.getByRole('textbox')).toHaveValue('Kept');
 });
 
@@ -121,7 +121,7 @@ test('it is meant for the conversation the page shows', async ({
   await dialog.getByRole('textbox').fill('Continue the plan');
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await openDialog(sidebar).then((d) =>
+  await openDialog(sidebar, { scheduled: true }).then((d) =>
     expect(d).toContainText('conversation it was scheduled from')
   );
   await sidebar.keyboard.press('Escape');
@@ -173,6 +173,7 @@ test.describe('the menu of the mark', () => {
     await dialog.getByRole('textbox').fill(text);
     await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
     await expect(dialog).toBeHidden();
+    await expect(header(sidebar).getByTestId('scheduled-badge')).toBeVisible();
   };
   const openMenu = async (sidebar: Page) => {
     await header(sidebar).getByTestId('scheduled-badge').click();
@@ -181,12 +182,12 @@ test.describe('the menu of the mark', () => {
     await expect(menu.getByRole('menuitem', { name: 'Edit message…' })).toBeFocused();
     return menu;
   };
-  // The file only exists once something was saved; the state of what is scheduled, so far.
+  // The file only exists once something was saved: until then, undefined (and a poll goes on).
   const scheduledOnDisk = (userDataDir: string) => {
     try {
       return Object.values(readState(userDataDir).scheduled);
     } catch {
-      return [];
+      return undefined;
     }
   };
 
@@ -285,7 +286,7 @@ test.describe('the menu of the mark', () => {
     await expect(sidebar.locator('.account').first().getByTestId('scheduled-undo')).toBeVisible();
     await expect(header(sidebar).getByRole('button', { name: 'Schedule a message' })).toBeVisible();
     await expect.poll(() => nativeViewsVisible(app)).toEqual([true]);
-    await expect.poll(() => Object.keys(readState(userDataDir).scheduled)).toEqual([]);
+    await expect.poll(() => scheduledOnDisk(userDataDir)).toEqual([]);
   });
 
   test('"Undo" gives the message back as it was, for the conversation it was written for', async ({

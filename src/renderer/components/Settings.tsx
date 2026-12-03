@@ -5,6 +5,7 @@ import type { SidebarMode } from '../../shared/sidebar';
 import type { PublicState, Theme } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
+import { hideServiceViews } from '../views-hidden';
 import { AutoGreetingField } from './AutoGreetingField';
 import { IconButton } from './IconButton';
 import { LanguageBadge, MoonIcon, SunIcon, SystemIcon } from './icons';
@@ -80,9 +81,7 @@ export function Settings({
   // The service pages are WebContentsViews, native layers the main process stacks above this
   // window's own page (see main/index.ts), so this dialog can only ever appear to cover them if
   // main hides those views while it's open, and shows them again once it's closed.
-  useEffect(() => {
-    void api.setSettingsOpen(open);
-  }, [open]);
+  useEffect(() => (open ? hideServiceViews() : undefined), [open]);
 
   useEffect(() => {
     if (!open) return;

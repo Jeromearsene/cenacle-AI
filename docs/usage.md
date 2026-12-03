@@ -69,7 +69,8 @@ A usage window starts with your first message, so a limit that comes back at 3 p
 The **◷** button in the header of a Claude account opens "Schedule a message": write a message now and it is sent **once**, when the usage window of that account ends, which also starts the next window.
 
 - It goes to **the conversation the account's page shows** when you schedule it (a new conversation if the page shows none), written from a hidden page that uses the account's own session.
-- The account shows a **Scheduled** mark in its header and in the sidebar. One message per account: scheduling again replaces it, and the dialog can remove it.
+- The account shows a **Scheduled** mark in its header and in the sidebar, in place of the ◷ button. One message per account: scheduling again replaces it.
+- Click the mark for its menu: the message and when it should go, **Edit message…** (the same dialog, on the message) and **Cancel scheduling**. Cancelling is immediate; **Cancelled · Undo** takes its place for a few seconds and gives the message back exactly as it was, conversation included.
 - It goes **before the automatic relaunch**, which then has nothing left to start.
 - Unlike the relaunch, it is also **caught up with at launch**: if the window ended while Cénacle was closed, it is sent as soon as the app opens.
 - If it cannot be sent (signed out, offline, conversation deleted or full), a notification says why and the message **stays scheduled** for the next window; it is never moved to another conversation. Its conversation shows the new message only once the page is reloaded (↻).

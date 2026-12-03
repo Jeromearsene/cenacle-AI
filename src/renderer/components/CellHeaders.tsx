@@ -15,7 +15,7 @@ import {
   sessionTooltip,
   toneClasses,
 } from './Quota';
-import { ScheduledBadge } from './ScheduledBadge';
+import { ScheduledMark } from './ScheduledBadge';
 
 interface Props {
   state: PublicState;
@@ -157,7 +157,7 @@ export function CellHeaders({
             <span class={`name min-w-0 flex-1 truncate ${current ? 'font-bold' : 'font-medium'}`}>
               {acc.name}
             </span>
-            {state.scheduled[acc.id] && <ScheduledBadge withText />}
+            <ScheduledMark accountId={acc.id} scheduled={acc.id in state.scheduled} withText />
             {state.unread.includes(acc.id) && (
               <span
                 role="img"
@@ -210,9 +210,9 @@ export function CellHeaders({
                   onClick={() => void api.setAutoGreeting(acc.id, true)}
                 />
               ))}
-            {canSchedule.has(acc.provider) && (
+            {canSchedule.has(acc.provider) && !(acc.id in state.scheduled) && (
               <IconButton
-                label={t(state.scheduled[acc.id] ? 'scheduled.edit' : 'scheduled.open')}
+                label={t('scheduled.open')}
                 glyph="◷"
                 onClick={() => onSchedule(acc.id)}
               />

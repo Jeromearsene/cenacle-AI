@@ -14,6 +14,8 @@ const api: MultiApi = {
     ipcRenderer.invoke('accounts:setAutoGreeting', id, enabled),
   setScheduledMessage: (id: string, text: string | null) =>
     ipcRenderer.invoke('accounts:setScheduledMessage', id, text),
+  cancelScheduledMessage: (id: string) => ipcRenderer.invoke('accounts:cancelScheduled', id),
+  restoreScheduledMessage: (id: string) => ipcRenderer.invoke('accounts:restoreScheduled', id),
   setWakeMac: (enabled: boolean) => ipcRenderer.invoke('wake:set', enabled),
   removeWakePermission: () => ipcRenderer.invoke('wake:removePermission'),
   removeAccount: (id: string) => ipcRenderer.invoke('accounts:remove', id),

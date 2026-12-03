@@ -68,7 +68,8 @@ Une fenêtre d'utilisation démarre à ton premier message : une limite qui revi
 Le bouton **◷** de l'en-tête d'un compte Claude ouvre « Programmer un message » : écris un message maintenant, il part **une seule fois**, à la fin de la fenêtre d'utilisation de ce compte, ce qui démarre aussi la fenêtre suivante.
 
 - Il va dans **la discussion que la page du compte affiche** au moment où tu le programmes (une nouvelle discussion si elle n'en affiche aucune), écrit depuis une page cachée qui utilise la session du compte.
-- Le compte affiche une marque **Programmé** dans son en-tête et dans la barre latérale. Un message par compte : programmer de nouveau le remplace, et la fenêtre permet de le supprimer.
+- Le compte affiche une marque **Programmé** dans son en-tête et dans la barre latérale, à la place du bouton ◷. Un message par compte : programmer de nouveau le remplace.
+- Un clic sur la marque ouvre son menu : le message et l'heure d'envoi prévue, **Modifier le message…** (la même fenêtre, sur le message) et **Annuler la programmation**. L'annulation est immédiate ; **Annulé · Rétablir** prend la place de la marque pendant quelques secondes et remet le message exactement comme il était, discussion comprise.
 - Il passe **avant la relance automatique**, qui n'a alors plus rien à démarrer.
 - Contrairement à la relance, il est aussi **rattrapé au lancement** : si la fenêtre s'est terminée pendant que Cénacle était fermé, il part dès l'ouverture de l'app.
 - S'il ne peut pas partir (déconnecté, hors ligne, discussion supprimée ou pleine), une notification en donne la raison et le message **reste programmé** pour la fenêtre suivante ; il n'est jamais déplacé dans une autre discussion. La discussion n'affiche le nouveau message qu'après un rechargement de la page (↻).

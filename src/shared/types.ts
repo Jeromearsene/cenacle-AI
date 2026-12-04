@@ -190,6 +190,13 @@ export interface MultiApi {
    * none), or removes it when `text` is null. False when it cannot be done.
    */
   setScheduledMessage(id: string, text: string | null): Promise<boolean>;
+  /** Cancels the message scheduled for an account, keeping it for `restoreScheduledMessage`. */
+  cancelScheduledMessage(id: string): Promise<boolean>;
+  /**
+   * Gives back the message that was cancelled last for an account, as it was. False when there is
+   * none, or when another one was scheduled since.
+   */
+  restoreScheduledMessage(id: string): Promise<boolean>;
   /**
    * Turns the wake from sleep on or off. Turning it on the first time asks macOS for an
    * administrator password, once, to allow it.

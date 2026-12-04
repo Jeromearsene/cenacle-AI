@@ -53,13 +53,14 @@ _An account at its limit, in the sidebar and in its cell header. Page content is
 
 The banner is recognized by what it says (a short text that names a limit and gives a time of day), not by the page's markup, in English or in French. Only that sentence is read; it is parsed on your computer and never leaves it. The limit stays shown until its reset time even if the page stops displaying the banner. If the computer was asleep when the limit came back, Cénacle notices it as soon as the computer wakes. Claude only, for now.
 
-### Automatic greeting
+### Automatic relaunch
 
-A usage window starts with your first message, so a limit that comes back at 3 p.m. only starts counting again when you next write. To have the next window start by itself, tick **⚙ Settings → Automatic greeting** for a Claude account: when its window ends, Cénacle says "Hello" in that account and sends a notification with the time the new window ends.
+A usage window starts with your first message, so a limit that comes back at 3 p.m. only starts counting again when you next write. To have the next window start by itself, tick **⚙ Settings → Automatic relaunch** for a Claude account: as soon as its quota resets, Cénacle sends a short message ("Hello") in that account to start the count again, and sends a notification with the time the new window ends.
 
+- Each account that has it on shows a **ring-and-play icon** in the sidebar, and a **Relaunch** button in its header (a quiet icon while it is off). Click that button, or the one that appears when you hover the account in the sidebar, to turn it on or off without opening Settings; Settings shows the same switch.
 - It is **always the same conversation**, reused each time so that no new one is created for every window. A new one is started (and then reused) only if the old one was deleted or can no longer take messages.
 - It is written from a hidden page that uses the account's own session, exactly as you would write it: no API, no replay of requests.
-- When the computer was asleep at the end of the window, the greeting goes out as soon as it wakes. A window that ended while Cénacle was **closed** is not greeted: the next window then starts with your own message.
+- When the computer was asleep at the end of the window, the relaunch goes out as soon as it wakes. A window that ended while Cénacle was **closed** is not relaunched: the next window then starts with your own message.
 - If it fails (offline, signed out, the page changed), it tries again a few times over about 15 minutes, then a notification tells you why; the window then starts with your next message.
 - It does nothing for a window you have already opened yourself, and never when the box is unticked. It only starts from a window Cénacle has seen end: an account that has never been seen at its limit, and has not sent a message since, has none yet.
 
@@ -68,15 +69,16 @@ A usage window starts with your first message, so a limit that comes back at 3 p
 The **◷** button in the header of a Claude account opens "Schedule a message": write a message now and it is sent **once**, when the usage window of that account ends, which also starts the next window.
 
 - It goes to **the conversation the account's page shows** when you schedule it (a new conversation if the page shows none), written from a hidden page that uses the account's own session.
-- The account shows a **Scheduled** mark in its header and in the sidebar. One message per account: scheduling again replaces it, and the dialog can remove it.
-- It goes **before the automatic greeting**, which then has nothing left to start.
-- Unlike the greeting, it is also **caught up with at launch**: if the window ended while Cénacle was closed, it is sent as soon as the app opens.
+- The account shows a **Scheduled** mark in its header and in the sidebar, in place of the ◷ button. One message per account: scheduling again replaces it.
+- Click the mark for its menu: the message and when it should go, **Edit message…** (the same dialog, on the message) and **Cancel scheduling**. Cancelling is immediate; **Cancelled · Undo** takes its place for a few seconds and gives the message back exactly as it was, conversation included.
+- It goes **before the automatic relaunch**, which then has nothing left to start.
+- Unlike the relaunch, it is also **caught up with at launch**: if the window ended while Cénacle was closed, it is sent as soon as the app opens.
 - If it cannot be sent (signed out, offline, conversation deleted or full), a notification says why and the message **stays scheduled** for the next window; it is never moved to another conversation. Its conversation shows the new message only once the page is reloaded (↻).
 - Without a known usage window (an account never seen at its limit, with no message sent since), it waits for the end of the next one Cénacle sees.
 
 ### Waking the Mac (experimental, macOS)
 
-A Mac that sleeps at the end of a usage window sends nothing until it wakes. **⚙ Settings → Wake the Mac** makes Cénacle wake it just after the earliest end among the accounts that have something to send (a scheduled message or a ticked greeting), keeps it awake until the message is out, and cancels the wake when you quit the app.
+A Mac that sleeps at the end of a usage window sends nothing until it wakes. **⚙ Settings → Wake the Mac** makes Cénacle wake it just after the earliest end among the accounts that have something to send (a scheduled message or a ticked relaunch), keeps it awake until the message is out, and cancels the wake when you quit the app.
 
 - **Once**, macOS asks for your administrator password. Cénacle then adds a sudo rule, `/etc/sudoers.d/cenacle-wake`, that lets your user run `pmset schedule wake` and `pmset schedule cancel wake` with a date and the name "Cenacle", **and nothing else**, without a password. The file is checked with `visudo` before it replaces anything.
 - **Remove the permission** in the same settings deletes that file (it asks for the password again). Turning the setting off keeps it, to avoid a prompt next time.

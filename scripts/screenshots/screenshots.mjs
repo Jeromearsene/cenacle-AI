@@ -338,6 +338,23 @@ async function renameFirst(sidebar, name) {
   await sidebar.locator('input.rename').press('Enter');
 }
 
+/** Widens the sidebar (drags its handle) until the name of the app is no longer cut short. */
+async function widenSidebar(sidebar) {
+  const missing = () =>
+    sidebar.locator('.brand').evaluate((el) => Math.max(0, el.scrollWidth - el.clientWidth));
+  const extra = await missing();
+  if (extra === 0) return;
+  const box = await sidebar.locator('.sidebar-handle').boundingBox();
+  if (!box) throw new Error('sidebar handle not visible');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await sidebar.mouse.move(x, y);
+  await sidebar.mouse.down();
+  await sidebar.mouse.move(x + extra + 8, y, { steps: 10 });
+  await sidebar.mouse.up();
+  await waitUntil(async () => (await missing()) === 0, 'the app name fits in the sidebar');
+}
+
 /** Three accounts (Claude, ChatGPT, Gemini), named and with their demo conversation. */
 async function setUpAccounts(session, texts) {
   const { sidebar } = session;
@@ -345,6 +362,7 @@ async function setUpAccounts(session, texts) {
   await addAccount(sidebar, texts, 'ChatGPT', texts.names[1]);
   await addAccount(sidebar, texts, 'Gemini', texts.names[2]);
   await sidebar.locator('.account').nth(2).waitFor();
+  await widenSidebar(sidebar);
 }
 
 async function setGrid(session, texts) {

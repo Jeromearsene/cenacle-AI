@@ -352,6 +352,9 @@ async function setGrid(session, texts) {
   await sidebar.getByRole('radio', { name: texts.grid }).click();
   await sidebar.locator('.cell-head').nth(2).waitFor();
   await fillViews(app, texts, 3);
+  // The account added last is the active one: put the first one (on the left) back instead.
+  await sidebar.locator('.account').first().click();
+  await sleep(300);
 }
 
 async function setDarkTheme(session, texts) {

@@ -88,6 +88,7 @@ import {
   type PersistedState,
   type PublicState,
   type Rect,
+  type ScheduledMessage,
   type ShortcutCapture,
   type WakeOutcome,
 } from '../shared/types';
@@ -542,6 +543,33 @@ function setScheduledMessage(id: string, text: unknown): boolean {
     if (!clean || clean.length > MAX_SCHEDULED_LENGTH) return false;
     state.scheduled[id] = { text: clean, url: conversationOf(acc) };
   }
+  scheduleSave();
+  updateWake();
+  notify();
+  return true;
+}
+
+// What was cancelled last for each account, so that "Restore" gives the message back exactly as it
+// was (the conversation it is meant for included). Kept in memory only: it is a few seconds' grace.
+const cancelledSchedules = new Map<string, ScheduledMessage>();
+
+function cancelScheduledMessage(id: string): boolean {
+  const current = state.scheduled[id];
+  if (!current) return false;
+  cancelledSchedules.set(id, current);
+  delete state.scheduled[id];
+  scheduleSave();
+  updateWake();
+  notify();
+  return true;
+}
+
+function restoreScheduledMessage(id: string): boolean {
+  const previous = cancelledSchedules.get(id);
+  cancelledSchedules.delete(id);
+  // Something was scheduled since, or the account is gone: that one wins.
+  if (!previous || state.scheduled[id] || !findAccount(id)) return false;
+  state.scheduled[id] = previous;
   scheduleSave();
   updateWake();
   notify();
@@ -1467,6 +1495,7 @@ async function removeAccount(id: string): Promise<boolean> {
   autoMessage.cancel(id);
   delete state.greetingChats[id];
   delete state.scheduled[id];
+  cancelledSchedules.delete(id);
   requestLogs.delete(id);
   unread.forget(id);
   const ses = session.fromPartition(partitionOf(id));
@@ -1832,6 +1861,8 @@ handle('accounts:setScheduledMessage', (id, text) => {
   if (!isId(id) || (text !== null && typeof text !== 'string')) return false;
   return setScheduledMessage(id, text);
 });
+handle('accounts:cancelScheduled', (id) => isId(id) && cancelScheduledMessage(id));
+handle('accounts:restoreScheduled', (id) => isId(id) && restoreScheduledMessage(id));
 handle(
   'accounts:setAutoGreeting',
   (id, enabled) => isId(id) && typeof enabled === 'boolean' && setAutoGreeting(id, enabled)

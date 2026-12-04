@@ -52,13 +52,14 @@ _Un compte à sa limite, dans la barre latérale et dans son en-tête. Le conten
 
 Le bandeau est reconnu à ce qu'il dit (un court texte qui nomme une limite et donne une heure), et non à la structure de la page, en anglais comme en français. Seule cette phrase est lue ; elle est analysée sur ton ordinateur et n'en sort jamais. La limite reste affichée jusqu'à l'heure de réinitialisation même si la page n'affiche plus le bandeau. Si l'ordinateur était en veille quand la limite est revenue, Cénacle le remarque dès qu'il se réveille. Claude uniquement, pour l'instant.
 
-### Bonjour automatique
+### Relance automatique
 
-Une fenêtre d'utilisation démarre à ton premier message : une limite qui revient à 15 h ne recommence à compter que quand tu écris de nouveau. Pour que la fenêtre suivante démarre toute seule, coche **⚙ Paramètres → Bonjour automatique** pour un compte Claude : quand sa fenêtre se termine, Cénacle dit « Bonjour » dans ce compte et envoie une notification avec l'heure de fin de la nouvelle fenêtre.
+Une fenêtre d'utilisation démarre à ton premier message : une limite qui revient à 15 h ne recommence à compter que quand tu écris de nouveau. Pour que la fenêtre suivante démarre toute seule, coche **⚙ Paramètres → Relance automatique** pour un compte Claude : dès que son quota est réinitialisé, Cénacle envoie un court message (« Bonjour ») dans ce compte pour relancer le décompte, et envoie une notification avec l'heure de fin de la nouvelle fenêtre.
 
+- Chaque compte qui l'a activée affiche une **icône cercle et lecture** dans la barre latérale, et un bouton **Relance** dans son en-tête (une icône discrète tant qu'elle est coupée). Un clic sur ce bouton, ou sur celui qui apparaît au survol du compte dans la barre latérale, l'active ou la coupe sans ouvrir les Paramètres ; les Paramètres montrent le même interrupteur.
 - C'est **toujours la même conversation**, réutilisée à chaque fois pour ne pas en créer une nouvelle à chaque fenêtre. Une nouvelle n'est ouverte (puis réutilisée) que si l'ancienne a été supprimée ou n'accepte plus de messages.
 - Le message est écrit depuis une page cachée qui utilise la session du compte, exactement comme tu l'écrirais : pas d'API, pas de rejeu de requêtes.
-- Si l'ordinateur était en veille à la fin de la fenêtre, le bonjour part dès son réveil. Une fenêtre terminée pendant que Cénacle était **fermé** n'est pas saluée : la fenêtre suivante démarre alors à ton propre message.
+- Si l'ordinateur était en veille à la fin de la fenêtre, la relance part dès son réveil. Une fenêtre terminée pendant que Cénacle était **fermé** n'est pas relancée : la fenêtre suivante démarre alors à ton propre message.
 - En cas d'échec (hors ligne, déconnecté, page modifiée), il réessaie quelques fois pendant environ 15 minutes, puis une notification t'en donne la raison ; la fenêtre démarre alors à ton prochain message.
 - Rien n'est envoyé pour une fenêtre que tu as déjà ouverte toi-même, ni quand la case est décochée. Il ne part que d'une fenêtre que Cénacle a vue se terminer : un compte jamais vu à sa limite, et qui n'a pas envoyé de message depuis, n'en a pas encore.
 
@@ -67,15 +68,16 @@ Une fenêtre d'utilisation démarre à ton premier message : une limite qui revi
 Le bouton **◷** de l'en-tête d'un compte Claude ouvre « Programmer un message » : écris un message maintenant, il part **une seule fois**, à la fin de la fenêtre d'utilisation de ce compte, ce qui démarre aussi la fenêtre suivante.
 
 - Il va dans **la discussion que la page du compte affiche** au moment où tu le programmes (une nouvelle discussion si elle n'en affiche aucune), écrit depuis une page cachée qui utilise la session du compte.
-- Le compte affiche une marque **Programmé** dans son en-tête et dans la barre latérale. Un message par compte : programmer de nouveau le remplace, et la fenêtre permet de le supprimer.
-- Il passe **avant le bonjour automatique**, qui n'a alors plus rien à démarrer.
-- Contrairement au bonjour, il est aussi **rattrapé au lancement** : si la fenêtre s'est terminée pendant que Cénacle était fermé, il part dès l'ouverture de l'app.
+- Le compte affiche une marque **Programmé** dans son en-tête et dans la barre latérale, à la place du bouton ◷. Un message par compte : programmer de nouveau le remplace.
+- Un clic sur la marque ouvre son menu : le message et l'heure d'envoi prévue, **Modifier le message…** (la même fenêtre, sur le message) et **Annuler la programmation**. L'annulation est immédiate ; **Annulé · Rétablir** prend la place de la marque pendant quelques secondes et remet le message exactement comme il était, discussion comprise.
+- Il passe **avant la relance automatique**, qui n'a alors plus rien à démarrer.
+- Contrairement à la relance, il est aussi **rattrapé au lancement** : si la fenêtre s'est terminée pendant que Cénacle était fermé, il part dès l'ouverture de l'app.
 - S'il ne peut pas partir (déconnecté, hors ligne, discussion supprimée ou pleine), une notification en donne la raison et le message **reste programmé** pour la fenêtre suivante ; il n'est jamais déplacé dans une autre discussion. La discussion n'affiche le nouveau message qu'après un rechargement de la page (↻).
 - Sans fenêtre d'utilisation connue (compte jamais vu à sa limite et sans message envoyé depuis), il attend la fin de la prochaine que Cénacle verra.
 
 ### Réveil du Mac (expérimental, macOS)
 
-Un Mac en veille à la fin d'une fenêtre d'utilisation n'envoie rien avant de se réveiller. **⚙ Paramètres → Réveil du Mac** fait que Cénacle le réveille juste après la plus proche fin parmi les comptes qui ont quelque chose à envoyer (un message programmé ou un bonjour coché), le garde éveillé jusqu'à l'envoi, et annule le réveil quand tu quittes l'app.
+Un Mac en veille à la fin d'une fenêtre d'utilisation n'envoie rien avant de se réveiller. **⚙ Paramètres → Réveil du Mac** fait que Cénacle le réveille juste après la plus proche fin parmi les comptes qui ont quelque chose à envoyer (un message programmé ou une relance cochée), le garde éveillé jusqu'à l'envoi, et annule le réveil quand tu quittes l'app.
 
 - **Une seule fois**, macOS demande ton mot de passe administrateur. Cénacle ajoute alors une règle sudo, `/etc/sudoers.d/cenacle-wake`, qui permet à ton utilisateur de lancer `pmset schedule wake` et `pmset schedule cancel wake` avec une date et le nom « Cenacle », **et rien d'autre**, sans mot de passe. Le fichier est vérifié par `visudo` avant de remplacer quoi que ce soit.
 - **Retirer l'autorisation**, dans les mêmes paramètres, supprime ce fichier (le mot de passe est redemandé). Désactiver le réglage la garde, pour éviter une demande la fois suivante.

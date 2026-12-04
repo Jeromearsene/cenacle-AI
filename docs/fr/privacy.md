@@ -31,7 +31,7 @@ Les pages des services sont des sites web : l'app ne leur accorde que ce qu'un c
 
 ## Messages envoyés par l'application
 
-Cénacle n'écrit jamais de lui-même dans un service, sauf pour ce que tu demandes : le **bonjour automatique** que tu coches pour un compte (Paramètres), et un **message que tu programmes** toi-même, conservé dans `state.json` jusqu'à son envoi. Pour le bonjour : quand sa fenêtre d'utilisation se termine, il tape un seul mot dans une page cachée qui utilise la session de ce compte, dans la conversation qu'il avait utilisée la fois d'avant. Rien n'est lu dans la conversation : seulement si la zone de message a été trouvée, si le texte y est entré et si une réponse a démarré. Un message programmé part de la même façon, dans la discussion pour laquelle tu l'as écrit. Par défaut rien n'est jamais envoyé : les deux sont désactivés tant que tu ne le demandes pas.
+Cénacle n'écrit jamais de lui-même dans un service, sauf pour ce que tu demandes : la **relance automatique** que tu coches pour un compte (Paramètres), et un **message que tu programmes** toi-même, conservé dans `state.json` jusqu'à son envoi. Pour la relance : quand son quota est réinitialisé, il tape un seul mot dans une page cachée qui utilise la session de ce compte, dans la conversation qu'il avait utilisée la fois d'avant. Rien n'est lu dans la conversation : seulement si la zone de message a été trouvée, si le texte y est entré et si une réponse a démarré. Un message programmé part de la même façon, dans la discussion pour laquelle tu l'as écrit. Par défaut rien n'est jamais envoyé : les deux sont désactivés tant que tu ne le demandes pas.
 
 ## Réveil du Mac
 
@@ -55,5 +55,5 @@ Ce que tu peux faire :
   - macOS : `~/Library/Application Support/Cénacle/`
   - Windows : `%APPDATA%\Cénacle\`
   - Linux : `~/.config/Cénacle/`
-- Liste des comptes, mise en page, taille de fenêtre, adresse de la dernière conversation de chaque compte, adresse de la conversation du bonjour automatique si tu l'as coché, message que tu as programmé avec sa discussion, et petite icône de chaque service (le favicon annoncé par sa page, cherché sur la page d'accueil du service ou à `/favicon.ico`, avec la session du compte) : `state.json` dans le même dossier.
+- Liste des comptes, mise en page, taille de fenêtre, adresse de la dernière conversation de chaque compte, adresse de la conversation de la relance automatique si tu l'as cochée, message que tu as programmé avec sa discussion, et petite icône de chaque service (le favicon annoncé par sa page, cherché sur la page d'accueil du service ou à `/favicon.ico`, avec la session du compte) : `state.json` dans le même dossier.
 - Les données de session ne sont jamais dans le dossier du projet.

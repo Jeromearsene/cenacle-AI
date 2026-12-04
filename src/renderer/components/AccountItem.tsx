@@ -3,6 +3,7 @@ import type { Account } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { IconButton } from './IconButton';
+import { RelaunchIcon } from './icons';
 import { ProviderLogo } from './ProviderLogo';
 import {
   QuotaBar,
@@ -14,7 +15,7 @@ import {
   toneClasses,
 } from './Quota';
 import { RenameInput } from './RenameInput';
-import { ScheduledBadge } from './ScheduledBadge';
+import { ScheduledMark } from './ScheduledBadge';
 
 interface Props {
   account: Account;
@@ -28,6 +29,8 @@ interface Props {
   unread: boolean;
   /** A message waits for the end of the usage window of this account. */
   scheduled?: boolean;
+  /** Whether the account relaunches its usage window by itself; undefined when it cannot. */
+  relaunch?: boolean;
   /** Grid mode, and this account is not in the grid. */
   outsideGrid: boolean;
   onDragStart: (event: PointerEvent) => void;
@@ -58,6 +61,7 @@ export function AccountItem({
   active,
   unread,
   scheduled,
+  relaunch,
   outsideGrid,
   onDragStart,
   dragging,
@@ -152,7 +156,18 @@ export function AccountItem({
             >
               {account.name}
             </span>
-            {scheduled && <ScheduledBadge />}
+            <ScheduledMark accountId={account.id} scheduled={scheduled === true} />
+            {relaunch && (
+              <span
+                role="img"
+                aria-label={t('relaunch.mark')}
+                title={t('relaunch.mark')}
+                data-testid="relaunch-mark"
+                class="grid size-[18px] flex-none place-items-center text-accent"
+              >
+                <RelaunchIcon />
+              </span>
+            )}
             {unread && (
               <span
                 role="img"
@@ -177,6 +192,14 @@ export function AccountItem({
             <span
               class={`actions gap-0.5 ${shortcut ? 'hidden' : 'hidden group-focus-within:flex group-hover:flex'}`}
             >
+              {relaunch !== undefined && (
+                <IconButton
+                  label={t(relaunch ? 'relaunch.turnOff' : 'relaunch.turnOn')}
+                  glyph={<RelaunchIcon />}
+                  pressed={relaunch}
+                  onClick={() => void api.setAutoGreeting(account.id, !relaunch)}
+                />
+              )}
               <IconButton label={t('account.rename')} glyph="✎" onClick={onStartRename} />
               {removable && (
                 <IconButton

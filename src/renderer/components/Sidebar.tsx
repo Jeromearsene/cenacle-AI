@@ -64,6 +64,8 @@ export function Sidebar({
   // still drawn, or the presses made in between are lost.
   const lastKey = useRef<{ width: number; at: number } | null>(null);
   const gridIds = new Set(state.rects.map((r) => r.id));
+  // Services whose accounts can relaunch their usage window by themselves.
+  const canRelaunch = new Set(state.providers.filter((p) => p.autoSend).map((p) => p.id));
   const unreadIds = new Set(state.unread);
   const now = useNow(
     30_000,
@@ -131,6 +133,7 @@ export function Sidebar({
               active={acc.id === state.activeId}
               unread={unreadIds.has(acc.id)}
               scheduled={acc.id in state.scheduled}
+              relaunch={canRelaunch.has(acc.provider) ? acc.autoGreeting === true : undefined}
               outsideGrid={state.layout === 'grid' && !gridIds.has(acc.id)}
               onDragStart={(e) => onDragStart(acc.id, e)}
               dragging={drag?.id === acc.id}

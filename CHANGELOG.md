@@ -1,5 +1,17 @@
 # cenacle-ai
 
+## 0.16.0
+
+### Minor Changes
+
+- [#117](https://github.com/Jeromearsene/cenacle-AI/pull/117) [`ed9108e`](https://github.com/Jeromearsene/cenacle-AI/commit/ed9108e9d26fc05b638ceac72f70de2a9a04710a) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The accounts that relaunch their usage window by themselves are now visible (an icon in the sidebar, a "Relaunch" button in the header), and the relaunch can be turned on or off from there or from the sidebar row, without going through Settings.
+
+- [#115](https://github.com/Jeromearsene/cenacle-AI/pull/115) [`97daaa7`](https://github.com/Jeromearsene/cenacle-AI/commit/97daaa7c0b155c0aac99798b372187d662c545bd) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The "Scheduled" mark is now a button: it opens a menu to edit the scheduled message or cancel it. Cancelling is immediate, with a few seconds to undo it (the message comes back as it was, for the same conversation).
+
+### Patch Changes
+
+- [#116](https://github.com/Jeromearsene/cenacle-AI/pull/116) [`5eab964`](https://github.com/Jeromearsene/cenacle-AI/commit/5eab964dbf86c5247965d9ef57729fc7cb9be162) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The automatic greeting is now called "automatic relaunch" (Settings, notifications and docs): as soon as the quota resets, it sends a short message to start the count again.
+
 ## 0.15.0
 
 ### Minor Changes

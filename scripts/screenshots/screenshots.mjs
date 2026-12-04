@@ -394,9 +394,13 @@ async function setDarkTheme(session, texts) {
 
 // ------------------------------------------------------------------ capture
 
+/** Takes the focus off whatever has it (a clicked account shows its buttons while focused). */
+const blurSidebar = (sidebar) => sidebar.evaluate(() => document.activeElement?.blur());
+
 /** The whole window, service pages included, as a PNG file. */
 async function captureWindow(session, file) {
   const { app, sidebar } = session;
+  await blurSidebar(sidebar);
   // Nothing under the mouse: no hover highlight on the picture.
   if (!session.keepMouse) await sidebar.mouse.move(2, WINDOW.height - 2);
   await sleep(300);
@@ -479,8 +483,10 @@ const SCENES = {
     const { app, sidebar } = session;
     await setUpAccounts(session, texts);
     await sidebar.locator('.account').first().click();
-    // The pill hides while the mouse is over its account (the row shows its buttons instead).
+    // The pill hides while the mouse is over its account or the row has the focus (the row shows
+    // its buttons instead).
     await sidebar.mouse.move(2, WINDOW.height - 2);
+    await blurSidebar(sidebar);
     const [view] = await fillViews(app, texts, 1);
     const banner = texts.banner(resetTime());
     await runInView(

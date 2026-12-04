@@ -147,17 +147,24 @@ test.describe('pollUntil', () => {
 });
 
 /** A fake WebContents: scripted executeJavaScript answers (by call index, shared across every
- * script since the fake doesn't parse which one it received) and a recorder of every input event
- * sent, so a test can assert the open/type/close sequence without launching the app. */
+ * script since the fake doesn't parse which one it received), a recorder of every input event
+ * sent, and of every `setBackgroundThrottling` call, so a test can assert the open/type/close
+ * sequence — and that throttling is lifted for it and restored afterwards — without launching the
+ * app. */
 function fakeWebContents(answers: unknown[]) {
   const events: unknown[] = [];
+  const throttleCalls: boolean[] = [];
   let call = 0;
   return {
     events,
+    throttleCalls,
     wc: {
       executeJavaScript: async () => answers[Math.min(call++, answers.length - 1)],
       sendInputEvent: (ev: unknown) => {
         events.push(ev);
+      },
+      setBackgroundThrottling: (allowed: boolean) => {
+        throttleCalls.push(allowed);
       },
     },
   };
@@ -165,21 +172,24 @@ function fakeWebContents(answers: unknown[]) {
 
 test.describe('searchAccount', () => {
   test('an unknown provider sends nothing and reports search-unavailable', async () => {
-    const { wc, events } = fakeWebContents([]);
+    const { wc, events, throttleCalls } = fakeWebContents([]);
     const result = await searchAccount(wc, 'not-a-provider', 'acc1', 'https://example.com', 'q');
     expect(result).toEqual({ status: 'search-unavailable', hits: [] });
     expect(events).toEqual([]);
+    // Nothing is ever going to touch this page, so its throttling is left alone too.
+    expect(throttleCalls).toEqual([]);
   });
 
   test('an empty query sends nothing either — nothing to search for', async () => {
-    const { wc, events } = fakeWebContents([]);
+    const { wc, events, throttleCalls } = fakeWebContents([]);
     const result = await searchAccount(wc, 'claude', 'acc1', 'https://claude.ai', '');
     expect(result).toEqual({ status: 'search-unavailable', hits: [] });
     expect(events).toEqual([]);
+    expect(throttleCalls).toEqual([]);
   });
 
   test('the dialog never focusing means search-unavailable, and nothing is typed or closed', async () => {
-    const { wc, events } = fakeWebContents([{ focused: false, tag: null }]);
+    const { wc, events, throttleCalls } = fakeWebContents([{ focused: false, tag: null }]);
     const result = await searchAccount(wc, 'claude', 'acc1', 'https://claude.ai', 'widget', {
       focusSchedule: [1, 1],
       sleep: noSleep,
@@ -187,6 +197,22 @@ test.describe('searchAccount', () => {
     expect(result).toEqual({ status: 'search-unavailable', hits: [] });
     // Only the open shortcut was sent — no typing, no Escape.
     expect(events).toEqual(openKeyEvents('claude', process.platform));
+    // Throttling is still lifted for the attempt, and restored once it gives up — a backgrounded
+    // page that never even focuses its own dialog is the clearest sign it needed this.
+    expect(throttleCalls).toEqual([false, true]);
+  });
+
+  test('the page stays unthrottled for the whole live sequence, and only for it', async () => {
+    const { wc, throttleCalls } = fakeWebContents([{ focused: true, tag: 'INPUT' }, { items: [] }]);
+    await searchAccount(wc, 'perplexity', 'acc2', 'https://www.perplexity.ai', 'q', {
+      focusSchedule: [1],
+      resultsSchedule: [1, 1],
+      sleep: noSleep,
+    });
+    // A hidden account's page is otherwise left throttled (see placeViews in main/index.ts) — this
+    // is lifted only around the drive itself, and restored once it ends, success or not: a page
+    // sitting hidden the rest of the time earns no CPU for it.
+    expect(throttleCalls).toEqual([false, true]);
   });
 
   test('the full sequence: open, wait for focus, type, wait for results, close', async () => {

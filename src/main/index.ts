@@ -124,7 +124,8 @@ import {
 } from './providers';
 import { createQuotaTracker } from './quota';
 import { captureScript, parseCaptureOutcome } from './search-capture';
-import { openReplay, searchAccount } from './search-drive';
+import { formatDiagnosisReport, runSearchDiagnosis } from './search-diagnose';
+import { DRIVERS, openReplay, searchAccount } from './search-drive';
 import { countRecognized, createRequestLog, formatRequests, type RequestLog } from './send-capture';
 import { watchSentMessages } from './sent-message';
 import { createShortcutHint, type KeyInput, shortcutModifierFor } from './shortcut-hint';
@@ -1616,6 +1617,47 @@ async function captureConversationDom(): Promise<void> {
   );
 }
 
+// View → Development → Diagnose search (dev builds only, see search-diagnose.ts): runs the same
+// open/type/read sequence the live global search drives against the active account's page, but
+// samples every step closely and keeps the whole timeline — built to tell apart two different
+// explanations for the same symptom (a typed query never changing what the panel shows): the
+// typed characters never reaching the real input at all, versus them landing but the results
+// panel never reacting (what withoutBackgroundThrottling in search-drive.ts was built to fix).
+// The query to test is read from the clipboard, the same way captureSendRequests relies on
+// "whatever happened since the last capture" rather than adding a prompt dialog Electron has none
+// of: copy the query, make the account to test the active one, then trigger this.
+async function diagnoseSearch(): Promise<void> {
+  const acc = findAccount(state.activeId);
+  const wc = activeContents();
+  const info = async (detail: string) => {
+    const options = { type: 'info' as const, message: t('searchDiagnose.title'), detail };
+    if (win && !win.isDestroyed()) await dialog.showMessageBox(win, options);
+    else await dialog.showMessageBox(options);
+  };
+  if (!acc || !wc) {
+    await info(t('searchDiagnose.noAccount'));
+    return;
+  }
+  const driver = DRIVERS[acc.provider];
+  if (!driver) {
+    await info(t('searchDiagnose.unsupported', { provider: acc.provider }));
+    return;
+  }
+  const query = (await clipboard.readText()).trim();
+  if (query.length === 0) {
+    await info(t('searchDiagnose.noQuery'));
+    return;
+  }
+  const log = await runSearchDiagnosis(wc, acc.provider, driver, query, process.platform);
+  const report = formatDiagnosisReport(log);
+  const dir = path.join(app.getPath('userData'), 'search-diagnoses');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${acc.provider}-${Date.now()}.txt`);
+  fs.writeFileSync(file, report, 'utf8');
+  clipboard.writeText(report);
+  await info(t('searchDiagnose.ok', { provider: acc.provider, query, path: file }));
+}
+
 // What View → Development → Send test message sends.
 const TEST_MESSAGE = 'Bonjour';
 
@@ -2032,6 +2074,11 @@ function buildMenu(): void {
                     id: 'capture-conversation-dom',
                     label: t('menu.captureConversationDom'),
                     click: () => void captureConversationDom(),
+                  },
+                  {
+                    id: 'diagnose-search',
+                    label: t('menu.diagnoseSearch'),
+                    click: () => void diagnoseSearch(),
                   },
                   {
                     id: 'send-test-message',

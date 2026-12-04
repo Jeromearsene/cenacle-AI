@@ -249,6 +249,16 @@ const en = {
   'domCapture.okTruncated':
     '{provider}: the page is large, the first {length} characters were copied to the clipboard, and saved to:\n{path}\n\nTexts are cut to 40 characters. Try again from a shorter test conversation.',
 
+  // live search diagnosis (see src/main/search-diagnose.ts) — dev builds only
+  'menu.diagnoseSearch': 'Diagnose search (dev)…',
+  'searchDiagnose.title': 'Search diagnosis',
+  'searchDiagnose.noAccount': 'No account page to diagnose.',
+  'searchDiagnose.unsupported': 'No search driver known for {provider}.',
+  'searchDiagnose.noQuery':
+    'Copy the query to test to the clipboard first (nothing else uses the clipboard here), then try again.',
+  'searchDiagnose.ok':
+    '{provider}: diagnosis for “{query}” copied to the clipboard, and saved to:\n{path}\n\nPaste the clipboard content in the chat.',
+
   // test message sent from a hidden window (see src/main/auto-send.ts) — dev builds only
   'menu.sendTestMessage': 'Send test message (dev)…',
   'sendTest.title': 'Send a test message',
@@ -498,6 +508,17 @@ const fr: Record<MessageKey, string> = {
     '{provider} : {length} caractères copiés dans le presse-papiers, et enregistrés dans :\n{path}\n\nLes textes sont coupés à 40 caractères. Utilise une courte conversation de test, et colle le contenu du presse-papiers dans le chat.',
   'domCapture.okTruncated':
     '{provider} : la page est grande, les {length} premiers caractères ont été copiés dans le presse-papiers, et enregistrés dans :\n{path}\n\nLes textes sont coupés à 40 caractères. Réessaie depuis une conversation de test plus courte.',
+
+  // diagnostic de recherche en direct (voir src/main/search-diagnose.ts) — builds de dev uniquement
+  'menu.diagnoseSearch': 'Diagnostiquer la recherche (dev)…',
+  'searchDiagnose.title': 'Diagnostic de recherche',
+  'searchDiagnose.noAccount': 'Aucune page de compte à diagnostiquer.',
+  'searchDiagnose.unsupported': 'Aucun pilote de recherche connu pour {provider}.',
+  'searchDiagnose.noQuery':
+    'Copie d’abord la requête à tester dans le presse-papiers (rien d’autre ne l’utilise ici), puis réessaie.',
+  'searchDiagnose.ok':
+    '{provider} : le diagnostic pour « {query} » a été copié dans le presse-papiers, et enregistré dans :\n{path}\n\nColle le contenu du presse-papiers dans la conversation.',
+
   // message de test envoyé depuis une fenêtre cachée (voir src/main/auto-send.ts) — builds de dev uniquement
   'menu.sendTestMessage': 'Envoyer un message de test (dev)…',
   'sendTest.title': 'Envoyer un message de test',

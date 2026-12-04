@@ -479,6 +479,8 @@ const SCENES = {
     const { app, sidebar } = session;
     await setUpAccounts(session, texts);
     await sidebar.locator('.account').first().click();
+    // The pill hides while the mouse is over its account (the row shows its buttons instead).
+    await sidebar.mouse.move(2, WINDOW.height - 2);
     const [view] = await fillViews(app, texts, 1);
     const banner = texts.banner(resetTime());
     await runInView(

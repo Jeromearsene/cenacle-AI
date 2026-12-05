@@ -79,13 +79,7 @@ import {
   type SidebarMode,
   sidebarWidthFor,
 } from '../shared/sidebar';
-import {
-  isSwitcherOrder,
-  recentOrder,
-  type SwitcherPanel,
-  stepAccount,
-  touchRecent,
-} from '../shared/switcher';
+import { isSwitcherOrder, recentOrder, stepAccount, touchRecent } from '../shared/switcher';
 import {
   type Account,
   isTheme,
@@ -135,7 +129,7 @@ import { countRecognized, createRequestLog, formatRequests, type RequestLog } fr
 import { watchSentMessages } from './sent-message';
 import { createShortcutHint, type KeyInput, shortcutModifierFor } from './shortcut-hint';
 import { MAX_NAME, makeAccount, readState, writeStateFile } from './state';
-import { createSwitcherSession, switcherKey } from './switcher-session';
+import { createSwitcher } from './switcher-view';
 import { createUnread } from './unread';
 import { checkForUpdates } from './updater';
 import {
@@ -696,116 +690,23 @@ const shortcutHint = createShortcutHint({
 function trackShortcutHint(wc: WebContents): void {
   wc.on('before-input-event', (_event, input: KeyInput) => shortcutHint.handleInput(input));
   wc.on('blur', () => shortcutHint.reset());
-  trackSwitcher(wc);
+  switcher.track(wc);
 }
 
 // ------------------------------------------------------------------ account switcher
 
-// The shortcut to the next account, held: the panel of the accounts appears over the window and
-// the one that is selected is gone to when the modifier is let go (see switcher-session.ts). The
-// panel is the interface's own page, in a transparent view above the service pages (which are
-// native views too, so nothing drawn in the window's page could cover them).
-let switcherView: WebContentsView | null = null;
-let switcherPanel: SwitcherPanel | null = null;
-
-function ensureSwitcherView(w: BrowserWindow): WebContentsView {
-  if (switcherView && !switcherView.webContents.isDestroyed()) return switcherView;
-  const view = new WebContentsView({
-    webPreferences: {
-      preload: path.join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-  view.setBackgroundColor('#00000000');
-  view.setVisible(false);
-  const wc = view.webContents;
-  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
-  wc.on('will-navigate', (e) => e.preventDefault());
-  // The mouse may have given it the focus: the keys that end the switch must still be heard.
-  trackSwitcher(wc);
-  const devUrl = process.env.ELECTRON_RENDERER_URL;
-  if (!app.isPackaged && devUrl) void wc.loadURL(`${devUrl}#switcher`);
-  else void wc.loadFile(path.join(__dirname, '../renderer/index.html'), { hash: 'switcher' });
-  w.contentView.addChildView(view);
-  switcherView = view;
-  return view;
-}
-
-function layoutSwitcherView(): void {
-  if (!win || win.isDestroyed() || !switcherView) return;
-  const [width, height] = win.getContentSize();
-  switcherView.setBounds({ x: 0, y: 0, width, height });
-}
-
-const switcherSession = createSwitcherSession({
-  onPanel(panel) {
-    if (!win || win.isDestroyed()) return;
-    const view = ensureSwitcherView(win);
-    switcherPanel = panel;
-    if (!view.getVisible()) {
-      // Added again, it goes back above every service page, whenever those were created.
-      win.contentView.addChildView(view);
-      layoutSwitcherView();
-      view.setVisible(true);
-      view.webContents.send('state', publicState());
-      // The arrows and the mouse are for the panel, not for the page behind it.
-      view.webContents.focus();
-    }
-    view.webContents.send('switcher-panel', panel);
-  },
-  onHide() {
-    switcherPanel = null;
-    if (switcherView && !switcherView.webContents.isDestroyed()) {
-      switcherView.setVisible(false);
-      switcherView.webContents.send('switcher-panel', null);
-    }
-    activeContents()?.focus();
-  },
-  onCommit(id) {
-    if (id !== state.activeId) selectAccount(id);
-  },
+// Holding the shortcut to the next account shows the panel of the accounts (switcher-view.ts).
+const switcher = createSwitcher({
+  window: () => win,
+  isMac,
+  shortcut: () => state.switcherShortcut,
+  publicState: () => publicState(),
+  blocked: () => settingsOpen || !!capturingShortcut || dragging,
+  sequence: () => switchSequence(),
+  activeId: () => state.activeId,
+  goTo: (id) => void selectAccount(id),
+  focusActive: () => activeContents()?.focus(),
 });
-
-function trackSwitcher(wc: WebContents): void {
-  wc.on('before-input-event', (event, input) => {
-    if (!win || win.isDestroyed()) return;
-    const active = switcherSession.active;
-    // A dialog, a drag or a shortcut being captured is not the moment to switch.
-    if (!active && (settingsOpen || capturingShortcut || dragging)) return;
-    const key = switcherKey(input, {
-      accelerator: state.switcherShortcut,
-      reverse: reverseAccelerator(state.switcherShortcut),
-      isMac,
-      active,
-      fromPanel: wc === switcherView?.webContents,
-    });
-    if (!key) return;
-    if (key.action === 'press') {
-      if (!active) {
-        // A key held down from a switch that was cancelled does not start another one, and
-        // there is nowhere to go with a single account.
-        if (input.isAutoRepeat) return;
-        const ids = switchSequence();
-        if (ids.length < 2) return;
-        // The panel's page loads while the delay runs, so that it is there when it is due.
-        ensureSwitcherView(win);
-        switcherSession.press(ids, state.activeId, key.step);
-      } else {
-        switcherSession.press([], state.activeId, key.step);
-      }
-      // The key is not kept from the page, nor the menu: Chromium would drop the release of the
-      // held key that follows (see `switcherKey`). The menu item ignores the shortcut instead.
-    } else if (key.action === 'commit') {
-      switcherSession.commit();
-      if (input.type === 'keyDown') event.preventDefault();
-    } else {
-      switcherSession.cancel();
-      event.preventDefault();
-    }
-  });
-}
 
 // Icons already looked at, by service: the page announces its icon again on each navigation.
 const iconsSeen = new Map<string, string>();
@@ -1216,7 +1117,7 @@ function notify(): void {
   win.webContents.send('state', published);
   // The switcher panel shows the accounts as they are while it is open (a hidden one is brought
   // up to date when it appears).
-  if (switcherView?.getVisible()) switcherView.webContents.send('state', published);
+  switcher.notify(published);
 }
 
 function refresh({ relayout = true, animate = false } = {}): void {
@@ -1850,33 +1751,12 @@ function handle(channel: string, fn: (...args: unknown[]) => unknown): void {
 
 // The switcher panel is a page of its own: it reads the state like the interface does.
 ipcMain.handle('state:get', (event) => {
-  if (!win || (event.sender !== win.webContents && event.sender !== switcherView?.webContents)) {
+  if (!win || (event.sender !== win.webContents && !switcher.owns(event.sender))) {
     throw new Error('IPC rejected');
   }
   applyLayout();
   return publicState();
 });
-
-/** An IPC call that only the switcher panel may make. */
-function handleSwitcher(channel: string, fn: (...args: unknown[]) => unknown): void {
-  ipcMain.handle(channel, (event, ...args: unknown[]) => {
-    if (!switcherView || event.sender !== switcherView.webContents) {
-      throw new Error('IPC rejected');
-    }
-    return fn(...args);
-  });
-}
-
-handleSwitcher('switcher:getPanel', () => switcherPanel);
-handleSwitcher('switcher:select', (id) => {
-  if (typeof id === 'string') switcherSession.select(id);
-});
-handleSwitcher('switcher:commit', (id) => {
-  if (typeof id !== 'string') return;
-  switcherSession.select(id);
-  switcherSession.commit();
-});
-handleSwitcher('switcher:cancel', () => switcherSession.cancel());
 handle('accounts:add', (providerId) =>
   addAccount(isProviderId(providerId) ? providerId : DEFAULT_PROVIDER)
 );
@@ -2020,7 +1900,7 @@ function buildMenu(): void {
           id: 'next-account',
           label: t(state.switcherOrder === 'recent' ? 'menu.recentAccount' : 'menu.nextAccount'),
           accelerator: state.switcherShortcut,
-          // The keyboard shortcut is the switcher's own (see `trackSwitcher`): it holds the keys.
+          // The keyboard shortcut is the switcher's own (see switcher-view.ts): it holds the keys.
           click: (_item, _window, event) => {
             if (!event?.triggeredByAccelerator) cycleAccount(1);
           },
@@ -2202,7 +2082,7 @@ function createWindow(): void {
   });
   w.on('blur', () => {
     shortcutHint.reset();
-    switcherSession.cancel();
+    switcher.cancel();
     if (capturingShortcut) {
       sendShortcutCapture({ target: capturingShortcut, status: 'cancelled' });
       capturingShortcut = null;
@@ -2215,7 +2095,7 @@ function createWindow(): void {
 
   const relayout = () => {
     applyLayout();
-    layoutSwitcherView();
+    switcher.layout();
     notify();
   };
   w.on('resize', relayout);
@@ -2238,8 +2118,7 @@ function createWindow(): void {
     w.show();
   });
   w.on('closed', () => {
-    switcherSession.cancel();
-    switcherView = null;
+    switcher.dispose();
     stopTween();
     dragging = false;
     views.clear();

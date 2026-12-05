@@ -39,7 +39,16 @@ On macOS ⌘ is the Command key; on Windows and Linux use Ctrl instead.
 
 New account: Accounts → New account in the menu, or the sidebar button.
 
-The shortcut to switch account (**Ctrl+Tab** by default) goes to the account used just before; a second press comes back, and with Shift added it goes to the one used the longest ago. In **⚙ Settings → Order when switching accounts** you can have it follow the order of the sidebar instead (in the grid: left to right, top to bottom), where Shift goes to the previous account. You can change the shortcut in **⚙ Settings → Shortcut to switch accounts** (press **Change**, then the new combination; one the application already uses, or another changeable shortcut, is refused) or restore the default. A combination that already uses Shift has no way back.
+The shortcut to switch account (**Ctrl+Tab** by default) goes to the account used just before; a second press comes back, and with Shift added it goes to the one used the longest ago.
+
+**Hold the shortcut's keys** (Ctrl for the default one) for a moment and a panel shows every account you can switch to: its name, its shortcut number, a mark on the one on screen, on the ones that are at (or close to) their usage limit, and on the ones with a notification nobody has looked at. In the grid, the cell the switch would go to is framed in its account's color, and the rest of the window is dimmed. While the keys are held:
+
+- press the shortcut again (or **→** / **↓**) to select the next account, with Shift (or **←** / **↑**) the previous one;
+- **let go** of the keys, or press **Enter**, to go to the selected account;
+- press **Esc**, or click beside the panel, to stay where you are;
+- or click an account of the panel to go to it.
+
+A quick press, without holding the keys, goes straight to the account without showing the panel. In the grid only the accounts that are in the grid are listed. In **⚙ Settings → Order when switching accounts** you can have it follow the order of the sidebar instead (in the grid: left to right, top to bottom), where Shift goes to the previous account. You can change the shortcut in **⚙ Settings → Shortcut to switch accounts** (press **Change**, then the new combination; one the application already uses, or another changeable shortcut, is refused) or restore the default. A combination that already uses Shift has no way back.
 
 ## Usage limits (Claude)
 

@@ -133,6 +133,23 @@ export function reverseAccelerator(accelerator: string): string | null {
   return [...parts.modifiers, 'Shift', parts.key].join('+');
 }
 
+/**
+ * The keys (`KeyboardEvent.key` names) that are held while the shortcut is pressed, Shift left
+ * out: letting go of one of them is what ends a switch (the way Alt+Tab ends on releasing Alt).
+ */
+export function heldKeys(accelerator: string, isMac: boolean): string[] {
+  const keys = (splitAccelerator(accelerator)?.modifiers ?? []).flatMap((m) =>
+    m === 'CmdOrCtrl'
+      ? [isMac ? 'Meta' : 'Control']
+      : m === 'Ctrl'
+        ? ['Control']
+        : m === 'Alt'
+          ? ['Alt']
+          : []
+  );
+  return [...new Set(keys)];
+}
+
 /** Every accelerator a shortcut registers in the menu: the switcher also takes its reverse. */
 export function acceleratorsOf(target: ShortcutTarget, accelerator: string): string[] {
   if (target !== 'switcher') return [accelerator];

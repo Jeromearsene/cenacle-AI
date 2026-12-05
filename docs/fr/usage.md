@@ -38,7 +38,16 @@ Sur macOS, ⌘ est la touche Commande ; sous Windows et Linux, utilise Ctrl à l
 
 Nouveau compte : menu Comptes → Nouveau compte, ou bouton de la barre latérale.
 
-Le raccourci pour changer de compte (**Ctrl+Tab** par défaut) va au compte utilisé juste avant ; un second appui revient, et avec Maj ajouté il va à celui utilisé le plus anciennement. Dans **⚙ Paramètres → Ordre au changement de compte**, tu peux lui faire suivre à la place l'ordre de la barre latérale (dans la grille : de gauche à droite et de haut en bas), où Maj va au compte précédent. Tu peux changer le raccourci dans **⚙ Paramètres → Raccourci pour changer de compte** (clique sur **Modifier**, puis tape la nouvelle combinaison ; une combinaison déjà utilisée par l'application, ou par un autre raccourci modifiable, est refusée) ou rétablir celui par défaut. Une combinaison qui contient déjà Maj n'a pas de retour en arrière.
+Le raccourci pour changer de compte (**Ctrl+Tab** par défaut) va au compte utilisé juste avant ; un second appui revient, et avec Maj ajouté il va à celui utilisé le plus anciennement.
+
+**Maintiens les touches du raccourci** (Ctrl pour celui par défaut) un instant : un panneau affiche tous les comptes vers lesquels tu peux aller, avec leur nom, leur numéro de raccourci, une marque sur celui qui est à l’écran, sur ceux qui ont atteint (ou presque) leur limite d’usage, et sur ceux qui ont une notification que personne n’a regardée. Dans la grille, la case où mènerait le changement est entourée de la couleur de son compte, et le reste de la fenêtre est assombri. Tant que les touches sont maintenues :
+
+- appuie à nouveau sur le raccourci (ou sur **→** / **↓**) pour sélectionner le compte suivant, avec Maj (ou **←** / **↑**) le précédent ;
+- **relâche** les touches, ou appuie sur **Entrée**, pour aller au compte sélectionné ;
+- appuie sur **Échap**, ou clique à côté du panneau, pour rester où tu es ;
+- ou clique sur un compte du panneau pour y aller.
+
+Un appui rapide, sans maintenir les touches, va directement au compte sans afficher le panneau. Dans la grille, seuls les comptes qui s’y trouvent sont listés. Dans **⚙ Paramètres → Ordre au changement de compte**, tu peux lui faire suivre à la place l'ordre de la barre latérale (dans la grille : de gauche à droite et de haut en bas), où Maj va au compte précédent. Tu peux changer le raccourci dans **⚙ Paramètres → Raccourci pour changer de compte** (clique sur **Modifier**, puis tape la nouvelle combinaison ; une combinaison déjà utilisée par l'application, ou par un autre raccourci modifiable, est refusée) ou rétablir celui par défaut. Une combinaison qui contient déjà Maj n'a pas de retour en arrière.
 
 ## Limites d'utilisation (Claude)
 

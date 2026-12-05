@@ -204,7 +204,9 @@ export { expect };
 
 /** The interface page (sidebar), to tell apart from the service pages. */
 async function findSidebar(app: ElectronApplication): Promise<Page> {
-  const isSidebar = (p: Page) => p.url().includes('renderer/index.html');
+  // (the account switcher's panel is the same page under another address)
+  const isSidebar = (p: Page) =>
+    p.url().includes('renderer/index.html') && !p.url().endsWith('#switcher');
   await expect
     .poll(() => app.windows().some(isSidebar), { message: 'interface window' })
     .toBe(true);

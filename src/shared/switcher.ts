@@ -40,3 +40,9 @@ export function stepAccount(
   if (n === 0) return null;
   return order[(order.indexOf(activeId) + step + n) % n] ?? null;
 }
+
+/** What the switcher panel shows: the accounts in the order they are gone through, and the selected one. */
+export interface SwitcherPanel {
+  ids: string[];
+  selectedId: string;
+}

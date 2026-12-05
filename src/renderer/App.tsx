@@ -14,6 +14,7 @@ import { Settings } from './components/Settings';
 import { Sidebar } from './components/Sidebar';
 import { SidebarRail } from './components/SidebarRail';
 import { I18nProvider } from './i18n';
+import { useAppearance } from './use-appearance';
 import { useAccountDrag, useDividerDrag, useDragCursor, useSidebarDrag } from './use-grid-drag';
 import {
   api,
@@ -92,16 +93,7 @@ export function App() {
   useEffect(() => {
     if (state) document.title = state.appName;
   }, [state?.appName]);
-  useEffect(() => {
-    if (state) document.documentElement.lang = state.locale;
-  }, [state?.locale]);
-  useEffect(() => {
-    // 'system' removes the attribute: styles.css then follows prefers-color-scheme, as before
-    // this setting existed. An explicit light/dark choice always wins (see styles.css).
-    if (!state) return;
-    if (state.theme === 'system') delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = state.theme;
-  }, [state?.theme]);
+  useAppearance(state);
 
   if (!state) return null;
   const providerLabel = (id: string) => state.providers.find((p) => p.id === id)?.label ?? id;

@@ -16,6 +16,7 @@ import {
   shortcutsClash,
 } from '../shared/shortcuts';
 import { clampSidebarW, isSidebarMode, SIDEBAR_DEFAULT_W } from '../shared/sidebar';
+import { DEFAULT_SWITCHER_ORDER, isSwitcherOrder } from '../shared/switcher';
 import {
   type Account,
   type AccountView,
@@ -73,6 +74,7 @@ export function defaultState(): PersistedState {
     sidebarShortcut: defaultShortcut('sidebar', process.platform === 'darwin'),
     layoutShortcut: defaultShortcut('layout', process.platform === 'darwin'),
     switcherShortcut: defaultShortcut('switcher', process.platform === 'darwin'),
+    switcherOrder: DEFAULT_SWITCHER_ORDER,
     usage: {},
     greetingChats: {},
     scheduled: {},
@@ -241,6 +243,8 @@ export function parseState(raw: unknown): PersistedState {
     // state v1 to v6: no "layoutShortcut" field either, the layout shortcut was fixed; and no
     // "switcherShortcut" field, Control+Tab was always the shortcut to the next account
     ...parseShortcuts(raw.sidebarShortcut, raw.layoutShortcut, raw.switcherShortcut),
+    // state v1 to v6: no "switcherOrder" field, the accounts went round in the order of the list
+    switcherOrder: isSwitcherOrder(raw.switcherOrder) ? raw.switcherOrder : DEFAULT_SWITCHER_ORDER,
     // state v1 to v4: no "usage" field
     usage: parseUsage(raw.usage, accounts),
     // state v1 to v6: no "greetingChats" field

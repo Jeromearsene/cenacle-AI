@@ -34,6 +34,7 @@ const api: MultiApi = {
   setSettingsOpen: (open: boolean) => ipcRenderer.invoke('settings:setOpen', open),
   setSidebarMode: (mode) => ipcRenderer.invoke('sidebar:setMode', mode),
   cycleSidebarMode: () => ipcRenderer.invoke('sidebar:cycle'),
+  setSwitcherOrder: (order) => ipcRenderer.invoke('switcher:setOrder', order),
   captureShortcut: (target, active) =>
     ipcRenderer.invoke('settings:captureShortcut', target, active),
   resetShortcut: (target) => ipcRenderer.invoke('settings:resetShortcut', target),

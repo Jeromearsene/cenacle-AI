@@ -27,7 +27,7 @@ Sur macOS, ⌘ est la touche Commande ; sous Windows et Linux, utilise Ctrl à l
 | Raccourci               | Action                                            |
 | ----------------------- | ------------------------------------------------- |
 | ⌘1 … ⌘9 / Ctrl+1 … 9    | Aller au compte n                                 |
-| Ctrl+Tab / Ctrl+Maj+Tab | Compte suivant / précédent (modifiable)           |
+| Ctrl+Tab / Ctrl+Maj+Tab | Changer de compte (modifiable)                    |
 | ⌘Maj+L / Ctrl+Maj+L     | Basculer un seul / grille (modifiable)            |
 | ⌘Maj+B / Ctrl+Maj+B     | Changer le mode de la barre latérale (modifiable) |
 | ⌘R / Ctrl+R             | Recharger le compte actif                         |
@@ -38,7 +38,7 @@ Sur macOS, ⌘ est la touche Commande ; sous Windows et Linux, utilise Ctrl à l
 
 Nouveau compte : menu Comptes → Nouveau compte, ou bouton de la barre latérale.
 
-Le raccourci du compte suivant peut être changé dans **⚙ Paramètres → Raccourci pour changer de compte** (clique sur **Modifier**, puis tape la nouvelle combinaison ; une combinaison déjà utilisée par l'application, ou par un autre raccourci modifiable, est refusée) ou rétabli par défaut. Avec Maj ajouté, il va au compte précédent ; une combinaison qui contient déjà Maj n'a pas de retour en arrière.
+Le raccourci pour changer de compte (**Ctrl+Tab** par défaut) va au compte utilisé juste avant ; un second appui revient, et avec Maj ajouté il va à celui utilisé le plus anciennement. Dans **⚙ Paramètres → Ordre au changement de compte**, tu peux lui faire suivre à la place l'ordre de la barre latérale (dans la grille : de gauche à droite et de haut en bas), où Maj va au compte précédent. Tu peux changer le raccourci dans **⚙ Paramètres → Raccourci pour changer de compte** (clique sur **Modifier**, puis tape la nouvelle combinaison ; une combinaison déjà utilisée par l'application, ou par un autre raccourci modifiable, est refusée) ou rétablir celui par défaut. Une combinaison qui contient déjà Maj n'a pas de retour en arrière.
 
 ## Limites d'utilisation (Claude)
 

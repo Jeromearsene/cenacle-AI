@@ -79,6 +79,7 @@ import {
   type SidebarMode,
   sidebarWidthFor,
 } from '../shared/sidebar';
+import { isSwitcherOrder, recentOrder, stepAccount, touchRecent } from '../shared/switcher';
 import {
   type Account,
   isTheme,
@@ -229,6 +230,8 @@ let settingsOpen = false;
 // The shortcut the Settings dialog waits for a new key combination for (null when none): every
 // key press is then taken by `captureShortcut` instead of the menu or the page.
 let capturingShortcut: ShortcutTarget | null = null;
+/** The accounts that were active, the most recent first (since the launch: it is not saved). */
+let recentIds: string[] = [];
 let saveTimer: NodeJS.Timeout | null = null;
 // Accounts that raised a notification nobody has looked at yet (see unread.ts).
 const unread = createUnread(onUnreadChange);
@@ -1072,6 +1075,7 @@ function publicState(): PublicState {
     sidebarShortcut: state.sidebarShortcut,
     layoutShortcut: state.layoutShortcut,
     switcherShortcut: state.switcherShortcut,
+    switcherOrder: state.switcherOrder,
     fullscreen: win && !win.isDestroyed() ? win.isFullScreen() : false,
     quotas: quota.snapshot(),
     sessions: quota.sessions(),
@@ -1096,6 +1100,11 @@ function notify(): void {
 
 function refresh({ relayout = true, animate = false } = {}): void {
   syncGridState();
+  // Every change of the active account goes through here, whatever started it (a click, a
+  // shortcut, the focus coming back to a page, an account that was added).
+  if (findAccount(state.activeId) && recentIds[0] !== state.activeId) {
+    recentIds = touchRecent(recentIds, state.activeId);
+  }
   // The saved filter must not outlive the accounts it was set for (one was removed).
   state.accountView.filter = activeFilter(state.accounts, state.accountView.filter);
   if (relayout) applyLayout({ animate });
@@ -1134,11 +1143,24 @@ function selectAccount(id: string): boolean {
   return true;
 }
 
-function cycleAccount(step: number): void {
+/** The accounts in the order the shortcut goes through them (see `SwitcherOrder`). */
+function switchSequence(): string[] {
   const ids = selectableIds();
-  const n = ids.length;
-  const next = ids[(ids.indexOf(state.activeId) + step + n) % n];
+  return state.switcherOrder === 'recent' ? recentOrder(ids, recentIds, state.activeId) : ids;
+}
+
+/** Goes `step` accounts on (-1: back). In the recent order, 1 is the account used just before,
+ * and -1 the one that was used the longest ago. */
+function cycleAccount(step: number): void {
+  const next = stepAccount(switchSequence(), state.activeId, step);
   if (next) selectAccount(next);
+}
+
+function setSwitcherOrder(order: unknown): void {
+  if (!isSwitcherOrder(order) || order === state.switcherOrder) return;
+  state.switcherOrder = order;
+  // The menu words the shortcut after the order; the pages do not move.
+  refresh({ relayout: false });
 }
 
 /** Puts an account just before (or after) another one. The shortcuts and the menu follow the new
@@ -1764,6 +1786,7 @@ handle('settings:setTheme', (pref) => setTheme(pref));
 handle('settings:setOpen', (open) => setSettingsOpen(open === true));
 handle('sidebar:setMode', (mode) => setSidebarMode(mode));
 handle('sidebar:cycle', () => cycleSidebarMode());
+handle('switcher:setOrder', (order) => setSwitcherOrder(order));
 handle('settings:captureShortcut', (target, active) => {
   if (isShortcutTarget(target)) setCapturingShortcut(target, active === true);
 });
@@ -1849,13 +1872,15 @@ function buildMenu(): void {
         { type: 'separator' },
         {
           id: 'next-account',
-          label: t('menu.nextAccount'),
+          label: t(state.switcherOrder === 'recent' ? 'menu.recentAccount' : 'menu.nextAccount'),
           accelerator: state.switcherShortcut,
           click: () => cycleAccount(1),
         },
         {
           id: 'previous-account',
-          label: t('menu.previousAccount'),
+          label: t(
+            state.switcherOrder === 'recent' ? 'menu.oldestAccount' : 'menu.previousAccount'
+          ),
           // A shortcut that already uses Shift has no way back: the item stays, without one.
           accelerator: reverseAccelerator(state.switcherShortcut) ?? undefined,
           click: () => cycleAccount(-1),

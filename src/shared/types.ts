@@ -6,6 +6,7 @@ import type { ResourceUsage } from './metrics';
 import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
 import type { ShortcutTarget } from './shortcuts';
 import type { SidebarMode } from './sidebar';
+import type { SwitcherOrder } from './switcher';
 
 export type Layout = 'single' | 'grid';
 
@@ -86,6 +87,8 @@ export interface PersistedState {
   layoutShortcut: string;
   /** Accelerator that goes to the next account (with Shift added: the previous one). */
   switcherShortcut: string;
+  /** The order that shortcut goes through the accounts in. */
+  switcherOrder: SwitcherOrder;
   /** What the usage tracker keeps between launches, by account id (see main/quota.ts). */
   usage: Record<string, SavedUsage>;
   /** The conversation each account's greeting goes to, by account id (always the same one). */
@@ -146,6 +149,8 @@ export interface PublicState {
   layoutShortcut: string;
   /** Accelerator that goes to the next account, written the same way. */
   switcherShortcut: string;
+  /** The order that shortcut goes through the accounts in. */
+  switcherOrder: SwitcherOrder;
   /** The window is in full screen (on macOS, the window buttons are then hidden). */
   fullscreen: boolean;
   /** Accounts whose usage limit is close or reached, by account id. */
@@ -229,6 +234,8 @@ export interface MultiApi {
   setSidebarMode(mode: SidebarMode): Promise<void>;
   /** Goes to the next mode: full, icons, hidden, then full again. */
   cycleSidebarMode(): Promise<void>;
+  /** Sets the order the shortcut to the next account goes through the accounts in. */
+  setSwitcherOrder(order: SwitcherOrder): Promise<void>;
   /**
    * Starts or stops capturing the next key combination as the shortcut `target`. While capturing,
    * the menu shortcuts are off (a press must not reload a page or close the window), and the

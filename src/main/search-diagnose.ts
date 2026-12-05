@@ -123,17 +123,26 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 /** Samples `read()` every `everyMs`, for `totalMs`, tagging each with its own elapsed time since
  * `start`. Always takes the first sample immediately (elapsed 0), the same as `pollUntil` in
  * search-drive.ts, then keeps going on a fixed interval rather than stopping at the first sample
- * that looks done — the point here is the whole trajectory, not the final answer. */
+ * that looks done — the point here is the whole trajectory, not the final answer.
+ *
+ * A read that throws keeps the previous value instead of failing the whole run, the same
+ * resilience `pollUntil` has (and for the same reason: a page already suspected of being
+ * backgrounded, throttled, or navigating away mid-diagnosis is exactly the page most likely to
+ * have one read fail without that meaning the whole account should be given up on). `fallback`
+ * is what a failure on the very first sample falls back to, before there is a previous value. */
 async function sampleFor<T>(
   read: () => Promise<T>,
   start: number,
   totalMs: number,
-  everyMs: number
+  everyMs: number,
+  fallback: T
 ): Promise<Sample<T>[]> {
   const samples: Sample<T>[] = [];
   const deadline = start + totalMs;
+  let last = fallback;
   for (;;) {
-    samples.push({ elapsedMs: Date.now() - start, value: await read() });
+    last = await read().catch(() => last);
+    samples.push({ elapsedMs: Date.now() - start, value: last });
     const now = Date.now();
     if (now >= deadline) return samples;
     await sleep(Math.min(everyMs, deadline - now));
@@ -185,7 +194,8 @@ export async function runSearchDiagnosis(
     () => wc.executeJavaScript(focusedInputScript()).then(parseFocusedInput),
     start,
     focusFor,
-    focusEvery
+    focusEvery,
+    { focused: false, tag: null }
   );
 
   const afterOpen = parsePageState(await wc.executeJavaScript(pageStateScript()).catch(() => null));
@@ -195,7 +205,8 @@ export async function runSearchDiagnosis(
     () => wc.executeJavaScript(activeValueScript()).then(parseActiveValue),
     start,
     valueFor,
-    valueEvery
+    valueEvery,
+    { tag: null, value: null }
   );
 
   const results = await sampleFor(
@@ -205,7 +216,8 @@ export async function runSearchDiagnosis(
         .then((raw) => toResultsSample(driver.parseOutcome(raw))),
     start,
     resultsFor,
-    resultsEvery
+    resultsEvery,
+    { count: 0, firstTitle: null }
   );
 
   for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);

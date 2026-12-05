@@ -267,6 +267,8 @@ const en = {
   'menu.diagnoseSearch': 'Diagnose search (dev)…',
   'searchDiagnose.title': 'Search diagnosis',
   'searchDiagnose.noAccount': 'No account with a known search to diagnose.',
+  'searchDiagnose.running':
+    'A diagnosis is already running: wait for it to finish, then try again.',
   'searchDiagnose.ok':
     '{count} account(s) diagnosed, every page hidden for the whole run (the same condition the live search panel puts them under). Copied to the clipboard, and saved to:\n{path}\n\nPaste the clipboard content in the chat.',
 
@@ -538,6 +540,8 @@ const fr: Record<MessageKey, string> = {
   'menu.diagnoseSearch': 'Diagnostiquer la recherche (dev)…',
   'searchDiagnose.title': 'Diagnostic de recherche',
   'searchDiagnose.noAccount': 'Aucun compte avec une recherche connue à diagnostiquer.',
+  'searchDiagnose.running':
+    'Un diagnostic est déjà en cours : attends qu’il se termine, puis réessaie.',
   'searchDiagnose.ok':
     '{count} compte(s) diagnostiqué(s), chaque page étant cachée pendant toute la durée (la même condition que la recherche globale leur impose). Copié dans le presse-papiers, et enregistré dans :\n{path}\n\nColle le contenu du presse-papiers dans la conversation.',
 

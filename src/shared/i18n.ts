@@ -155,6 +155,14 @@ const en = {
   'settings.shortcutInvalid': 'Add a modifier key (Ctrl, Alt or ⌘) to the key',
   'settings.shortcutTaken': '{shortcut} is already used by the application',
 
+  // global search
+  'search.placeholder': 'Search all spaces…',
+  'search.close': 'Close search',
+  'search.empty': 'No results in your spaces for “{query}”',
+  'search.hintNavigate': 'Browse',
+  'search.hintOpen': 'Open',
+  'search.hintClose': 'Close',
+
   // delete confirmation
   'dialog.deleteTitle': 'Delete “{name}”?',
   'dialog.deleteDetail':
@@ -171,6 +179,7 @@ const en = {
   'menu.previousAccount': 'Previous account',
   'menu.reloadActive': 'Reload the active account',
   'menu.view': 'View',
+  'menu.search': 'Search all spaces…',
   'menu.showSingle': 'Show a single account',
   'menu.showGrid': 'Show as a grid',
   'menu.sidebar': 'Sidebar',
@@ -251,6 +260,17 @@ const en = {
     '{provider}: {length} characters copied to the clipboard, and saved to:\n{path}\n\nTexts are cut to 40 characters. Use a short test conversation, and paste the clipboard content in the chat.',
   'domCapture.okTruncated':
     '{provider}: the page is large, the first {length} characters were copied to the clipboard, and saved to:\n{path}\n\nTexts are cut to 40 characters. Try again from a shorter test conversation.',
+
+  // live search diagnosis (see src/main/search-diagnose.ts) — dev builds only, fully automatic:
+  // every account with a known search is tested on its own, no account to pick and nothing to
+  // copy first.
+  'menu.diagnoseSearch': 'Diagnose search (dev)…',
+  'searchDiagnose.title': 'Search diagnosis',
+  'searchDiagnose.noAccount': 'No account with a known search to diagnose.',
+  'searchDiagnose.running':
+    'A diagnosis is already running: wait for it to finish, then try again.',
+  'searchDiagnose.ok':
+    '{count} account(s) diagnosed, every page hidden for the whole run (the same condition the live search panel puts them under). Copied to the clipboard, and saved to:\n{path}\n\nPaste the clipboard content in the chat.',
 
   // test message sent from a hidden window (see src/main/auto-send.ts) — dev builds only
   'menu.sendTestMessage': 'Send test message (dev)…',
@@ -416,6 +436,13 @@ const fr: Record<MessageKey, string> = {
   'settings.shortcutInvalid': 'Ajoutez une touche de modification (Ctrl, Alt ou ⌘) à la touche',
   'settings.shortcutTaken': '{shortcut} est déjà utilisé par l’application',
 
+  'search.placeholder': 'Rechercher dans tous les espaces…',
+  'search.close': 'Fermer la recherche',
+  'search.empty': 'Aucun résultat sur tes espaces pour « {query} »',
+  'search.hintNavigate': 'Parcourir',
+  'search.hintOpen': 'Ouvrir',
+  'search.hintClose': 'Fermer',
+
   'dialog.deleteTitle': 'Supprimer « {name} » ?',
   'dialog.deleteDetail':
     'La session de ce compte (connexion, cookies, données locales) sera effacée de cet outil. Le compte lui-même, chez le service, n’est pas touché.',
@@ -430,6 +457,7 @@ const fr: Record<MessageKey, string> = {
   'menu.previousAccount': 'Compte précédent',
   'menu.reloadActive': 'Recharger le compte actif',
   'menu.view': 'Affichage',
+  'menu.search': 'Rechercher dans tous les espaces…',
   'menu.showSingle': 'Afficher un seul compte',
   'menu.showGrid': 'Afficher en grille',
   'menu.sidebar': 'Barre latérale',
@@ -505,6 +533,18 @@ const fr: Record<MessageKey, string> = {
     '{provider} : {length} caractères copiés dans le presse-papiers, et enregistrés dans :\n{path}\n\nLes textes sont coupés à 40 caractères. Utilise une courte conversation de test, et colle le contenu du presse-papiers dans le chat.',
   'domCapture.okTruncated':
     '{provider} : la page est grande, les {length} premiers caractères ont été copiés dans le presse-papiers, et enregistrés dans :\n{path}\n\nLes textes sont coupés à 40 caractères. Réessaie depuis une conversation de test plus courte.',
+
+  // diagnostic de recherche en direct (voir src/main/search-diagnose.ts) — builds de dev
+  // uniquement, entièrement automatique : chaque compte avec une recherche connue est testé tout
+  // seul, sans compte à choisir ni rien à copier d'abord.
+  'menu.diagnoseSearch': 'Diagnostiquer la recherche (dev)…',
+  'searchDiagnose.title': 'Diagnostic de recherche',
+  'searchDiagnose.noAccount': 'Aucun compte avec une recherche connue à diagnostiquer.',
+  'searchDiagnose.running':
+    'Un diagnostic est déjà en cours : attends qu’il se termine, puis réessaie.',
+  'searchDiagnose.ok':
+    '{count} compte(s) diagnostiqué(s), chaque page étant cachée pendant toute la durée (la même condition que la recherche globale leur impose). Copié dans le presse-papiers, et enregistré dans :\n{path}\n\nColle le contenu du presse-papiers dans la conversation.',
+
   // message de test envoyé depuis une fenêtre cachée (voir src/main/auto-send.ts) — builds de dev uniquement
   'menu.sendTestMessage': 'Envoyer un message de test (dev)…',
   'sendTest.title': 'Envoyer un message de test',

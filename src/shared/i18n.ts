@@ -129,6 +129,9 @@ const en = {
   'settings.sidebarShortcutHint': 'Each press goes to the next mode: full, icons, hidden.',
   'settings.layoutShortcut': 'Shortcut to switch the layout',
   'settings.layoutShortcutHint': 'Each press switches between a single account and the grid.',
+  'settings.switcherShortcut': 'Shortcut to switch accounts',
+  'settings.switcherShortcutHint':
+    'Each press goes to the next account; with Shift added, to the previous one.',
   'settings.wake': 'Wake the Mac (experimental)',
   'settings.wakeLabel': 'Wake the Mac from sleep at the end of a usage window',
   'settings.wakeHint':
@@ -390,6 +393,9 @@ const fr: Record<MessageKey, string> = {
   'settings.sidebarShortcutHint': 'Chaque appui passe au mode suivant : complète, icônes, masquée.',
   'settings.layoutShortcut': 'Raccourci pour changer de disposition',
   'settings.layoutShortcutHint': 'Chaque appui bascule entre un seul compte et la grille.',
+  'settings.switcherShortcut': 'Raccourci pour changer de compte',
+  'settings.switcherShortcutHint':
+    'Chaque appui passe au compte suivant ; avec Maj ajouté, au compte précédent.',
   'settings.wake': 'Réveil du Mac (expérimental)',
   'settings.wakeLabel': 'Réveiller le Mac de veille à la fin d’une fenêtre d’utilisation',
   'settings.wakeHint':

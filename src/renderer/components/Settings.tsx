@@ -2,6 +2,7 @@ import type { ComponentType } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { LOCALE_LABELS, LOCALES, type MessageKey } from '../../shared/i18n';
 import type { SidebarMode } from '../../shared/sidebar';
+import type { SwitcherOrder } from '../../shared/switcher';
 import type { PublicState, Theme } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
@@ -24,6 +25,11 @@ const SIDEBAR_MODES: { value: SidebarMode; label: MessageKey }[] = [
   { value: 'full', label: 'settings.sidebarFull' },
   { value: 'icons', label: 'settings.sidebarIcons' },
   { value: 'hidden', label: 'settings.sidebarHidden' },
+];
+
+const SWITCHER_ORDERS: { value: SwitcherOrder; label: MessageKey }[] = [
+  { value: 'recent', label: 'settings.switcherOrderRecent' },
+  { value: 'list', label: 'settings.switcherOrderList' },
 ];
 
 /** The button that opens the settings: wide in the full sidebar, a small icon in the rail. */
@@ -197,6 +203,21 @@ export function Settings({
             label="settings.switcherShortcut"
             hint="settings.switcherShortcutHint"
           />
+          <div>
+            <SegmentedControl
+              label={t('settings.switcherOrder')}
+              value={state.switcherOrder}
+              options={SWITCHER_ORDERS.map(({ value, label }) => ({ value, label: t(label) }))}
+              onChange={(order) => void api.setSwitcherOrder(order)}
+            />
+            <p class="m-0 mt-1.5 px-0.5 text-[11px] text-muted">
+              {t(
+                state.switcherOrder === 'recent'
+                  ? 'settings.switcherOrderRecentHint'
+                  : 'settings.switcherOrderListHint'
+              )}
+            </p>
+          </div>
           <AutoGreetingField state={state} />
           <WakeField state={state} />
         </div>

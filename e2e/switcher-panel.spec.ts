@@ -1,7 +1,8 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { createSwitcherSession, switcherKey } from '../src/main/switcher-session';
-import { heldKeys } from '../src/shared/shortcuts';
-import { addAccount, expect, test } from './fixtures';
+import { heldKeys, reverseAccelerator } from '../src/shared/shortcuts';
+import { rowNeighbor } from '../src/shared/switcher';
+import { addAccount, evalIn, expect, test, waitForServices } from './fixtures';
 
 test.describe('a switch with the shortcut held (pure logic)', () => {
   // Fake timer: fired by hand.
@@ -93,6 +94,33 @@ test.describe('a switch with the shortcut held (pure logic)', () => {
     expect(log.at(-1)).toBe('go d');
   });
 
+  test('accounts that come and go during the switch: the list follows, the selection stays', () => {
+    const { session, log, elapse } = setup();
+    session.press(ids, 'a', 1);
+    elapse();
+    // a new account goes to the end; nothing else moves
+    session.update(['a', 'b', 'c', 'd', 'e']);
+    expect(log.at(-1)).toBe('panel b [abcde]');
+    // an account that is gone leaves; the selection (b) stays
+    session.update(['a', 'b', 'd', 'e']);
+    expect(log.at(-1)).toBe('panel b [abde]');
+    // the same list again says nothing
+    const before = log.length;
+    session.update(['a', 'b', 'd', 'e']);
+    expect(log).toHaveLength(before);
+    // the selected account is the one that goes: the one that took its place is selected
+    session.update(['a', 'd', 'e']);
+    expect(log.at(-1)).toBe('panel d [ade]');
+    session.update(['a']);
+    expect(log.at(-1)).toBe('panel a [a]');
+    // no account left: the switch is over
+    session.update([]);
+    expect(session.active).toBe(false);
+    expect(log.at(-1)).toBe('hide');
+    session.update(['a', 'b']);
+    expect(session.active).toBe(false);
+  });
+
   test('nothing to switch to, no switch', () => {
     const { session, log } = setup();
     session.press([], 'a', 1);
@@ -119,7 +147,7 @@ test.describe('the keys of a switch (pure logic)', () => {
     fromPanel = false
   ) => ({
     accelerator,
-    reverse: accelerator.includes('Shift') ? null : accelerator.replace('Tab', 'Shift+Tab'),
+    reverse: reverseAccelerator(accelerator),
     isMac,
     active,
     fromPanel,
@@ -138,6 +166,16 @@ test.describe('the keys of a switch (pure logic)', () => {
     ).toBeNull();
     // another key, or Tab alone: not the shortcut
     expect(switcherKey(input({ code: 'KeyA', key: 'a' }), ctx(false))).toBeNull();
+    // a shortcut that holds nothing (a function key) goes at once, both ways
+    const f5 = ctx(false, false, 'F5');
+    expect(switcherKey(input({ code: 'F5', key: 'F5', control: false }), f5)).toEqual({
+      action: 'go',
+      step: 1,
+    });
+    expect(switcherKey(input({ code: 'F5', key: 'F5', control: false, shift: true }), f5)).toEqual({
+      action: 'go',
+      step: -1,
+    });
     expect(switcherKey(input({ control: false }), ctx(false))).toBeNull();
   });
 
@@ -163,16 +201,14 @@ test.describe('the keys of a switch (pure logic)', () => {
 
   test('during a switch: Enter goes, Escape cancels, the arrows move once the panel has the focus', () => {
     const k = (code: string, fromPanel = false) =>
-      switcherKey(
-        input({ code, key: code, control: false }),
-        ctx(true, false, undefined, fromPanel)
-      );
+      switcherKey(input({ code, key: code }), ctx(true, false, undefined, fromPanel));
     expect(k('Enter')).toEqual({ action: 'commit' });
     expect(k('Escape')).toEqual({ action: 'cancel' });
     expect(k('ArrowRight', true)).toEqual({ action: 'press', step: 1 });
-    expect(k('ArrowDown', true)).toEqual({ action: 'press', step: 1 });
     expect(k('ArrowLeft', true)).toEqual({ action: 'press', step: -1 });
-    expect(k('ArrowUp', true)).toEqual({ action: 'press', step: -1 });
+    // Up and Down go from row to row: the panel's page decides where
+    expect(k('ArrowDown', true)).toBeNull();
+    expect(k('ArrowUp', true)).toBeNull();
     // in a page, the arrows move its caret: not ours
     expect(k('ArrowRight')).toBeNull();
     // any other key, the modifiers included, is none of the switcher's business
@@ -180,10 +216,35 @@ test.describe('the keys of a switch (pure logic)', () => {
     expect(k('ControlLeft', true)).toBeNull();
     // outside a switch none of these is the switcher's
     const idle = (code: string) =>
-      switcherKey(input({ code, key: code, control: false }), ctx(false, false, undefined, true));
+      switcherKey(input({ code, key: code }), ctx(false, false, undefined, true));
     expect(idle('Escape')).toBeNull();
     expect(idle('Enter')).toBeNull();
     expect(idle('ArrowRight')).toBeNull();
+  });
+
+  test('a key press that shows the held key is no longer down ends the switch', () => {
+    // the release was lost: the next key press says Control is up
+    expect(switcherKey(input({ code: 'KeyA', key: 'a', control: false }), ctx(true))).toEqual({
+      action: 'commit',
+    });
+    expect(switcherKey(input({ control: false }), ctx(true))).toEqual({ action: 'commit' });
+    // still down: business as usual
+    expect(switcherKey(input({ code: 'KeyA', key: 'a' }), ctx(true))).toBeNull();
+    // outside a switch there is nothing to end
+    expect(switcherKey(input({ code: 'KeyA', key: 'a', control: false }), ctx(false))).toBeNull();
+    // ⌘ as the held key on macOS
+    expect(
+      switcherKey(
+        input({ code: 'KeyA', key: 'a', control: false, meta: true }),
+        ctx(true, true, 'CmdOrCtrl+Tab')
+      )
+    ).toBeNull();
+    expect(
+      switcherKey(
+        input({ code: 'KeyA', key: 'a', control: true, meta: false }),
+        ctx(true, true, 'CmdOrCtrl+Tab')
+      )
+    ).toEqual({ action: 'commit' });
   });
 
   test('the keys held for a shortcut', () => {
@@ -269,7 +330,7 @@ test('holding the shortcut shows every account, Tab moves, letting go switches',
   await expect(selected(dialog)).toHaveText('Claude 1');
   await tab(app, true);
   await expect(selected(dialog)).toHaveText('ChatGPT 1');
-  await send(app, 'keyDown', 'Right', { to: 'panel' });
+  await send(app, 'keyDown', 'Right', { to: 'panel', modifiers: ['control'] });
   await expect(selected(dialog)).toHaveText('Claude 1');
   // nothing has moved yet
   await expect(active).toHaveText('Gemini 1');
@@ -302,7 +363,7 @@ test('Escape cancels the switch: letting go then goes nowhere', async ({ launch 
   await tab(app);
   const dialog = (await panelPage(app)).getByRole('dialog', { name: 'Switch account' });
   await expect(dialog).toBeVisible();
-  await send(app, 'keyDown', 'Escape', { to: 'panel' });
+  await send(app, 'keyDown', 'Escape', { to: 'panel', modifiers: ['control'] });
   await expect(dialog).toBeHidden();
   await release(app);
   await expect(active).toHaveText('ChatGPT 1');
@@ -316,7 +377,7 @@ test('Enter goes to the selected account without waiting for the release', async
   await tab(app);
   const dialog = (await panelPage(app)).getByRole('dialog', { name: 'Switch account' });
   await expect(dialog).toBeVisible();
-  await send(app, 'keyDown', 'Enter', { to: 'panel' });
+  await send(app, 'keyDown', 'Enter', { to: 'panel', modifiers: ['control'] });
   await expect(active).toHaveText('Claude 1');
   await expect(dialog).toBeHidden();
   await release(app);
@@ -377,5 +438,431 @@ test('the shortcut does nothing with a single account, and the menu still switch
   await app.evaluate(({ Menu }) =>
     Menu.getApplicationMenu()?.getMenuItemById('next-account')?.click()
   );
+  await expect(sidebar.locator('.account.active .name')).toHaveText('Claude 1');
+});
+
+test.describe('up and down in the panel (pure logic)', () => {
+  // three rows of up to three tiles, 160 px apart
+  const tile = (col: number, row: number) => ({ x: col * 160, y: row * 100 });
+  const tiles = [
+    tile(0, 0),
+    tile(1, 0),
+    tile(2, 0),
+    tile(0, 1),
+    tile(1, 1),
+    tile(2, 1),
+    tile(0, 2),
+  ];
+
+  test('goes to the tile of the next row that is in the same column', () => {
+    expect(rowNeighbor(tiles, 1, 1)).toBe(4);
+    expect(rowNeighbor(tiles, 4, -1)).toBe(1);
+    expect(rowNeighbor(tiles, 0, 1)).toBe(3);
+    expect(rowNeighbor(tiles, 3, 1)).toBe(6);
+  });
+
+  test('a short last row: the nearest column', () => {
+    expect(rowNeighbor(tiles, 5, 1)).toBe(6);
+    expect(rowNeighbor(tiles, 4, 1)).toBe(6);
+  });
+
+  test('nowhere to go: first and last rows, one row, a tile that does not exist', () => {
+    expect(rowNeighbor(tiles, 1, -1)).toBeNull();
+    expect(rowNeighbor(tiles, 6, 1)).toBeNull();
+    expect(rowNeighbor([tile(0, 0), tile(1, 0)], 0, 1)).toBeNull();
+    expect(rowNeighbor(tiles, 99, 1)).toBeNull();
+    expect(rowNeighbor([], 0, 1)).toBeNull();
+  });
+
+  test('tiles a pixel apart in height are in the same row', () => {
+    const uneven = [
+      { x: 0, y: 0 },
+      { x: 160, y: 1 },
+      { x: 0, y: 100 },
+    ];
+    expect(rowNeighbor(uneven, 1, 1)).toBe(2);
+    expect(rowNeighbor(uneven, 0, 1)).toBe(2);
+  });
+});
+
+/** Is the panel on screen? (Its page may be gone, or not made yet.) */
+const panelVisible = async (app: ElectronApplication): Promise<boolean> => {
+  for (const p of app.windows().filter((w) => w.url().endsWith('#switcher'))) {
+    if (
+      await p
+        .getByRole('dialog')
+        .isVisible()
+        .catch(() => false)
+    )
+      return true;
+  }
+  return false;
+};
+
+/** Changes the shortcut to switch accounts, the way the settings do, with a key event. */
+async function changeShortcut(
+  app: ElectronApplication,
+  sidebar: Page,
+  key: Record<string, unknown>
+) {
+  await sidebar.getByRole('button', { name: 'Settings' }).click();
+  const dialog = sidebar.getByRole('dialog');
+  const field = dialog.getByRole('group', { name: 'Shortcut to switch accounts' });
+  await field.getByRole('button', { name: 'Change' }).click();
+  await app.evaluate(
+    ({ BrowserWindow }, key) =>
+      BrowserWindow.getAllWindows()[0]?.webContents.emit(
+        'before-input-event',
+        { preventDefault() {} },
+        { type: 'keyDown', isAutoRepeat: false, control: false, ...key }
+      ),
+    key
+  );
+  await expect(field.getByRole('button', { name: 'Change' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+  // (the main process learns that the settings are closed a moment after the page does)
+  await sidebar.waitForTimeout(300);
+}
+
+test('holding shows the panel, a quick press never does', async ({ launch }) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  // make the panel's page, and count how many times a dialog appears in it
+  await hold(app);
+  await tab(app);
+  const panel = await panelPage(app);
+  await expect(panel.getByRole('dialog')).toBeVisible();
+  await send(app, 'keyDown', 'Escape', { to: 'panel', modifiers: ['control'] });
+  await release(app);
+  await expect(panel.getByRole('dialog')).toBeHidden();
+  await panel.evaluate(() => {
+    const w = window as unknown as { shown: number };
+    w.shown = 0;
+    new MutationObserver(() => {
+      if (document.querySelector('[role=dialog]')) w.shown++;
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  const shown = () => panel.evaluate(() => (window as unknown as { shown: number }).shown);
+
+  const active = sidebar.locator('.account.active .name');
+  for (const expected of ['Claude 1', 'ChatGPT 1', 'Claude 1']) {
+    await hold(app);
+    await tab(app);
+    await release(app);
+    await expect(active).toHaveText(expected);
+  }
+  // longer than the delay before the panel shows: it would be there by now
+  await sidebar.waitForTimeout(500);
+  expect(await shown()).toBe(0);
+
+  // held for a moment, it does show
+  await hold(app);
+  await tab(app);
+  await expect(panel.getByRole('dialog')).toBeVisible();
+  expect(await shown()).toBeGreaterThan(0);
+  await release(app);
+});
+
+test('a shortcut that holds no key goes straight to the account, and keeps the key from the page', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  await changeShortcut(app, sidebar, { code: 'F5' });
+  const active = sidebar.locator('.account.active .name');
+  await expect(active).toHaveText('ChatGPT 1');
+  await send(app, 'keyDown', 'F5');
+  await expect(active).toHaveText('Claude 1');
+  await send(app, 'keyDown', 'F5');
+  await expect(active).toHaveText('ChatGPT 1');
+  expect(await panelVisible(app)).toBe(false);
+});
+
+test('a key that shows Control is up ends the switch: the release got lost', async ({ launch }) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  const active = sidebar.locator('.account.active .name');
+  await hold(app);
+  await tab(app);
+  const dialog = (await panelPage(app)).getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  // no release was heard; the next key says Control is no longer down
+  await send(app, 'keyDown', 'A');
+  await expect(active).toHaveText('Claude 1');
+  await expect(dialog).toBeHidden();
+});
+
+test('Tab and Space in the panel move nothing but the selection', async ({ launch }) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  await addAccount(sidebar, 'Gemini');
+  const active = sidebar.locator('.account.active .name');
+  await hold(app);
+  await tab(app);
+  const panel = await panelPage(app);
+  const dialog = panel.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(selected(dialog)).toHaveText('ChatGPT 1');
+  // the keys go to the panel itself, as they do once it has the focus
+  await send(app, 'keyDown', 'Tab', { to: 'panel', modifiers: ['control'] });
+  await expect(selected(dialog)).toHaveText('Claude 1');
+  await expect(panel.locator('li button:focus')).toHaveCount(0);
+  await send(app, 'keyDown', 'Space', { to: 'panel', modifiers: ['control'] });
+  await send(app, 'keyUp', 'Space', { to: 'panel', modifiers: ['control'] });
+  await sidebar.waitForTimeout(300);
+  // Space pressed nothing: still in the switch, nothing gone to
+  await expect(dialog).toBeVisible();
+  await expect(active).toHaveText('Gemini 1');
+  await release(app);
+  await expect(active).toHaveText('Claude 1');
+});
+
+test('Up and Down go from row to row, and a long list scrolls', async ({ launch }) => {
+  const { app, sidebar } = await launch();
+  for (const service of ['ChatGPT', 'Gemini', 'Claude', 'ChatGPT', 'Gemini', 'Claude']) {
+    await addAccount(sidebar, service);
+  }
+  // a window too short for two rows: the list scrolls
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    win?.unmaximize();
+    win?.setFullScreen(false);
+    win?.setContentSize(1100, 420);
+  });
+  await hold(app);
+  await tab(app);
+  const panel = await panelPage(app);
+  const dialog = panel.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const tiles = dialog.locator('li button');
+  await expect(tiles).toHaveCount(7);
+  const tops = await tiles.evaluateAll((els) =>
+    els.map((e) => Math.round(e.getBoundingClientRect().top))
+  );
+  expect(new Set(tops).size).toBe(2);
+  const names = await tiles.locator('.name').allTextContents();
+  const where = () =>
+    tiles.evaluateAll((els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return {
+          x: Math.round(r.left),
+          y: Math.round(r.top),
+          current: e.getAttribute('aria-current') === 'true',
+        };
+      })
+    );
+  const at = async () => (await where()).findIndex((t) => t.current);
+
+  // the second tile is selected: Down goes to the next row, in the nearest column
+  await expect(selected(dialog)).toHaveText(names[1] as string);
+  const before = await where();
+  const from = before[1] as { x: number; y: number };
+  await send(app, 'keyDown', 'Down', { to: 'panel', modifiers: ['control'] });
+  await expect.poll(at).not.toBe(1);
+  const down = await at();
+  const nearest = Math.min(
+    ...before.filter((t) => t.y > from.y).map((t) => Math.abs(t.x - from.x))
+  );
+  expect(before[down]?.y).toBeGreaterThan(from.y);
+  expect(Math.abs((before[down]?.x ?? 0) - from.x)).toBe(nearest);
+  // and it stays in view in a window too short for the whole list
+  await expect(tiles.nth(down)).toBeInViewport();
+  await send(app, 'keyDown', 'Up', { to: 'panel', modifiers: ['control'] });
+  await expect.poll(at).toBeLessThan(down);
+  expect(before[await at()]?.y).toBe(from.y);
+  // no row below the last one
+  await send(app, 'keyDown', 'Down', { to: 'panel', modifiers: ['control'] });
+  await send(app, 'keyDown', 'Down', { to: 'panel', modifiers: ['control'] });
+  const last = await at();
+  await send(app, 'keyDown', 'Down', { to: 'panel', modifiers: ['control'] });
+  await sidebar.waitForTimeout(200);
+  expect(await at()).toBe(last);
+  await expect(tiles.nth(last)).toBeInViewport();
+  await release(app);
+  await expect(dialog).toBeHidden();
+});
+
+test('an account that is deleted during the switch leaves the panel', async ({ launch }) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  await addAccount(sidebar, 'Gemini');
+  const active = sidebar.locator('.account.active .name');
+  // deleting asks for a confirmation in a native dialog: answered "Delete"
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as never;
+  });
+  await hold(app);
+  await tab(app);
+  const dialog = (await panelPage(app)).getByRole('dialog');
+  await expect(selected(dialog)).toHaveText('ChatGPT 1');
+  const id = await sidebar.evaluate(async () => {
+    const api = (
+      window as unknown as {
+        multi: { getState(): Promise<{ accounts: { id: string; name: string }[] }> };
+      }
+    ).multi;
+    return (await api.getState()).accounts.find((a) => a.name === 'ChatGPT 1')?.id;
+  });
+  await sidebar.evaluate(
+    (id) =>
+      (window as unknown as { multi: { removeAccount(id: string): void } }).multi.removeAccount(
+        id as string
+      ),
+    id
+  );
+  await expect(dialog.locator('li button .name')).toHaveText(['Gemini 1', 'Claude 1']);
+  // the one that took its place in the list is selected
+  await expect(selected(dialog)).toHaveText('Claude 1');
+  await release(app);
+  await expect(active).toHaveText('Claude 1');
+});
+
+test('a panel whose page crashed ends the switch, and the next one works', async ({ launch }) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  const active = sidebar.locator('.account.active .name');
+  await hold(app);
+  await tab(app);
+  await expect.poll(() => panelVisible(app)).toBe(true);
+  await app.evaluate(({ webContents }) => {
+    webContents
+      .getAllWebContents()
+      .find((wc) => wc.getURL().endsWith('#switcher'))
+      ?.forcefullyCrashRenderer();
+  });
+  // the switch ends with the panel: letting go afterwards goes nowhere
+  await expect.poll(() => panelVisible(app)).toBe(false);
+  await release(app);
+  await expect(active).toHaveText('ChatGPT 1');
+
+  await hold(app);
+  await tab(app);
+  await expect.poll(() => panelVisible(app), { timeout: 15_000 }).toBe(true);
+  await release(app);
+  await expect(active).toHaveText('Claude 1');
+});
+
+test('cancelling gives the focus back to where it was', async ({ launch }) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  const interfaceFocused = () =>
+    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.isFocused());
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.focus());
+  await expect.poll(interfaceFocused).toBe(true);
+  await hold(app);
+  await tab(app);
+  const dialog = (await panelPage(app)).getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect.poll(interfaceFocused).toBe(false);
+  await send(app, 'keyDown', 'Escape', { to: 'panel', modifiers: ['control'] });
+  await expect(dialog).toBeHidden();
+  await expect.poll(interfaceFocused).toBe(true);
+  await release(app);
+});
+
+test('the panel marks the current account, a limit that is reached and an unread one', async ({
+  launch,
+  service,
+}) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  const [claude] = await waitForServices(app, service.url, 2);
+  const clock = new Date(Date.now() + 2 * 3600e3);
+  const at = `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
+  await evalIn(
+    app,
+    claude as number,
+    `(() => { const el = document.createElement('div');
+      el.setAttribute('data-testid', 'message-warning');
+      el.textContent = 'You are out of free messages until ${at}.';
+      document.body.append(el); })()`
+  );
+  await expect(sidebar.locator('.account .quota-pill')).toHaveText('Full');
+  // a notification from an account nobody is looking at
+  await evalIn(app, claude as number, 'new Notification("hello").title');
+  await expect(sidebar.locator('.account.unread, .account .unread-dot')).not.toHaveCount(0);
+
+  await hold(app);
+  await tab(app);
+  const dialog = (await panelPage(app)).getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const tile = (name: string) => dialog.locator('li button', { hasText: name });
+  await expect(tile('ChatGPT 1')).toContainText('Current');
+  await expect(tile('ChatGPT 1')).not.toContainText('Full');
+  await expect(tile('Claude 1')).toContainText('Full');
+  await expect(tile('Claude 1')).toContainText('Unread');
+  await expect(tile('Claude 1')).not.toContainText('Current');
+  await release(app);
+});
+
+test('in the grid, the frame is where the cell is, whatever the sidebar', async ({ launch }) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  await sidebar.getByRole('radio', { name: 'Grid' }).click();
+  await expect(sidebar.locator('.cell-head')).toHaveCount(2);
+
+  for (const mode of ['full', 'icons', 'hidden']) {
+    await sidebar.evaluate(
+      (mode) =>
+        (window as unknown as { multi: { setSidebarMode(m: string): void } }).multi.setSidebarMode(
+          mode
+        ),
+      mode
+    );
+    await expect
+      .poll(() =>
+        sidebar
+          .locator('.cell-head')
+          .first()
+          .boundingBox()
+          .then((b) => b?.x ?? -1)
+      )
+      .toBeGreaterThanOrEqual(0);
+    await hold(app);
+    await tab(app);
+    const panel = await panelPage(app);
+    const frame = panel.getByTestId('switcher-cell');
+    await expect(frame).toBeVisible();
+    // the account the switch goes to: its header, in the interface, sits at the top of the frame
+    const target = await panel.locator('[aria-current=true] .name').textContent();
+    const head = sidebar.locator('.cell-head').filter({
+      has: sidebar.locator('.name', { hasText: target as string }),
+    });
+    const box = (await frame.boundingBox()) as { x: number; y: number; width: number };
+    const headBox = (await head.first().boundingBox()) as { x: number; y: number; width: number };
+    expect(Math.abs(box.x - headBox.x)).toBeLessThan(3);
+    expect(Math.abs(box.y - headBox.y)).toBeLessThan(3);
+    expect(Math.abs(box.width - headBox.width)).toBeLessThan(5);
+    await send(app, 'keyDown', 'Escape', { to: 'panel', modifiers: ['control'] });
+    await release(app);
+    await expect(frame).toBeHidden();
+  }
+});
+
+test('the panel keeps its page for a while, then lets it go, and the next switch makes it again', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch({ env: { CENACLE_TEST_SWITCHER_IDLE_MS: '600' } });
+  await addAccount(sidebar, 'ChatGPT');
+  const pages = () => app.windows().filter((p) => p.url().endsWith('#switcher')).length;
+  expect(pages()).toBe(0);
+
+  await hold(app);
+  await tab(app);
+  await expect.poll(() => panelVisible(app)).toBe(true);
+  await send(app, 'keyDown', 'Escape', { to: 'panel', modifiers: ['control'] });
+  await release(app);
+  await expect.poll(pages, { timeout: 10_000 }).toBe(0);
+
+  // the next switch is as good as the first
+  await hold(app);
+  await tab(app);
+  await expect.poll(() => panelVisible(app)).toBe(true);
+  // a page that is in use is not let go of
+  await sidebar.waitForTimeout(1500);
+  expect(await panelVisible(app)).toBe(true);
+  await release(app);
   await expect(sidebar.locator('.account.active .name')).toHaveText('Claude 1');
 });

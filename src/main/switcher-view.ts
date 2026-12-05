@@ -4,7 +4,14 @@
 // key means, is in switcher-session.ts.
 
 import path from 'node:path';
-import { app, type BrowserWindow, ipcMain, type WebContents, WebContentsView } from 'electron';
+import {
+  app,
+  type BrowserWindow,
+  ipcMain,
+  type WebContents,
+  WebContentsView,
+  webContents,
+} from 'electron';
 import { reverseAccelerator } from '../shared/shortcuts';
 import type { SwitcherPanel } from '../shared/switcher';
 import type { PublicState } from '../shared/types';
@@ -43,13 +50,31 @@ export interface Switcher {
   dispose(): void;
 }
 
-export function createSwitcher(host: SwitcherHost): Switcher {
+/** How long the panel's page is kept once a switch is over: it takes as much memory as a page. */
+const IDLE_MS = 2 * 60_000;
+
+export function createSwitcher(host: SwitcherHost, { idleMs = IDLE_MS } = {}): Switcher {
   let view: WebContentsView | null = null;
+  let idleTimer: ReturnType<typeof setTimeout> | null = null;
   let current: SwitcherPanel | null = null;
+  // The page that had the focus when the switch began: it gets it back if nothing is gone to.
+  let before: WebContents | null = null;
 
   const owns = (wc: WebContents) => view !== null && wc === view.webContents;
 
+  /** The panel's page is made again by the next switch, whose delay covers its loading. */
+  function release(): void {
+    idleTimer = null;
+    const gone = view;
+    view = null;
+    if (!gone) return;
+    host.window()?.contentView.removeChildView(gone);
+    if (!gone.webContents.isDestroyed()) gone.webContents.close();
+  }
+
   function ensureView(win: BrowserWindow): WebContentsView {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = null;
     if (view && !view.webContents.isDestroyed()) return view;
     const created = new WebContentsView({
       webPreferences: {
@@ -64,6 +89,15 @@ export function createSwitcher(host: SwitcherHost): Switcher {
     const wc = created.webContents;
     wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     wc.on('will-navigate', (e) => e.preventDefault());
+    // A panel whose page crashed shows nothing: end the switch (it would only wait for a click
+    // on a blank view) and make another page for the next one.
+    wc.on('render-process-gone', () => {
+      if (view !== created) return;
+      const gone = view;
+      view = null;
+      session.cancel();
+      host.window()?.contentView.removeChildView(gone);
+    });
     // The mouse may have given it the focus: the keys that end the switch must still be heard.
     track(wc);
     const devUrl = process.env.ELECTRON_RENDERER_URL;
@@ -104,7 +138,11 @@ export function createSwitcher(host: SwitcherHost): Switcher {
         view.setVisible(false);
         view.webContents.send('switcher-panel', null);
       }
-      host.focusActive();
+      if (view && !idleTimer) idleTimer = setTimeout(release, idleMs);
+      // Where the keys were: the page that had the focus, which is not always the active account's.
+      if (before && !before.isDestroyed() && !owns(before)) before.focus();
+      else host.focusActive();
+      before = null;
     },
     onCommit(id) {
       if (id !== host.activeId()) host.goTo(id);
@@ -135,12 +173,24 @@ export function createSwitcher(host: SwitcherHost): Switcher {
           if (ids.length < 2) return;
           // The panel's page loads while the delay runs, so that it is there when it is due.
           ensureView(win);
+          before = webContents.getFocusedWebContents();
           session.press(ids, host.activeId(), key.step);
         } else {
           session.press([], host.activeId(), key.step);
         }
         // The key is not kept from the page, nor the menu: Chromium would drop the release of
         // the held key that follows (see `switcherKey`). The menu item ignores the shortcut.
+      } else if (key.action === 'go') {
+        // Nothing to hold, so nothing to wait for: straight to the account, and the key is not
+        // the page's (there is no release to lose here).
+        if (!input.isAutoRepeat && !active) {
+          const ids = host.sequence();
+          if (ids.length >= 2) {
+            session.press(ids, host.activeId(), key.step);
+            session.commit();
+          }
+        }
+        event.preventDefault();
       } else if (key.action === 'commit') {
         session.commit();
         if (input.type === 'keyDown') event.preventDefault();
@@ -173,12 +223,16 @@ export function createSwitcher(host: SwitcherHost): Switcher {
     track,
     layout,
     notify(published) {
+      // Accounts may come and go while the panel is open.
+      if (session.active) session.update(host.sequence());
       if (view?.getVisible()) view.webContents.send('state', published);
     },
     owns,
     cancel: () => session.cancel(),
     dispose() {
       session.cancel();
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = null;
       view = null;
     },
   };

@@ -13,6 +13,11 @@ export interface SwitcherSession {
   press(ids: readonly string[], activeId: string, step: number): void;
   /** Selects an account (mouse over a tile). */
   select(id: string): void;
+  /**
+   * The accounts one can go to changed during the switch: the ones that are gone leave the list,
+   * the new ones come at its end, and the selection stays where it is when it still can.
+   */
+  update(list: readonly string[]): void;
   /** Goes to the selected account and ends the switch. */
   commit(): void;
   /** Ends the switch without going anywhere (Escape, the window loses focus…). */
@@ -75,6 +80,22 @@ export function createSwitcherSession({
       selectedId = stepAccount(ids, selectedId, step) ?? selectedId;
       if (shown) onPanel(panel());
     },
+    update(list) {
+      if (ids === null) return;
+      const next = [
+        ...ids.filter((id) => list.includes(id)),
+        ...list.filter((id) => !ids?.includes(id)),
+      ];
+      if (next.length === 0) return end();
+      const same = next.length === ids.length && next.every((id, i) => id === ids?.[i]);
+      if (same) return;
+      if (!next.includes(selectedId)) {
+        // the selected account is gone: the one that took its place in the list
+        selectedId = next[Math.min(ids.indexOf(selectedId), next.length - 1)] ?? next[0] ?? '';
+      }
+      ids = next;
+      if (shown) onPanel(panel());
+    },
     select(id) {
       if (ids === null || !ids.includes(id) || id === selectedId) return;
       selectedId = id;
@@ -106,6 +127,8 @@ export interface SwitcherInput {
 
 export type SwitcherKey =
   | { action: 'press'; step: 1 | -1 }
+  /** The shortcut holds no key (a function key, say): there is nothing to let go, so it goes at once. */
+  | { action: 'go'; step: 1 | -1 }
   | { action: 'commit' }
   | { action: 'cancel' };
 
@@ -122,8 +145,8 @@ interface KeyContext {
 
 /**
  * What a key press or release means for the switcher, or null when it is none of its business.
- * While a switch is under way Enter confirms and Escape cancels, and the arrows move when the
- * panel has the focus (they would otherwise move the caret of the page behind it).
+ * While a switch is under way Enter confirms and Escape cancels, and Left and Right move when
+ * the panel has the focus (they would otherwise move the caret of the page behind it).
  *
  * The caller must not keep any other key from reaching the page: Chromium then drops every key
  * release that follows, up to the next key press, and the release of the held key is what ends
@@ -136,6 +159,9 @@ export function switcherKey(input: SwitcherInput, ctx: KeyContext): SwitcherKey 
       : null;
   }
   if (input.type !== 'keyDown') return null;
+  // A key press that shows a held key is no longer held: its release got lost (the focus was in
+  // a window the switcher does not listen to, say). The switch ends rather than wait for it.
+  if (ctx.active && !heldStill(input, ctx)) return { action: 'commit' };
   const chord = acceleratorFromChord(
     {
       code: input.code,
@@ -146,8 +172,12 @@ export function switcherKey(input: SwitcherInput, ctx: KeyContext): SwitcherKey 
     },
     ctx.isMac
   );
-  if (chord === ctx.accelerator) return { action: 'press', step: 1 };
-  if (chord !== null && chord === ctx.reverse) return { action: 'press', step: -1 };
+  const step = chord === ctx.accelerator ? 1 : chord !== null && chord === ctx.reverse ? -1 : 0;
+  if (step !== 0) {
+    return heldKeys(ctx.accelerator, ctx.isMac).length === 0
+      ? { action: 'go', step }
+      : { action: 'press', step };
+  }
   if (!ctx.active) return null;
   switch (input.code) {
     case 'Escape':
@@ -155,13 +185,22 @@ export function switcherKey(input: SwitcherInput, ctx: KeyContext): SwitcherKey 
     case 'Enter':
     case 'NumpadEnter':
       return { action: 'commit' };
+    // (Up and Down move between the rows of tiles: only the panel's page knows where they are.)
     case 'ArrowRight':
-    case 'ArrowDown':
       return ctx.fromPanel ? { action: 'press', step: 1 } : null;
     case 'ArrowLeft':
-    case 'ArrowUp':
       return ctx.fromPanel ? { action: 'press', step: -1 } : null;
     default:
       return null;
   }
+}
+
+/** Are the keys that the shortcut holds all still down, as far as this key event tells? */
+function heldStill(input: SwitcherInput, ctx: KeyContext): boolean {
+  const down: Record<string, boolean> = {
+    Control: input.control,
+    Meta: input.meta,
+    Alt: input.alt,
+  };
+  return heldKeys(ctx.accelerator, ctx.isMac).every((key) => down[key] !== false);
 }

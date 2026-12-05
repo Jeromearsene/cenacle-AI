@@ -696,17 +696,21 @@ function trackShortcutHint(wc: WebContents): void {
 // ------------------------------------------------------------------ account switcher
 
 // Holding the shortcut to the next account shows the panel of the accounts (switcher-view.ts).
-const switcher = createSwitcher({
-  window: () => win,
-  isMac,
-  shortcut: () => state.switcherShortcut,
-  publicState: () => publicState(),
-  blocked: () => settingsOpen || !!capturingShortcut || dragging,
-  sequence: () => switchSequence(),
-  activeId: () => state.activeId,
-  goTo: (id) => void selectAccount(id),
-  focusActive: () => activeContents()?.focus(),
-});
+const switcher = createSwitcher(
+  {
+    window: () => win,
+    isMac,
+    shortcut: () => state.switcherShortcut,
+    publicState: () => publicState(),
+    blocked: () => settingsOpen || !!capturingShortcut || dragging,
+    sequence: () => switchSequence(),
+    activeId: () => state.activeId,
+    goTo: (id) => void selectAccount(id),
+    focusActive: () => activeContents()?.focus(),
+  },
+  // (a test does not wait minutes for the panel's page to go)
+  { idleMs: Number(process.env.CENACLE_TEST_SWITCHER_IDLE_MS) || undefined }
+);
 
 // Icons already looked at, by service: the page announces its icon again on each navigation.
 const iconsSeen = new Map<string, string>();

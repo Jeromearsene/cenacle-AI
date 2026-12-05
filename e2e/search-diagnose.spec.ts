@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import type { ElectronApplication } from '@playwright/test';
 import {
   activeValueScript,
   type DiagnosisLog,
@@ -15,7 +17,7 @@ import {
   openKeyEvents,
   typeKeyEvents,
 } from '../src/main/search-drive';
-import { expect, test } from './fixtures';
+import { addAccount, expect, test, waitForServices } from './fixtures';
 
 test.describe('search-diagnose: pure parsing', () => {
   test('reads a well-formed page state as is', () => {
@@ -220,5 +222,72 @@ test.describe('formatDiagnosisReport', () => {
     expect(report).toContain('+   65ms  tag=INPUT value="widget"');
     expect(report).toContain('+   70ms  count=0 firstTitle=null');
     expect(report).toContain('+  220ms  count=1 firstTitle="A widget"');
+  });
+});
+
+test.describe('View → Development → Diagnose search', () => {
+  /** Answers the dialog for the test and clicks the menu entry — same trick as the other
+   * View → Development tools (see e.g. send-capture.spec.ts). */
+  const trigger = async (app: ElectronApplication) => {
+    await app.evaluate(({ dialog, Menu }) => {
+      const g = globalThis as Record<string, unknown>;
+      const shown = (g.__shown as string[] | undefined) ?? [];
+      g.__shown = shown;
+      dialog.showMessageBox = (async (...args: unknown[]) => {
+        const options = args[args.length - 1] as { detail?: string };
+        shown.push(options.detail ?? '');
+        return { response: 0, checkboxChecked: false };
+      }) as typeof dialog.showMessageBox;
+      const view = Menu.getApplicationMenu()?.items.find((item) => item.label === 'View');
+      const dev = view?.submenu?.items.find((item) => item.label === 'Development');
+      dev?.submenu?.items.find((item) => item.id === 'diagnose-search')?.click();
+    });
+  };
+  const shown = (app: ElectronApplication) =>
+    app.evaluate(() => (globalThis as Record<string, unknown>).__shown as string[]);
+  // Same helper as search-orchestration.spec.ts: the service pages are separate native views
+  // stacked above the window's own page, so this is how their visibility is checked from here.
+  const nativeViewsVisible = (app: ElectronApplication) =>
+    app.evaluate(({ BrowserWindow }) =>
+      (BrowserWindow.getAllWindows()[0]?.contentView.children ?? []).map((v) =>
+        (v as unknown as { getVisible(): boolean }).getVisible()
+      )
+    );
+
+  test('diagnoses every account on its own, with one click and nothing to pick or copy first', async ({
+    launch,
+    service,
+  }) => {
+    const { app, sidebar } = await launch();
+    // The default account is Claude; add one of each other provider, so the combined report is
+    // checked against more than a single, repeated provider.
+    await addAccount(sidebar, 'ChatGPT');
+    await addAccount(sidebar, 'Gemini');
+    await addAccount(sidebar, 'Perplexity');
+    await waitForServices(app, service.url, 4);
+    const visibleBefore = await nativeViewsVisible(app);
+
+    await trigger(app);
+    await expect.poll(async () => (await shown(app)).length, { timeout: 30000 }).toBe(1);
+    const detail = (await shown(app))[0] as string;
+    // "4 account(s) diagnosed …" — the count is the one thing this dialog needs to get right;
+    // the rest of the English sentence isn't this test's concern.
+    expect(detail).toContain('4 account(s) diagnosed');
+
+    const report = await app.evaluate(({ clipboard }) => clipboard.readText());
+    for (const provider of ['claude', 'chatgpt', 'gemini', 'perplexity']) {
+      expect(report).toContain(
+        `Search diagnosis — ${provider} — query: "cenacle-diagnostic-query"`
+      );
+    }
+    // One report per account, separated, not concatenated into one.
+    expect(report.split('='.repeat(72))).toHaveLength(4);
+
+    const file = detail.split('\n').find((line) => line.endsWith('.txt')) as string;
+    expect(fs.readFileSync(file, 'utf8')).toBe(report);
+
+    // Every account's page is visible again (or not) exactly as it was before the tool hid them
+    // all for the run, not left hidden behind it once it's done.
+    expect(await nativeViewsVisible(app)).toEqual(visibleBefore);
   });
 });

@@ -1646,45 +1646,70 @@ async function captureConversationDom(): Promise<void> {
   );
 }
 
+// The query every account is tested with — a fixed, nonsense string distinctive enough that if
+// an old, unrelated result ever matches it by coincidence, that would be obvious in the report.
+// There is no Electron dialog to type a different one into, and the whole point of this tool is
+// to need nothing from the person beyond triggering the menu item.
+const DIAGNOSE_QUERY = 'cenacle-diagnostic-query';
+
 // View → Development → Diagnose search (dev builds only, see search-diagnose.ts): runs the same
-// open/type/read sequence the live global search drives against the active account's page, but
-// samples every step closely and keeps the whole timeline — built to tell apart two different
-// explanations for the same symptom (a typed query never changing what the panel shows): the
-// typed characters never reaching the real input at all, versus them landing but the results
-// panel never reacting (what withoutBackgroundThrottling in search-drive.ts was built to fix).
-// The query to test is read from the clipboard, the same way captureSendRequests relies on
-// "whatever happened since the last capture" rather than adding a prompt dialog Electron has none
-// of: copy the query, make the account to test the active one, then trigger this.
+// open/type/read sequence the live global search drives, against every account's own page in
+// turn, but samples every step closely and keeps the whole timeline instead of stopping at the
+// first result that looks done — built to tell apart two different explanations for the same
+// symptom (a typed query never changing what the panel shows): the typed characters never
+// reaching the real input at all, versus them landing but the results panel never reacting (what
+// withoutBackgroundThrottling in search-drive.ts was already built to fix, without resolving the
+// report that prompted this tool).
+//
+// Every page is hidden for the whole run, the same way (and the same reason — see placeViews)
+// the live search panel hides them all for as long as it stays open: that is the exact condition
+// the bug was reported under, so this reproduces it directly rather than asking the person to
+// hold the real search panel open and pick an account from underneath it, which the panel's own
+// backdrop does not even allow (see e2e/search-panel.spec.ts's "closes … on an outside click").
+// One menu click, every account, nothing to copy or select first.
 async function diagnoseSearch(): Promise<void> {
-  const acc = findAccount(state.activeId);
-  const wc = activeContents();
   const info = async (detail: string) => {
     const options = { type: 'info' as const, message: t('searchDiagnose.title'), detail };
     if (win && !win.isDestroyed()) await dialog.showMessageBox(win, options);
     else await dialog.showMessageBox(options);
   };
-  if (!acc || !wc) {
+  const candidates = state.accounts.flatMap((acc) => {
+    const wc = views.get(acc.id)?.webContents;
+    const driver = DRIVERS[acc.provider];
+    if (!wc || wc.isDestroyed() || !driver) return [];
+    return [{ acc, wc, driver }];
+  });
+  if (candidates.length === 0) {
     await info(t('searchDiagnose.noAccount'));
     return;
   }
-  const driver = DRIVERS[acc.provider];
-  if (!driver) {
-    await info(t('searchDiagnose.unsupported', { provider: acc.provider }));
-    return;
+  stopTween();
+  for (const view of views.values()) view.setVisible(false);
+  const reports: string[] = [];
+  try {
+    for (const { acc, wc, driver } of candidates) {
+      const log = await runSearchDiagnosis(
+        wc,
+        acc.provider,
+        driver,
+        DIAGNOSE_QUERY,
+        process.platform
+      );
+      reports.push(formatDiagnosisReport(log));
+    }
+  } finally {
+    // Whether every account ran or one of them threw, every page goes back exactly where it
+    // belongs (shown or not, per the current layout) the same way closing the real search panel
+    // does — not left hidden because the loop didn't reach the end.
+    applyLayout();
   }
-  const query = (await clipboard.readText()).trim();
-  if (query.length === 0) {
-    await info(t('searchDiagnose.noQuery'));
-    return;
-  }
-  const log = await runSearchDiagnosis(wc, acc.provider, driver, query, process.platform);
-  const report = formatDiagnosisReport(log);
+  const report = reports.join(`\n\n${'='.repeat(72)}\n\n`);
   const dir = path.join(app.getPath('userData'), 'search-diagnoses');
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `${acc.provider}-${Date.now()}.txt`);
+  const file = path.join(dir, `diagnosis-${Date.now()}.txt`);
   fs.writeFileSync(file, report, 'utf8');
   clipboard.writeText(report);
-  await info(t('searchDiagnose.ok', { provider: acc.provider, query, path: file }));
+  await info(t('searchDiagnose.ok', { count: candidates.length, path: file }));
 }
 
 // What View → Development → Send test message sends.

@@ -261,15 +261,14 @@ const en = {
   'domCapture.okTruncated':
     '{provider}: the page is large, the first {length} characters were copied to the clipboard, and saved to:\n{path}\n\nTexts are cut to 40 characters. Try again from a shorter test conversation.',
 
-  // live search diagnosis (see src/main/search-diagnose.ts) — dev builds only
+  // live search diagnosis (see src/main/search-diagnose.ts) — dev builds only, fully automatic:
+  // every account with a known search is tested on its own, no account to pick and nothing to
+  // copy first.
   'menu.diagnoseSearch': 'Diagnose search (dev)…',
   'searchDiagnose.title': 'Search diagnosis',
-  'searchDiagnose.noAccount': 'No account page to diagnose.',
-  'searchDiagnose.unsupported': 'No search driver known for {provider}.',
-  'searchDiagnose.noQuery':
-    'Copy the query to test to the clipboard first (nothing else uses the clipboard here), then try again.',
+  'searchDiagnose.noAccount': 'No account with a known search to diagnose.',
   'searchDiagnose.ok':
-    '{provider}: diagnosis for “{query}” copied to the clipboard, and saved to:\n{path}\n\nPaste the clipboard content in the chat.',
+    '{count} account(s) diagnosed, every page hidden for the whole run (the same condition the live search panel puts them under). Copied to the clipboard, and saved to:\n{path}\n\nPaste the clipboard content in the chat.',
 
   // test message sent from a hidden window (see src/main/auto-send.ts) — dev builds only
   'menu.sendTestMessage': 'Send test message (dev)…',
@@ -533,15 +532,14 @@ const fr: Record<MessageKey, string> = {
   'domCapture.okTruncated':
     '{provider} : la page est grande, les {length} premiers caractères ont été copiés dans le presse-papiers, et enregistrés dans :\n{path}\n\nLes textes sont coupés à 40 caractères. Réessaie depuis une conversation de test plus courte.',
 
-  // diagnostic de recherche en direct (voir src/main/search-diagnose.ts) — builds de dev uniquement
+  // diagnostic de recherche en direct (voir src/main/search-diagnose.ts) — builds de dev
+  // uniquement, entièrement automatique : chaque compte avec une recherche connue est testé tout
+  // seul, sans compte à choisir ni rien à copier d'abord.
   'menu.diagnoseSearch': 'Diagnostiquer la recherche (dev)…',
   'searchDiagnose.title': 'Diagnostic de recherche',
-  'searchDiagnose.noAccount': 'Aucune page de compte à diagnostiquer.',
-  'searchDiagnose.unsupported': 'Aucun pilote de recherche connu pour {provider}.',
-  'searchDiagnose.noQuery':
-    'Copie d’abord la requête à tester dans le presse-papiers (rien d’autre ne l’utilise ici), puis réessaie.',
+  'searchDiagnose.noAccount': 'Aucun compte avec une recherche connue à diagnostiquer.',
   'searchDiagnose.ok':
-    '{provider} : le diagnostic pour « {query} » a été copié dans le presse-papiers, et enregistré dans :\n{path}\n\nColle le contenu du presse-papiers dans la conversation.',
+    '{count} compte(s) diagnostiqué(s), chaque page étant cachée pendant toute la durée (la même condition que la recherche globale leur impose). Copié dans le presse-papiers, et enregistré dans :\n{path}\n\nColle le contenu du presse-papiers dans la conversation.',
 
   // message de test envoyé depuis une fenêtre cachée (voir src/main/auto-send.ts) — builds de dev uniquement
   'menu.sendTestMessage': 'Envoyer un message de test (dev)…',

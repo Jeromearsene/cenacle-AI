@@ -192,6 +192,61 @@ test.describe('runSearchDiagnosis', () => {
     expect(log.results[0].value).toEqual({ count: 0, firstTitle: null });
     expect(log.results.at(-1)?.value).toEqual({ count: 1, firstTitle: 'Found it' });
   });
+
+  test('a read that throws mid-run keeps the last known value, rather than rejecting the whole run', async () => {
+    // The page this models is exactly the one this tool exists to probe (suspected of being
+    // backgrounded, throttled, or about to navigate away): one sample failing must not cost every
+    // later sample, the same resilience pollUntil already has in search-drive.ts.
+    let resultsCalls = 0;
+    const wc = {
+      executeJavaScript: async (script: string) => {
+        if (script === pageStateScript()) {
+          return { visibilityState: 'hidden', hidden: true, activeTag: 'INPUT' };
+        }
+        if (script === focusedInputScript()) return { focused: true, tag: 'INPUT' };
+        if (script === activeValueScript()) return { tag: 'INPUT', value: 'q' };
+        if (script === DRIVERS.claude.extractScript()) {
+          resultsCalls += 1;
+          if (resultsCalls === 1) return { items: [{ title: 'First' }] };
+          throw new Error('page navigated away');
+        }
+        return null;
+      },
+      sendInputEvent: () => {},
+    };
+    const log = await runSearchDiagnosis(wc, 'claude', DRIVERS.claude, 'q', 'linux', {
+      ...fastOptions,
+      focusFor: 0,
+      valueFor: 0,
+      resultsFor: 15,
+      resultsEvery: 5,
+    });
+    expect(log.results[0].value).toEqual({ count: 1, firstTitle: 'First' });
+    expect(log.results.every((s) => s.value.count === 1 && s.value.firstTitle === 'First')).toBe(
+      true
+    );
+  });
+
+  test('a read that throws from the very first sample falls back to "nothing yet", not a crash', async () => {
+    const wc = {
+      executeJavaScript: async (script: string) => {
+        if (script === focusedInputScript()) throw new Error('boom');
+        if (script === activeValueScript()) return { tag: null, value: null };
+        if (script === DRIVERS.claude.extractScript()) return { items: [] };
+        return null;
+      },
+      sendInputEvent: () => {},
+    };
+    const log = await runSearchDiagnosis(wc, 'claude', DRIVERS.claude, 'q', 'linux', {
+      ...fastOptions,
+      focusFor: 10,
+      focusEvery: 5,
+      valueFor: 0,
+      resultsFor: 0,
+    });
+    expect(log.before).toEqual({ visibilityState: 'unknown', hidden: false, activeTag: null });
+    expect(log.focus.every((s) => s.value.focused === false && s.value.tag === null)).toBe(true);
+  });
 });
 
 test.describe('formatDiagnosisReport', () => {
@@ -289,5 +344,39 @@ test.describe('View → Development → Diagnose search', () => {
     // Every account's page is visible again (or not) exactly as it was before the tool hid them
     // all for the run, not left hidden behind it once it's done.
     expect(await nativeViewsVisible(app)).toEqual(visibleBefore);
+  });
+
+  test('a second click while one is already running is turned away, not raced', async ({
+    launch,
+    service,
+  }) => {
+    const { app } = await launch();
+    await waitForServices(app, service.url, 1);
+
+    await app.evaluate(({ dialog, Menu }) => {
+      const g = globalThis as Record<string, unknown>;
+      const shownHere = (g.__shown as string[] | undefined) ?? [];
+      g.__shown = shownHere;
+      dialog.showMessageBox = (async (...args: unknown[]) => {
+        const options = args[args.length - 1] as { detail?: string };
+        shownHere.push(options.detail ?? '');
+        return { response: 0, checkboxChecked: false };
+      }) as typeof dialog.showMessageBox;
+      const view = Menu.getApplicationMenu()?.items.find((item) => item.label === 'View');
+      const dev = view?.submenu?.items.find((item) => item.label === 'Development');
+      const item = dev?.submenu?.items.find((i) => i.id === 'diagnose-search');
+      // Both clicks happen in the very same tick: the running-guard is set synchronously, before
+      // the first click's own diagnosis ever awaits anything, so the second always sees it
+      // already set rather than sometimes racing it.
+      item?.click();
+      item?.click();
+    });
+
+    // The "already running" dialog resolves almost at once; the real diagnosis only finishes
+    // once its full run (hiding the one account's page, sampling it, restoring it) is done.
+    await expect.poll(async () => (await shown(app)).length, { timeout: 30000 }).toBe(2);
+    const [first, second] = await shown(app);
+    expect(first).toContain('already running');
+    expect(second).toContain('1 account(s) diagnosed');
   });
 });

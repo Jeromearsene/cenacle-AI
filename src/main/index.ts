@@ -239,6 +239,10 @@ let searchOpen = false;
 // (the user retyped before the previous query's accounts all answered) carries its own, now
 // stale, generation and is dropped rather than overwriting the current one — see search.ts.
 let searchGeneration = 0;
+// True while View → Development → Diagnose search (below) is running: a second click while one
+// run is already hiding every account's page and writing the same output file and clipboard would
+// race it, rather than queue behind it.
+let diagnosingSearch = false;
 let saveTimer: NodeJS.Timeout | null = null;
 // Accounts that raised a notification nobody has looked at yet (see unread.ts).
 const unread = createUnread(onUnreadChange);
@@ -1673,6 +1677,10 @@ async function diagnoseSearch(): Promise<void> {
     if (win && !win.isDestroyed()) await dialog.showMessageBox(win, options);
     else await dialog.showMessageBox(options);
   };
+  if (diagnosingSearch) {
+    await info(t('searchDiagnose.running'));
+    return;
+  }
   const candidates = state.accounts.flatMap((acc) => {
     const wc = views.get(acc.id)?.webContents;
     const driver = DRIVERS[acc.provider];
@@ -1683,25 +1691,38 @@ async function diagnoseSearch(): Promise<void> {
     await info(t('searchDiagnose.noAccount'));
     return;
   }
+  diagnosingSearch = true;
   stopTween();
   for (const view of views.values()) view.setVisible(false);
   const reports: string[] = [];
   try {
     for (const { acc, wc, driver } of candidates) {
-      const log = await runSearchDiagnosis(
-        wc,
-        acc.provider,
-        driver,
-        DIAGNOSE_QUERY,
-        process.platform
-      );
-      reports.push(formatDiagnosisReport(log));
+      try {
+        const log = await runSearchDiagnosis(
+          wc,
+          acc.provider,
+          driver,
+          DIAGNOSE_QUERY,
+          process.platform
+        );
+        reports.push(formatDiagnosisReport(log));
+      } catch (err) {
+        // This account's page crashing or navigating away mid-run is exactly the kind of thing
+        // this tool is probing for, so it must not cost every other account its own result —
+        // same principle as sampleFor's own resilience in search-diagnose.ts, one level up.
+        const message = err instanceof Error ? err.message : String(err);
+        reports.push(
+          `Search diagnosis — ${acc.provider} — query: ${JSON.stringify(DIAGNOSE_QUERY)}\n\n` +
+            `Diagnosis failed before finishing: ${message}`
+        );
+      }
     }
   } finally {
     // Whether every account ran or one of them threw, every page goes back exactly where it
     // belongs (shown or not, per the current layout) the same way closing the real search panel
     // does — not left hidden because the loop didn't reach the end.
     applyLayout();
+    diagnosingSearch = false;
   }
   const report = reports.join(`\n\n${'='.repeat(72)}\n\n`);
   const dir = path.join(app.getPath('userData'), 'search-diagnoses');

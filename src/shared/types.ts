@@ -6,7 +6,7 @@ import type { ResourceUsage } from './metrics';
 import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
 import type { ShortcutTarget } from './shortcuts';
 import type { SidebarMode } from './sidebar';
-import type { SwitcherOrder } from './switcher';
+import type { SwitcherOrder, SwitcherPanel } from './switcher';
 
 export type Layout = 'single' | 'grid';
 
@@ -264,4 +264,13 @@ export interface MultiApi {
   onResourceUsageToggle(cb: () => void): () => void;
   /** The ⌘, / Ctrl, shortcut or the "Settings" menu item was used. */
   onOpenSettings(cb: () => void): () => void;
+  /** The account switcher: what its panel shows (null when it is closed). */
+  getSwitcherPanel(): Promise<SwitcherPanel | null>;
+  onSwitcherPanel(cb: (panel: SwitcherPanel | null) => void): () => void;
+  /** The mouse is over an account of the panel. */
+  selectSwitcherAccount(id: string): Promise<void>;
+  /** An account of the panel was clicked: go to it and close the panel. */
+  commitSwitcher(id: string): Promise<void>;
+  /** The panel was dismissed (a click outside it). */
+  cancelSwitcher(): Promise<void>;
 }

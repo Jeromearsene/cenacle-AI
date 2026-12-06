@@ -129,6 +129,7 @@ import { countRecognized, createRequestLog, formatRequests, type RequestLog } fr
 import { watchSentMessages } from './sent-message';
 import { createShortcutHint, type KeyInput, shortcutModifierFor } from './shortcut-hint';
 import { MAX_NAME, makeAccount, readState, writeStateFile } from './state';
+import { createSwitcher } from './switcher-view';
 import { createUnread } from './unread';
 import { checkForUpdates } from './updater';
 import {
@@ -689,7 +690,27 @@ const shortcutHint = createShortcutHint({
 function trackShortcutHint(wc: WebContents): void {
   wc.on('before-input-event', (_event, input: KeyInput) => shortcutHint.handleInput(input));
   wc.on('blur', () => shortcutHint.reset());
+  switcher.track(wc);
 }
+
+// ------------------------------------------------------------------ account switcher
+
+// Holding the shortcut to the next account shows the panel of the accounts (switcher-view.ts).
+const switcher = createSwitcher(
+  {
+    window: () => win,
+    isMac,
+    shortcut: () => state.switcherShortcut,
+    publicState: () => publicState(),
+    blocked: () => settingsOpen || !!capturingShortcut || dragging,
+    sequence: () => switchSequence(),
+    activeId: () => state.activeId,
+    goTo: selectAccount,
+    focusActive: () => activeContents()?.focus(),
+  },
+  // (a test does not wait minutes for the panel's page to go)
+  { idleMs: Number(process.env.CENACLE_TEST_SWITCHER_IDLE_MS) || undefined }
+);
 
 // Icons already looked at, by service: the page announces its icon again on each navigation.
 const iconsSeen = new Map<string, string>();
@@ -1095,7 +1116,12 @@ function publicState(): PublicState {
 }
 
 function notify(): void {
-  if (win && !win.isDestroyed()) win.webContents.send('state', publicState());
+  if (!win || win.isDestroyed()) return;
+  const published = publicState();
+  win.webContents.send('state', published);
+  // The switcher panel shows the accounts as they are while it is open (a hidden one is brought
+  // up to date when it appears).
+  switcher.notify(published);
 }
 
 function refresh({ relayout = true, animate = false } = {}): void {
@@ -1727,7 +1753,11 @@ function handle(channel: string, fn: (...args: unknown[]) => unknown): void {
   });
 }
 
-handle('state:get', () => {
+// The switcher panel is a page of its own: it reads the state like the interface does.
+ipcMain.handle('state:get', (event) => {
+  if (!win || (event.sender !== win.webContents && !switcher.owns(event.sender))) {
+    throw new Error('IPC rejected');
+  }
   applyLayout();
   return publicState();
 });
@@ -1874,7 +1904,10 @@ function buildMenu(): void {
           id: 'next-account',
           label: t(state.switcherOrder === 'recent' ? 'menu.recentAccount' : 'menu.nextAccount'),
           accelerator: state.switcherShortcut,
-          click: () => cycleAccount(1),
+          // The keyboard shortcut is the switcher's own (see switcher-view.ts): it holds the keys.
+          click: (_item, _window, event) => {
+            if (!event?.triggeredByAccelerator) cycleAccount(1);
+          },
         },
         {
           id: 'previous-account',
@@ -1883,7 +1916,9 @@ function buildMenu(): void {
           ),
           // A shortcut that already uses Shift has no way back: the item stays, without one.
           accelerator: reverseAccelerator(state.switcherShortcut) ?? undefined,
-          click: () => cycleAccount(-1),
+          click: (_item, _window, event) => {
+            if (!event?.triggeredByAccelerator) cycleAccount(-1);
+          },
         },
         { type: 'separator' },
         {
@@ -1996,7 +2031,34 @@ function buildMenu(): void {
     },
     { role: 'windowMenu' },
   ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(ignoreShortcutsDuringSwitch(template)));
+}
+
+/**
+ * The menu's shortcuts (⌘1…9, ⌘, …) pressed while a switch holds the keys do nothing: they would
+ * act behind the panel, and the switch would then go over what they did. Only the menu is held
+ * back, not the key: Chromium would drop the release of the held key, which is what ends the
+ * switch (see `switcherKey`). The items chosen with the mouse work as always.
+ */
+function ignoreShortcutsDuringSwitch(
+  items: MenuItemConstructorOptions[]
+): MenuItemConstructorOptions[] {
+  return items.map((item) => {
+    const { click, submenu } = item;
+    const guarded: MenuItemConstructorOptions = { ...item };
+    if (Array.isArray(submenu)) guarded.submenu = ignoreShortcutsDuringSwitch(submenu);
+    if (click && item.accelerator) {
+      guarded.click = (menuItem, window, event) => {
+        if (event?.triggeredByAccelerator && switcher.active()) {
+          // A radio item has already changed its mark: the menu is made again to show the truth.
+          if (item.type === 'radio') buildMenu();
+          return;
+        }
+        click(menuItem, window, event);
+      };
+    }
+    return guarded;
+  });
 }
 
 // ------------------------------------------------------------------ window
@@ -2051,6 +2113,7 @@ function createWindow(): void {
   });
   w.on('blur', () => {
     shortcutHint.reset();
+    switcher.cancel();
     if (capturingShortcut) {
       sendShortcutCapture({ target: capturingShortcut, status: 'cancelled' });
       capturingShortcut = null;
@@ -2063,6 +2126,7 @@ function createWindow(): void {
 
   const relayout = () => {
     applyLayout();
+    switcher.layout();
     notify();
   };
   w.on('resize', relayout);
@@ -2085,6 +2149,7 @@ function createWindow(): void {
     w.show();
   });
   w.on('closed', () => {
+    switcher.dispose();
     stopTween();
     dragging = false;
     views.clear();

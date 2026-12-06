@@ -191,6 +191,12 @@ export function Settings({
             label="settings.layoutShortcut"
             hint="settings.layoutShortcutHint"
           />
+          <ShortcutField
+            target="switcher"
+            accelerator={state.switcherShortcut}
+            label="settings.switcherShortcut"
+            hint="settings.switcherShortcutHint"
+          />
           <AutoGreetingField state={state} />
           <WakeField state={state} />
         </div>

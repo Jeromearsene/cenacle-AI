@@ -28,7 +28,7 @@ On macOS ⌘ is the Command key; on Windows and Linux use Ctrl instead.
 | Shortcut                  | Action                                |
 | ------------------------- | ------------------------------------- |
 | ⌘1 … ⌘9 / Ctrl+1 … 9      | Go to account n                       |
-| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous account               |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous account (changeable)  |
 | ⌘⇧L / Ctrl+Shift+L        | Toggle single / grid (changeable)     |
 | ⌘⇧B / Ctrl+Shift+B        | Cycle the sidebar mode (changeable)   |
 | ⌘R / Ctrl+R               | Reload the active account             |
@@ -38,6 +38,8 @@ On macOS ⌘ is the Command key; on Windows and Linux use Ctrl instead.
 | ⌘, / Ctrl+,               | Open Settings                         |
 
 New account: Accounts → New account in the menu, or the sidebar button.
+
+The shortcut to the next account can be changed in **⚙ Settings → Shortcut to switch accounts** (press **Change**, then the new combination; one the application already uses, or another changeable shortcut, is refused) or restored to the default. With Shift added it goes to the previous account; a combination that already uses Shift has no way back.
 
 ## Usage limits (Claude)
 

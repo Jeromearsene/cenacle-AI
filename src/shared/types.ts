@@ -84,6 +84,8 @@ export interface PersistedState {
   sidebarShortcut: string;
   /** Accelerator that switches between a single account and the grid. */
   layoutShortcut: string;
+  /** Accelerator that goes to the next account (with Shift added: the previous one). */
+  switcherShortcut: string;
   /** What the usage tracker keeps between launches, by account id (see main/quota.ts). */
   usage: Record<string, SavedUsage>;
   /** The conversation each account's greeting goes to, by account id (always the same one). */
@@ -142,6 +144,8 @@ export interface PublicState {
   sidebarShortcut: string;
   /** Accelerator that switches between a single account and the grid, written the same way. */
   layoutShortcut: string;
+  /** Accelerator that goes to the next account, written the same way. */
+  switcherShortcut: string;
   /** The window is in full screen (on macOS, the window buttons are then hidden). */
   fullscreen: boolean;
   /** Accounts whose usage limit is close or reached, by account id. */

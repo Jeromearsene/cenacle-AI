@@ -10,15 +10,15 @@ test.describe('a switch with the shortcut held (pure logic)', () => {
   // Fake timer: fired by hand.
   function setup() {
     const log: string[] = [];
-    // how each switch ended: true when it went to an account
-    const ends: boolean[] = [];
+    // how many switches were told to be over
+    const ends: number[] = [];
     const timers = new Map<number, () => void>();
     let next = 1;
     const session = createSwitcherSession({
       onPanel: (p) => log.push(`panel ${p.selectedId} [${p.ids.join('')}]`),
       onHide: () => log.push('hide'),
       onCommit: (id) => log.push(`go ${id}`),
-      onEnd: (committed) => ends.push(committed),
+      onEnd: () => ends.push(ends.length + 1),
       setTimer: (fn) => {
         timers.set(next, fn);
         return next++;
@@ -152,20 +152,20 @@ test.describe('a switch with the shortcut held (pure logic)', () => {
     // a quick press that goes: no panel was ever shown, yet the switch is over
     session.press(ids, 'a', 1);
     session.commit();
-    expect(ends).toEqual([true]);
+    expect(ends).toHaveLength(1);
     // a panel that was shown and cancelled
     session.press(ids, 'a', 1);
     elapse();
     session.cancel();
-    expect(ends).toEqual([true, false]);
+    expect(ends).toHaveLength(2);
     // cancelled before the panel shows
     session.press(ids, 'a', 1);
     session.cancel();
-    expect(ends).toEqual([true, false, false]);
+    expect(ends).toHaveLength(3);
     // no account left
     session.press(ids, 'a', 1);
     session.update([]);
-    expect(ends).toEqual([true, false, false, false]);
+    expect(ends).toHaveLength(4);
     // nothing under way: nothing to end
     session.commit();
     session.cancel();
@@ -1064,40 +1064,6 @@ test('a quick press lets go of the panel page too, though it never showed the pa
   await expect.poll(() => panelVisible(app)).toBe(true);
   await release(app);
   await expect(sidebar.locator('.account.active .name')).toHaveText('ChatGPT 1');
-});
-
-test('going to an account does not give the keys to the page it leaves on the way', async ({
-  launch,
-}) => {
-  const { app, sidebar } = await launch();
-  await addAccount(sidebar, 'ChatGPT');
-  const interfaceFocused = () =>
-    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.isFocused());
-  await focusInterface(app);
-  await hold(app);
-  await tab(app);
-  await expect.poll(() => panelVisible(app)).toBe(true);
-  await expect.poll(interfaceFocused).toBe(false);
-  // from here on, count the times the interface gets the focus
-  await app.evaluate(({ BrowserWindow }) => {
-    const counter = globalThis as unknown as { interfaceFocus: number };
-    counter.interfaceFocus = 0;
-    BrowserWindow.getAllWindows()[0]?.webContents.on('focus', () => counter.interfaceFocus++);
-  });
-  await release(app);
-  await expect(sidebar.locator('.account.active .name')).toHaveText('Claude 1');
-  // the account's page has the keys: the interface has not had them back in between
-  await expect
-    .poll(() =>
-      app.evaluate(({ webContents }) => {
-        const url = webContents.getFocusedWebContents()?.getURL() ?? '';
-        return url !== '' && !url.includes('renderer');
-      })
-    )
-    .toBe(true);
-  expect(
-    await app.evaluate(() => (globalThis as unknown as { interfaceFocus: number }).interfaceFocus)
-  ).toBe(0);
 });
 
 test('a click on a tile whose account just left goes nowhere', async ({ launch }) => {

@@ -32,7 +32,7 @@ interface Options {
   /** The switch goes to this account (called after `onEnd`). */
   onCommit: (id: string) => void;
   /** The switch is over, whether or not the panel was shown, and whether or not it went anywhere. */
-  onEnd?: (committed: boolean) => void;
+  onEnd?: () => void;
   /** How long the modifier is held before the panel appears: a quick press does not flash it. */
   delayMs?: number;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -54,7 +54,7 @@ export function createSwitcherSession({
   let timer: unknown = null;
 
   const panel = (): SwitcherPanel => ({ ids: ids ?? [], selectedId });
-  const end = (committed: boolean) => {
+  const end = () => {
     if (timer !== null) {
       clearTimer(timer);
       timer = null;
@@ -64,7 +64,7 @@ export function createSwitcherSession({
       shown = false;
       onHide();
     }
-    onEnd(committed);
+    onEnd();
   };
 
   return {
@@ -92,7 +92,7 @@ export function createSwitcherSession({
         ...ids.filter((id) => list.includes(id)),
         ...list.filter((id) => !ids?.includes(id)),
       ];
-      if (next.length === 0) return end(false);
+      if (next.length === 0) return end();
       const same = next.length === ids.length && next.every((id, i) => id === ids?.[i]);
       if (same) return;
       if (!next.includes(selectedId)) {
@@ -113,11 +113,11 @@ export function createSwitcherSession({
     commit() {
       if (ids === null) return;
       const id = selectedId;
-      end(true);
+      end();
       onCommit(id);
     },
     cancel() {
-      if (ids !== null) end(false);
+      if (ids !== null) end();
     },
   };
 }

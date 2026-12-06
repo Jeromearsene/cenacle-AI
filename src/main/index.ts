@@ -706,7 +706,7 @@ const switcher = createSwitcher(
     blocked: () => settingsOpen || !!capturingShortcut || dragging,
     sequence: () => switchSequence(),
     activeId: () => state.activeId,
-    goTo: selectAccount,
+    goTo: (id) => void selectAccount(id),
     focusActive: () => activeContents()?.focus(),
   },
   // (a test does not wait minutes for the panel's page to go)

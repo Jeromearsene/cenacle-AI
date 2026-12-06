@@ -29,8 +29,8 @@ export interface SwitcherHost {
   /** The accounts in the order a switch goes through them. */
   sequence(): string[];
   activeId(): string;
-  /** Goes to an account; false when there is no such account (it was just removed, say). */
-  goTo(id: string): boolean;
+  /** Goes to an account. */
+  goTo(id: string): void;
   /** Gives the focus back to the page of the active account. */
   focusActive(): void;
 }
@@ -141,27 +141,22 @@ export function createSwitcher(host: SwitcherHost, { idleMs = IDLE_MS } = {}): S
         view.webContents.send('switcher-panel', null);
       }
     },
-    onEnd(committed) {
+    onEnd() {
       // The page was made by the press, so it is there after a quick press too: the panel may
       // never have been shown, and it must go all the same.
       if (view && !idleTimer) idleTimer = setTimeout(release, idleMs);
-      // Going to an account gives it the focus (see `onCommit`): nowhere else to put it.
-      if (!committed) restoreFocus();
-    },
-    onCommit(id) {
-      // Staying where it is, or the account is gone: the keys are back where they were.
-      if (id === host.activeId() || !host.goTo(id)) restoreFocus();
+      // Where the keys were: the page that had the focus, which is not always the active account's.
+      // They go back there before any account is gone to, never left with the panel that is hidden:
+      // on Windows an app whose hidden panel kept them did not close (found by running the tests
+      // there, with one test in two that stayed open for more than a minute).
+      if (before && !before.isDestroyed() && !owns(before)) before.focus();
+      else host.focusActive();
       before = null;
     },
+    onCommit(id) {
+      if (id !== host.activeId()) host.goTo(id);
+    },
   });
-
-  /** Where the keys were: the page that had the focus, which is not always the active account's. */
-  function restoreFocus(): void {
-    const page = before;
-    before = null;
-    if (page && !page.isDestroyed() && !owns(page)) page.focus();
-    else host.focusActive();
-  }
 
   function track(wc: WebContents): void {
     wc.on('before-input-event', (event, input) => {

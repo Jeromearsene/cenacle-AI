@@ -324,7 +324,7 @@ const send = (
       page?.sendInputEvent({
         type,
         keyCode,
-        modifiers: modifiers as ('control' | 'shift')[],
+        modifiers: modifiers as ('control' | 'shift' | 'meta')[],
       });
     },
     { type, keyCode, modifiers: options.modifiers ?? [], to: options.to ?? 'window' }
@@ -1069,9 +1069,12 @@ test('the shortcuts of the menu do nothing during a switch, and work again once 
           ).multi.getState()
         ).activeId
     );
-  const typed = async (to: 'window' | 'panel', key: string) => {
-    await send(app, 'keyDown', key, { to, modifiers: ['control'] });
-    await send(app, 'keyUp', key, { to, modifiers: ['control'] });
+  // The menu's shortcuts are CmdOrCtrl+key: ⌘ on macOS, where Control is what is held to switch.
+  const menuModifier = process.platform === 'darwin' ? 'meta' : 'control';
+  const typed = async (to: 'window' | 'panel', key: string, switching = false) => {
+    const modifiers = [...new Set([...(switching ? ['control'] : []), menuModifier])];
+    await send(app, 'keyDown', key, { to, modifiers });
+    await send(app, 'keyUp', key, { to, modifiers });
   };
 
   // Out of a switch, Ctrl+1 goes to the first account: these keys do trigger the menu.
@@ -1087,10 +1090,10 @@ test('the shortcuts of the menu do nothing during a switch, and work again once 
   await expect(dialog).toBeVisible();
   await expect(selected(dialog)).toHaveText('Gemini 1');
   const before = await activeId();
-  await typed('panel', '1');
-  await typed('window', '1');
-  await typed('panel', ',');
-  await typed('window', ',');
+  await typed('panel', '1', true);
+  await typed('window', '1', true);
+  await typed('panel', ',', true);
+  await typed('window', ',', true);
   // The keys are heard in order: once this Tab has moved the selection, the ones before it have
   // been dealt with.
   await tab(app);

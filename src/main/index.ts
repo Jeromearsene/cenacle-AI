@@ -2031,7 +2031,7 @@ function buildMenu(): void {
     },
     { role: 'windowMenu' },
   ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(ignoreShortcutsDuringSwitch(template)));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 /**

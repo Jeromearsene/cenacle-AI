@@ -1,4 +1,6 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import type { MenuItemConstructorOptions } from 'electron';
+import { ignoreShortcutsWhile } from '../src/main/menu-guard';
 import { createSwitcherSession, switcherKey } from '../src/main/switcher-session';
 import { heldKeys, reverseAccelerator } from '../src/shared/shortcuts';
 import { rowNeighbor } from '../src/shared/switcher';
@@ -296,6 +298,86 @@ test.describe('the keys of a switch (pure logic)', () => {
     expect(heldKeys('CmdOrCtrl+Alt+Q', false)).toEqual(['Control', 'Alt']);
     expect(heldKeys('CmdOrCtrl+Shift+Tab', false)).toEqual(['Control']);
     expect(heldKeys('F5', false)).toEqual([]);
+  });
+});
+
+test.describe('the menu during a switch (pure logic)', () => {
+  // what the menu hands to an item that is chosen: the click, with or without the shortcut
+  const choose = (item: MenuItemConstructorOptions | undefined, byShortcut?: boolean) =>
+    item?.click?.(
+      {} as never,
+      undefined,
+      (byShortcut === undefined ? undefined : { triggeredByAccelerator: byShortcut }) as never
+    );
+
+  test('an item does nothing when its shortcut is pressed during a switch, but when clicked', () => {
+    const log: string[] = [];
+    let busy = true;
+    const [item] = ignoreShortcutsWhile(
+      () => busy,
+      [{ label: 'Go', accelerator: 'CmdOrCtrl+1', click: () => log.push('go') }],
+      () => log.push('remade')
+    );
+    choose(item, true);
+    expect(log).toEqual([]);
+    // chosen with the mouse, or by a click with no event at all
+    choose(item, false);
+    choose(item, undefined);
+    expect(log).toEqual(['go', 'go']);
+    // once the switch is over, the shortcut works again
+    busy = false;
+    choose(item, true);
+    expect(log).toEqual(['go', 'go', 'go']);
+  });
+
+  test('the items of a submenu are held back too, the others are left as they were', () => {
+    const log: string[] = [];
+    const noShortcut = { label: 'Plain', click: () => log.push('plain') };
+    const noClick = { label: 'Quit', accelerator: 'CmdOrCtrl+Q', role: 'quit' as const };
+    const [menu] = ignoreShortcutsWhile(
+      () => true,
+      [
+        {
+          label: 'Accounts',
+          submenu: [
+            { label: 'Two', accelerator: 'CmdOrCtrl+2', click: () => log.push('two') },
+            noShortcut,
+            noClick,
+          ],
+        },
+      ],
+      () => {}
+    );
+    const items = (menu?.submenu ?? []) as MenuItemConstructorOptions[];
+    const [two, plain, quit] = items;
+    choose(two, true);
+    choose(plain, true);
+    expect(log).toEqual(['plain']);
+    // an item with no click keeps what it had (its role does the work), and the one with no
+    // shortcut still does what it did
+    expect(quit).toEqual(noClick);
+    expect(plain).toEqual(noShortcut);
+  });
+
+  test('a radio item is made again when its shortcut is ignored, so that the menu shows the truth', () => {
+    const log: string[] = [];
+    const [radio] = ignoreShortcutsWhile(
+      () => true,
+      [
+        {
+          label: 'Account',
+          type: 'radio',
+          accelerator: 'CmdOrCtrl+1',
+          click: () => log.push('go'),
+        },
+      ],
+      () => log.push('remade')
+    );
+    choose(radio, true);
+    expect(log).toEqual(['remade']);
+    // chosen with the mouse, it is the item's business
+    choose(radio, false);
+    expect(log).toEqual(['remade', 'go']);
   });
 });
 
@@ -1056,6 +1138,9 @@ test('a click on a tile whose account just left goes nowhere', async ({ launch }
 test('the shortcuts of the menu do nothing during a switch, and work again once it is over', async ({
   launch,
 }) => {
+  // macOS handles the shortcuts of the menu in the system's own menu, which key events made up by
+  // `sendInputEvent` do not go through: the guard is tested on its own (above) there.
+  test.skip(process.platform === 'darwin', "the system's menu cannot be reached by made-up keys");
   const { app, sidebar } = await launch();
   await addAccount(sidebar, 'ChatGPT');
   await addAccount(sidebar, 'Gemini');

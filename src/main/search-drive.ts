@@ -198,33 +198,7 @@ export interface DriveOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-type DriveWebContents = Pick<
-  WebContents,
-  'executeJavaScript' | 'sendInputEvent' | 'setBackgroundThrottling'
->;
-
-/**
- * Every account's page stays hidden (not destroyed) while the global-search panel is open — see
- * `placeViews` in main/index.ts — and a hidden `WebContentsView` is exactly what Chromium treats
- * as backgrounded: its own timers (the debounce behind its own search-as-you-type, most services'
- * own `visibilitychange` handling) get throttled or paused, the same as a tab you've switched away
- * from. Left alone, that means a service never actually reacts to the query we just typed — its
- * results panel just sits on whatever it last rendered (confirmed live: the panel kept showing the
- * account's own default "recent" list, unchanged, for two different queries in a row). Lifting the
- * throttling for the few seconds this function drives the page, and restoring it once done (a
- * hidden account earns no CPU for the rest of the time it's out of sight), is the fix.
- */
-async function withoutBackgroundThrottling<T>(
-  wc: DriveWebContents,
-  run: () => Promise<T>
-): Promise<T> {
-  wc.setBackgroundThrottling(false);
-  try {
-    return await run();
-  } finally {
-    wc.setBackgroundThrottling(true);
-  }
-}
+type DriveWebContents = Pick<WebContents, 'executeJavaScript' | 'sendInputEvent'>;
 
 /** The part `searchAccount` and `openReplay` share: open the dialog, wait for it to focus its own
  * input, then type the query into it. False means the dialog never focused within budget — the
@@ -268,25 +242,23 @@ export async function searchAccount(
   const driver = DRIVERS[provider];
   if (!driver || query.length === 0) return { status: 'search-unavailable', hits: [] };
 
-  return withoutBackgroundThrottling(wc, async () => {
-    if (!(await openAndType(wc, provider, query, options))) {
-      return { status: 'search-unavailable', hits: [] };
-    }
+  if (!(await openAndType(wc, provider, query, options))) {
+    return { status: 'search-unavailable', hits: [] };
+  }
 
-    const hits = await pollUntil(
-      () =>
-        wc
-          .executeJavaScript(driver.extractScript())
-          .then((raw) => driver.toHits(accountId, origin, driver.parseOutcome(raw))),
-      (h) => h.length > 0,
-      resultsSchedule,
-      [] as SearchHit[],
-      sleep
-    );
+  const hits = await pollUntil(
+    () =>
+      wc
+        .executeJavaScript(driver.extractScript())
+        .then((raw) => driver.toHits(accountId, origin, driver.parseOutcome(raw))),
+    (h) => h.length > 0,
+    resultsSchedule,
+    [] as SearchHit[],
+    sleep
+  );
 
-    for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
-    return { status: 'ok', hits };
-  });
+  for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
+  return { status: 'ok', hits };
 }
 
 /**
@@ -307,29 +279,26 @@ export async function openReplay(
 ): Promise<boolean> {
   const { resultsSchedule = RESULTS_SCHEDULE, sleep } = options;
   const driver = DRIVERS[provider];
-  const clickScript = driver?.clickScript;
-  if (!clickScript || query.length === 0) return false;
+  if (!driver?.clickScript || query.length === 0) return false;
 
-  return withoutBackgroundThrottling(wc, async () => {
-    if (!(await openAndType(wc, provider, query, options))) return false;
+  if (!(await openAndType(wc, provider, query, options))) return false;
 
-    const found = await pollUntil(
-      () => wc.executeJavaScript(driver.extractScript()).then((raw) => driver.parseOutcome(raw)),
-      (items) => items.length > 0,
-      resultsSchedule,
-      [] as unknown[],
-      sleep
-    );
-    if (found.length === 0) {
-      for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
-      return false;
-    }
+  const found = await pollUntil(
+    () => wc.executeJavaScript(driver.extractScript()).then((raw) => driver.parseOutcome(raw)),
+    (items) => items.length > 0,
+    resultsSchedule,
+    [] as unknown[],
+    sleep
+  );
+  if (found.length === 0) {
+    for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
+    return false;
+  }
 
-    const clicked = await wc.executeJavaScript(clickScript(resultId)).catch(() => false);
-    if (clicked !== true) {
-      for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
-      return false;
-    }
-    return true;
-  });
+  const clicked = await wc.executeJavaScript(driver.clickScript(resultId)).catch(() => false);
+  if (clicked !== true) {
+    for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
+    return false;
+  }
+  return true;
 }

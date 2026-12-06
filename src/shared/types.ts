@@ -89,6 +89,8 @@ export interface PersistedState {
   switcherShortcut: string;
   /** The order that shortcut goes through the accounts in. */
   switcherOrder: SwitcherOrder;
+  /** The accounts that were active, the most recent first (see `touchRecent`). */
+  recent: string[];
   /** What the usage tracker keeps between launches, by account id (see main/quota.ts). */
   usage: Record<string, SavedUsage>;
   /** The conversation each account's greeting goes to, by account id (always the same one). */

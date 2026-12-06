@@ -99,6 +99,7 @@ import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
 import { attachContextMenu } from './context-menu';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
 import { closeHiddenPages, createHiddenPage } from './hidden-window';
+import type { KeyInput } from './key-input';
 import { OAUTH_PATH, restorableUrl } from './last-url';
 import { ignoreShortcutsWhile } from './menu-guard';
 import {
@@ -128,7 +129,7 @@ import { createQuotaTracker } from './quota';
 import { captureScript, parseCaptureOutcome } from './search-capture';
 import { countRecognized, createRequestLog, formatRequests, type RequestLog } from './send-capture';
 import { watchSentMessages } from './sent-message';
-import { createShortcutHint, type KeyInput, shortcutModifierFor } from './shortcut-hint';
+import { createShortcutHint, shortcutModifierFor } from './shortcut-hint';
 import { MAX_NAME, makeAccount, readState, writeStateFile } from './state';
 import { createSwitcher } from './switcher-view';
 import { createUnread } from './unread';
@@ -689,7 +690,7 @@ const shortcutHint = createShortcutHint({
 });
 
 function trackShortcutHint(wc: WebContents): void {
-  wc.on('before-input-event', (_event, input: KeyInput) => shortcutHint.handleInput(input));
+  wc.on('before-input-event', (_event, input) => shortcutHint.handleInput(input));
   wc.on('blur', () => shortcutHint.reset());
   switcher.track(wc);
 }
@@ -1356,7 +1357,7 @@ function resetShortcut(target: ShortcutTarget): void {
 const MODIFIER_ONLY_CODE = /^(Control|Shift|Alt|Meta|OS)(Left|Right)$/;
 
 /** A key press while the Settings dialog captures a shortcut (`capturingShortcut`). */
-function captureShortcut(input: Electron.Input): void {
+function captureShortcut(input: KeyInput): void {
   const target = capturingShortcut;
   if (!target || input.isAutoRepeat || MODIFIER_ONLY_CODE.test(input.code)) return;
   const bare = !input.control && !input.meta && !input.alt && !input.shift;

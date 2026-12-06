@@ -146,7 +146,7 @@ export function createSwitcher(host: SwitcherHost, { idleMs = IDLE_MS } = {}): S
       // never have been shown, and it must go all the same.
       if (view && !idleTimer) idleTimer = setTimeout(release, idleMs);
       // Going to an account gives it the focus (see `onCommit`): nowhere else to put it.
-      if (!committed) restoreFocus();
+      restoreFocus();
     },
     onCommit(id) {
       // Staying where it is, or the account is gone: the keys are back where they were.

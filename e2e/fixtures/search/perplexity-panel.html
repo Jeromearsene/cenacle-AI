@@ -1,0 +1,26 @@
+<!--
+  Perplexity's conversation-search results list (perplexity.ai), captured via View → Development
+  → Capture search DOM (see src/main/search-capture.ts) and anonymized: the real title, excerpt
+  and id payload are replaced with placeholders; structure, attributes, the date's own odd
+  "-218 j" wording and the real <mark> highlighting are kept as captured.
+
+  Unlike Claude/ChatGPT/Gemini, a result here has no href: it is a plain `[role="option"]` with
+  no navigable attribute at all. Its id does carry a payload (the base64 after "TH:" decodes to
+  `{"c":"<uuid>"}`), but that uuid does not match the URL Perplexity itself opens on click — this
+  was checked against a real result, not assumed — so search-perplexity.ts does not try to build
+  a URL from it. The placeholder id below still decodes the same way, for the extractor's own
+  test coverage of that id-matching regex.
+-->
+<div id="_r_64_-listbox" role="listbox">
+  <div>Résultats</div>
+  <div>
+    <div id="_r_64_-2-TH:eyJjIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIn0" role="option" aria-selected="true" aria-disabled="false">
+      <div>
+        <span><span><span>On </span><mark>Gear</mark><span> </span><mark>Box</mark><span> Assembly, how do I improve a part that isn't grade S?</span></span></span>
+        <span><span><span>… ed by the eggs to change its class. In </span><mark>Gear</mark><span> </span><mark>Box</mark><span> Assembly, the letters S/A/B/C are progression ratings that determine …</span></span></span>
+        <span>-218 j</span>
+      </div>
+      <span><span>Recherche</span></span>
+    </div>
+  </div>
+</div>

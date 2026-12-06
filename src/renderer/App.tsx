@@ -10,6 +10,7 @@ import { GridOverlay } from './components/GridOverlay';
 import { ScheduleDialog } from './components/ScheduleDialog';
 import { type ScheduledActions, ScheduledActionsContext } from './components/ScheduledBadge';
 import { ScheduledMenu } from './components/ScheduledMenu';
+import { SearchPanel } from './components/SearchPanel';
 import { Settings } from './components/Settings';
 import { Sidebar } from './components/Sidebar';
 import { SidebarRail } from './components/SidebarRail';
@@ -18,6 +19,7 @@ import { useAccountDrag, useDividerDrag, useDragCursor, useSidebarDrag } from '.
 import {
   api,
   useMultiState,
+  useOpenSearchRequest,
   useOpenSettingsRequest,
   useRenameRequest,
   useShortcutHint,
@@ -63,6 +65,14 @@ export function App() {
   useEffect(() => {
     if (openSettingsRequest != null) setSettingsOpen(true);
   }, [openSettingsRequest]);
+  // Same reasoning as Settings: belongs to the app, not to a sidebar, and opens from the
+  // shortcut/menu even when there's no button for it on screen.
+  const openSearchRequest = useOpenSearchRequest();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+  useEffect(() => {
+    if (openSearchRequest != null) setSearchOpen(true);
+  }, [openSearchRequest]);
 
   // The account a message is being scheduled for, if any (see ScheduleDialog).
   const [scheduleFor, setScheduleFor] = useState<string | null>(null);
@@ -168,6 +178,7 @@ export function App() {
           onDividerDown={startDividerDrag}
         />
         <Settings state={state} open={settingsOpen} onClose={closeSettings} />
+        <SearchPanel state={state} isMac={isMac} open={searchOpen} onClose={closeSearch} />
         {menu && (
           <ScheduledMenu
             state={state}

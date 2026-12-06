@@ -144,7 +144,7 @@ export function createSwitcher(host: SwitcherHost, { idleMs = IDLE_MS } = {}): S
     onEnd(committed) {
       // The page was made by the press, so it is there after a quick press too: the panel may
       // never have been shown, and it must go all the same.
-      if (view && !idleTimer) idleTimer = setTimeout(release, idleMs);
+      if (view && !idleTimer) { idleTimer = setTimeout(release, idleMs); idleTimer.unref?.(); }
       // Going to an account gives it the focus (see `onCommit`): nowhere else to put it.
       if (!committed) restoreFocus();
     },
@@ -247,7 +247,9 @@ export function createSwitcher(host: SwitcherHost, { idleMs = IDLE_MS } = {}): S
       session.cancel();
       if (idleTimer) clearTimeout(idleTimer);
       idleTimer = null;
+      const gone = view;
       view = null;
+      if (gone && !gone.webContents.isDestroyed()) gone.webContents.close();
     },
   };
 }

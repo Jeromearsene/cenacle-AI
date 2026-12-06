@@ -11,8 +11,8 @@ export interface SwitcherSession {
   readonly active: boolean;
   /** The shortcut was pressed: starts a switch, or goes `step` accounts further in the one under way. */
   press(ids: readonly string[], activeId: string, step: number): void;
-  /** Selects an account (mouse over a tile). */
-  select(id: string): void;
+  /** Selects an account (mouse over a tile). False when it is not in the list (or no switch is under way). */
+  select(id: string): boolean;
   /**
    * The accounts one can go to changed during the switch: the ones that are gone leave the list,
    * the new ones come at its end, and the selection stays where it is when it still can.
@@ -27,8 +27,12 @@ export interface SwitcherSession {
 interface Options {
   /** The panel appears, or its selection changes. */
   onPanel: (panel: SwitcherPanel) => void;
+  /** The panel was shown and goes away. */
   onHide: () => void;
+  /** The switch goes to this account (called after `onEnd`). */
   onCommit: (id: string) => void;
+  /** The switch is over, whether or not the panel was shown, and whether or not it went anywhere. */
+  onEnd?: (committed: boolean) => void;
   /** How long the modifier is held before the panel appears: a quick press does not flash it. */
   delayMs?: number;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -39,6 +43,7 @@ export function createSwitcherSession({
   onPanel,
   onHide,
   onCommit,
+  onEnd = () => {},
   delayMs = 200,
   setTimer = (fn, ms) => setTimeout(fn, ms),
   clearTimer = (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
@@ -49,7 +54,7 @@ export function createSwitcherSession({
   let timer: unknown = null;
 
   const panel = (): SwitcherPanel => ({ ids: ids ?? [], selectedId });
-  const end = () => {
+  const end = (committed: boolean) => {
     if (timer !== null) {
       clearTimer(timer);
       timer = null;
@@ -59,6 +64,7 @@ export function createSwitcherSession({
       shown = false;
       onHide();
     }
+    onEnd(committed);
   };
 
   return {
@@ -86,7 +92,7 @@ export function createSwitcherSession({
         ...ids.filter((id) => list.includes(id)),
         ...list.filter((id) => !ids?.includes(id)),
       ];
-      if (next.length === 0) return end();
+      if (next.length === 0) return end(false);
       const same = next.length === ids.length && next.every((id, i) => id === ids?.[i]);
       if (same) return;
       if (!next.includes(selectedId)) {
@@ -97,18 +103,21 @@ export function createSwitcherSession({
       if (shown) onPanel(panel());
     },
     select(id) {
-      if (ids === null || !ids.includes(id) || id === selectedId) return;
-      selectedId = id;
-      if (shown) onPanel(panel());
+      if (ids === null || !ids.includes(id)) return false;
+      if (id !== selectedId) {
+        selectedId = id;
+        if (shown) onPanel(panel());
+      }
+      return true;
     },
     commit() {
       if (ids === null) return;
       const id = selectedId;
-      end();
+      end(true);
       onCommit(id);
     },
     cancel() {
-      if (ids !== null) end();
+      if (ids !== null) end(false);
     },
   };
 }

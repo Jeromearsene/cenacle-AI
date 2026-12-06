@@ -47,7 +47,7 @@ Le raccourci pour changer de compte (**Ctrl+Tab** par défaut) va au compte util
 - appuie sur **Échap**, ou clique à côté du panneau, pour rester où tu es ;
 - ou clique sur un compte du panneau pour y aller.
 
-Un appui rapide, sans maintenir les touches, va directement au compte sans afficher le panneau, tout comme un raccourci qui n’a aucune touche à maintenir (une touche de fonction, par exemple). Le panneau se ferme si la fenêtre perd le focus, et il est recréé, un instant plus tard, quand un changement survient après quelques minutes sans usage. Dans la grille, seuls les comptes qui s’y trouvent sont listés.
+Un appui rapide, sans maintenir les touches, va directement au compte sans afficher le panneau, tout comme un raccourci qui n’a aucune touche à maintenir (une touche de fonction, par exemple). Les autres raccourcis de l’app (⌘1…⌘9, Paramètres…) ne font rien tant que les touches sont maintenues. Le panneau se ferme si la fenêtre perd le focus, et il est recréé, un instant plus tard, quand un changement survient après quelques minutes sans usage. Dans la grille, seuls les comptes qui s’y trouvent sont listés.
 
 ## Limites d'utilisation (Claude)
 

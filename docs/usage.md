@@ -48,7 +48,7 @@ The shortcut to switch account (**Ctrl+Tab** by default) goes to the account use
 - press **Esc**, or click beside the panel, to stay where you are;
 - or click an account of the panel to go to it.
 
-A quick press, without holding the keys, goes straight to the account without showing the panel, and so does a shortcut that has no key to hold (a function key, say). The panel closes if the window loses the focus, and it is made again, a moment later, when a switch comes after it has not been used for a few minutes. In the grid only the accounts that are in the grid are listed.
+A quick press, without holding the keys, goes straight to the account without showing the panel, and so does a shortcut that has no key to hold (a function key, say). The other shortcuts of the app (⌘1…⌘9, Settings…) do nothing while the keys are held. The panel closes if the window loses the focus, and it is made again, a moment later, when a switch comes after it has not been used for a few minutes. In the grid only the accounts that are in the grid are listed.
 
 ## Usage limits (Claude)
 

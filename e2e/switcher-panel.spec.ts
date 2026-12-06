@@ -8,12 +8,15 @@ test.describe('a switch with the shortcut held (pure logic)', () => {
   // Fake timer: fired by hand.
   function setup() {
     const log: string[] = [];
+    // how each switch ended: true when it went to an account
+    const ends: boolean[] = [];
     const timers = new Map<number, () => void>();
     let next = 1;
     const session = createSwitcherSession({
       onPanel: (p) => log.push(`panel ${p.selectedId} [${p.ids.join('')}]`),
       onHide: () => log.push('hide'),
       onCommit: (id) => log.push(`go ${id}`),
+      onEnd: (committed) => ends.push(committed),
       setTimer: (fn) => {
         timers.set(next, fn);
         return next++;
@@ -26,7 +29,7 @@ test.describe('a switch with the shortcut held (pure logic)', () => {
         fn();
       }
     };
-    return { session, log, elapse };
+    return { session, log, ends, elapse };
   }
   const ids = ['a', 'b', 'c', 'd'];
 
@@ -126,6 +129,45 @@ test.describe('a switch with the shortcut held (pure logic)', () => {
     session.press([], 'a', 1);
     expect(session.active).toBe(false);
     expect(log).toEqual([]);
+  });
+
+  test('select says whether the account is in the list', () => {
+    const { session, elapse } = setup();
+    // no switch under way
+    expect(session.select('b')).toBe(false);
+    session.press(ids, 'a', 1);
+    elapse();
+    expect(session.select('d')).toBe(true);
+    // the one that is selected already is in the list all the same
+    expect(session.select('d')).toBe(true);
+    expect(session.select('zzz')).toBe(false);
+    session.cancel();
+    expect(session.select('d')).toBe(false);
+  });
+
+  test('the end of a switch is told, whether or not the panel was shown', () => {
+    const { session, ends, elapse } = setup();
+    // a quick press that goes: no panel was ever shown, yet the switch is over
+    session.press(ids, 'a', 1);
+    session.commit();
+    expect(ends).toEqual([true]);
+    // a panel that was shown and cancelled
+    session.press(ids, 'a', 1);
+    elapse();
+    session.cancel();
+    expect(ends).toEqual([true, false]);
+    // cancelled before the panel shows
+    session.press(ids, 'a', 1);
+    session.cancel();
+    expect(ends).toEqual([true, false, false]);
+    // no account left
+    session.press(ids, 'a', 1);
+    session.update([]);
+    expect(ends).toEqual([true, false, false, false]);
+    // nothing under way: nothing to end
+    session.commit();
+    session.cancel();
+    expect(ends).toHaveLength(4);
   });
 });
 
@@ -485,6 +527,10 @@ test.describe('up and down in the panel (pure logic)', () => {
   });
 });
 
+/** How many pages the panel has (0 before the first switch, and once it has been let go of). */
+const panelPages = (app: ElectronApplication): number =>
+  app.windows().filter((p) => p.url().endsWith('#switcher')).length;
+
 /** Is the panel on screen? (Its page may be gone, or not made yet.) */
 const panelVisible = async (app: ElectronApplication): Promise<boolean> => {
   for (const p of app.windows().filter((w) => w.url().endsWith('#switcher'))) {
@@ -521,8 +567,17 @@ async function changeShortcut(
   await expect(field.getByRole('button', { name: 'Change' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();
-  // (the main process learns that the settings are closed a moment after the page does)
-  await sidebar.waitForTimeout(300);
+  // The main process learns that the settings are closed a moment after the page does: it shows
+  // the pages of the accounts again, which were hidden while the settings were open.
+  await expect
+    .poll(() =>
+      app.evaluate(({ BrowserWindow }) =>
+        (BrowserWindow.getAllWindows()[0]?.contentView.children ?? []).some((v) =>
+          (v as unknown as { getVisible(): boolean }).getVisible()
+        )
+      )
+    )
+    .toBe(true);
 }
 
 test('holding shows the panel, a quick press never does', async ({ launch }) => {
@@ -597,23 +652,29 @@ test('Tab and Space in the panel move nothing but the selection', async ({ launc
   const { app, sidebar } = await launch();
   await addAccount(sidebar, 'ChatGPT');
   await addAccount(sidebar, 'Gemini');
+  await addAccount(sidebar, 'Claude');
   const active = sidebar.locator('.account.active .name');
+  await expect(active).toHaveText('Claude 2');
   await hold(app);
   await tab(app);
   const panel = await panelPage(app);
   const dialog = panel.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  await expect(selected(dialog)).toHaveText('ChatGPT 1');
+  // most recent first: Claude 2, Gemini 1, ChatGPT 1, Claude 1
+  await expect(selected(dialog)).toHaveText('Gemini 1');
   // the keys go to the panel itself, as they do once it has the focus
   await send(app, 'keyDown', 'Tab', { to: 'panel', modifiers: ['control'] });
-  await expect(selected(dialog)).toHaveText('Claude 1');
+  await expect(selected(dialog)).toHaveText('ChatGPT 1');
   await expect(panel.locator('li button:focus')).toHaveCount(0);
   await send(app, 'keyDown', 'Space', { to: 'panel', modifiers: ['control'] });
   await send(app, 'keyUp', 'Space', { to: 'panel', modifiers: ['control'] });
-  await sidebar.waitForTimeout(300);
-  // Space pressed nothing: still in the switch, nothing gone to
+  // The keys are heard in order: once the next one has been, Space has been too. Had it gone to
+  // the tile that is selected, the switch would be over and this Tab would start another one,
+  // from ChatGPT 1, whose next account is not Claude 1.
+  await send(app, 'keyDown', 'Tab', { to: 'panel', modifiers: ['control'] });
+  await expect(selected(dialog)).toHaveText('Claude 1');
   await expect(dialog).toBeVisible();
-  await expect(active).toHaveText('Gemini 1');
+  await expect(active).toHaveText('Claude 2');
   await release(app);
   await expect(active).toHaveText('Claude 1');
 });
@@ -677,8 +738,12 @@ test('Up and Down go from row to row, and a long list scrolls', async ({ launch 
   await send(app, 'keyDown', 'Down', { to: 'panel', modifiers: ['control'] });
   const last = await at();
   await send(app, 'keyDown', 'Down', { to: 'panel', modifiers: ['control'] });
-  await sidebar.waitForTimeout(200);
-  expect(await at()).toBe(last);
+  // The keys are heard in order: once Left has moved the selection back by one, Down has been
+  // heard, and it moved nothing.
+  await send(app, 'keyDown', 'Left', { to: 'panel', modifiers: ['control'] });
+  await expect.poll(at).toBe(last - 1);
+  await send(app, 'keyDown', 'Right', { to: 'panel', modifiers: ['control'] });
+  await expect.poll(at).toBe(last);
   await expect(tiles.nth(last)).toBeInViewport();
   await release(app);
   await expect(dialog).toBeHidden();
@@ -846,7 +911,7 @@ test('the panel keeps its page for a while, then lets it go, and the next switch
 }) => {
   const { app, sidebar } = await launch({ env: { CENACLE_TEST_SWITCHER_IDLE_MS: '600' } });
   await addAccount(sidebar, 'ChatGPT');
-  const pages = () => app.windows().filter((p) => p.url().endsWith('#switcher')).length;
+  const pages = () => panelPages(app);
   expect(pages()).toBe(0);
 
   await hold(app);
@@ -860,9 +925,165 @@ test('the panel keeps its page for a while, then lets it go, and the next switch
   await hold(app);
   await tab(app);
   await expect.poll(() => panelVisible(app)).toBe(true);
-  // a page that is in use is not let go of
+  // A page that is in use is not let go of. (That nothing happens can only be shown by waiting
+  // longer than the delay of the page's release, 600 ms here.)
   await sidebar.waitForTimeout(1500);
   expect(await panelVisible(app)).toBe(true);
   await release(app);
   await expect(sidebar.locator('.account.active .name')).toHaveText('Claude 1');
+});
+
+test('a quick press lets go of the panel page too, though it never showed the panel', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch({ env: { CENACLE_TEST_SWITCHER_IDLE_MS: '1500' } });
+  await addAccount(sidebar, 'ChatGPT');
+  expect(panelPages(app)).toBe(0);
+
+  await hold(app);
+  await tab(app);
+  await release(app);
+  await expect(sidebar.locator('.account.active .name')).toHaveText('Claude 1');
+  // the press made the page, so that the panel would be there in time had it been held
+  await expect.poll(() => panelPages(app)).toBe(1);
+  expect(await panelVisible(app)).toBe(false);
+  await expect.poll(() => panelPages(app), { timeout: 10_000 }).toBe(0);
+
+  // and the next one makes it again
+  await hold(app);
+  await tab(app);
+  await expect.poll(() => panelVisible(app)).toBe(true);
+  await release(app);
+  await expect(sidebar.locator('.account.active .name')).toHaveText('ChatGPT 1');
+});
+
+test('going to an account does not give the keys to the page it leaves on the way', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  const interfaceFocused = () =>
+    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.isFocused());
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.focus());
+  await expect.poll(interfaceFocused).toBe(true);
+  await hold(app);
+  await tab(app);
+  await expect.poll(() => panelVisible(app)).toBe(true);
+  await expect.poll(interfaceFocused).toBe(false);
+  // from here on, count the times the interface gets the focus
+  await app.evaluate(({ BrowserWindow }) => {
+    const counter = globalThis as unknown as { interfaceFocus: number };
+    counter.interfaceFocus = 0;
+    BrowserWindow.getAllWindows()[0]?.webContents.on('focus', () => counter.interfaceFocus++);
+  });
+  await release(app);
+  await expect(sidebar.locator('.account.active .name')).toHaveText('Claude 1');
+  // the account's page has the keys: the interface has not had them back in between
+  await expect
+    .poll(() =>
+      app.evaluate(({ webContents }) => {
+        const url = webContents.getFocusedWebContents()?.getURL() ?? '';
+        return url !== '' && !url.includes('renderer');
+      })
+    )
+    .toBe(true);
+  expect(
+    await app.evaluate(() => (globalThis as unknown as { interfaceFocus: number }).interfaceFocus)
+  ).toBe(0);
+});
+
+test('a click on a tile whose account just left goes nowhere', async ({ launch }) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  await addAccount(sidebar, 'Gemini');
+  const active = sidebar.locator('.account.active .name');
+  await hold(app);
+  await tab(app);
+  const panel = await panelPage(app);
+  const dialog = panel.getByRole('dialog');
+  await expect(selected(dialog)).toHaveText('ChatGPT 1');
+  const activeId = () =>
+    sidebar.evaluate(
+      async () =>
+        (
+          await (
+            window as unknown as { multi: { getState(): Promise<{ activeId: string }> } }
+          ).multi.getState()
+        ).activeId
+    );
+  const before = await activeId();
+  // the call is answered once the main process has dealt with it: if the selected account had
+  // been gone to, the state would say so by now
+  await panel.evaluate(() =>
+    (
+      window as unknown as { multi: { commitSwitcher(id: string): Promise<void> } }
+    ).multi.commitSwitcher('an-account-that-is-gone')
+  );
+  expect(await activeId()).toBe(before);
+  await expect(dialog).toBeVisible();
+  await expect(active).toHaveText('Gemini 1');
+  // the switch goes on as it was
+  await release(app);
+  await expect(active).toHaveText('ChatGPT 1');
+});
+
+test('the shortcuts of the menu do nothing during a switch, and work again once it is over', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  await addAccount(sidebar, 'Gemini');
+  const active = sidebar.locator('.account.active .name');
+  const activeId = () =>
+    sidebar.evaluate(
+      async () =>
+        (
+          await (
+            window as unknown as { multi: { getState(): Promise<{ activeId: string }> } }
+          ).multi.getState()
+        ).activeId
+    );
+  const typed = async (to: 'window' | 'panel', key: string) => {
+    await send(app, 'keyDown', key, { to, modifiers: ['control'] });
+    await send(app, 'keyUp', key, { to, modifiers: ['control'] });
+  };
+
+  // Out of a switch, Ctrl+1 goes to the first account: these keys do trigger the menu.
+  await typed('window', '1');
+  await expect(active).toHaveText('Claude 1');
+
+  // In a switch, the same keys do nothing, whether they go to the panel (which has the keys once
+  // it is shown) or to a page.
+  await hold(app);
+  await tab(app);
+  const panel = await panelPage(app);
+  const dialog = panel.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(selected(dialog)).toHaveText('Gemini 1');
+  const before = await activeId();
+  await typed('panel', '1');
+  await typed('window', '1');
+  await typed('panel', ',');
+  await typed('window', ',');
+  // The keys are heard in order: once this Tab has moved the selection, the ones before it have
+  // been dealt with.
+  await tab(app);
+  await expect(selected(dialog)).toHaveText('ChatGPT 1');
+  expect(await activeId()).toBe(before);
+  await expect(sidebar.getByRole('dialog')).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  // the switch goes on, and ends as usual
+  await release(app);
+  await expect(active).toHaveText('ChatGPT 1');
+
+  // Over, the shortcuts work again, and the menu chosen with the mouse always did.
+  await typed('window', '3');
+  await expect(active).toHaveText('Gemini 1');
+  await app.evaluate(({ Menu }) =>
+    Menu.getApplicationMenu()
+      ?.items.flatMap((i) => i.submenu?.items ?? [])
+      .find((i) => i.accelerator === 'CmdOrCtrl+1')
+      ?.click()
+  );
+  await expect(active).toHaveText('Claude 1');
 });

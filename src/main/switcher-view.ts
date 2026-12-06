@@ -29,8 +29,8 @@ export interface SwitcherHost {
   /** The accounts in the order a switch goes through them. */
   sequence(): string[];
   activeId(): string;
-  /** Goes to an account. */
-  goTo(id: string): void;
+  /** Goes to an account; false when there is no such account (it was just removed, say). */
+  goTo(id: string): boolean;
   /** Gives the focus back to the page of the active account. */
   focusActive(): void;
 }
@@ -44,6 +44,8 @@ export interface Switcher {
   notify(state: PublicState): void;
   /** Is this the panel's page? */
   owns(wc: WebContents): boolean;
+  /** Is a switch under way (the panel may not be shown yet)? */
+  active(): boolean;
   /** Ends the switch under way, if any, without going anywhere. */
   cancel(): void;
   /** The window is gone. */
@@ -138,16 +140,28 @@ export function createSwitcher(host: SwitcherHost, { idleMs = IDLE_MS } = {}): S
         view.setVisible(false);
         view.webContents.send('switcher-panel', null);
       }
+    },
+    onEnd(committed) {
+      // The page was made by the press, so it is there after a quick press too: the panel may
+      // never have been shown, and it must go all the same.
       if (view && !idleTimer) idleTimer = setTimeout(release, idleMs);
-      // Where the keys were: the page that had the focus, which is not always the active account's.
-      if (before && !before.isDestroyed() && !owns(before)) before.focus();
-      else host.focusActive();
-      before = null;
+      // Going to an account gives it the focus (see `onCommit`): nowhere else to put it.
+      if (!committed) restoreFocus();
     },
     onCommit(id) {
-      if (id !== host.activeId()) host.goTo(id);
+      // Staying where it is, or the account is gone: the keys are back where they were.
+      if (id === host.activeId() || !host.goTo(id)) restoreFocus();
+      before = null;
     },
   });
+
+  /** Where the keys were: the page that had the focus, which is not always the active account's. */
+  function restoreFocus(): void {
+    const page = before;
+    before = null;
+    if (page && !page.isDestroyed() && !owns(page)) page.focus();
+    else host.focusActive();
+  }
 
   function track(wc: WebContents): void {
     wc.on('before-input-event', (event, input) => {
@@ -212,10 +226,9 @@ export function createSwitcher(host: SwitcherHost, { idleMs = IDLE_MS } = {}): S
   handle('switcher:select', (id) => {
     if (typeof id === 'string') session.select(id);
   });
+  // A tile that was clicked as its account left the list goes nowhere (not to the selected one).
   handle('switcher:commit', (id) => {
-    if (typeof id !== 'string') return;
-    session.select(id);
-    session.commit();
+    if (typeof id === 'string' && session.select(id)) session.commit();
   });
   handle('switcher:cancel', () => session.cancel());
 
@@ -228,6 +241,7 @@ export function createSwitcher(host: SwitcherHost, { idleMs = IDLE_MS } = {}): S
       if (view?.getVisible()) view.webContents.send('state', published);
     },
     owns,
+    active: () => session.active,
     cancel: () => session.cancel(),
     dispose() {
       session.cancel();

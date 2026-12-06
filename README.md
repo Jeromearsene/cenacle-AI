@@ -32,7 +32,7 @@ A free plan here, a work account there, a personal one on the side. Cénacle put
 - **A grid you arrange yourself**: drag and drop accounts to build rows and columns, swap them, resize them. The layout is kept between launches.
 - **Usage limits at a glance**: when Claude says you are close to your limit, the account shows a pill, the time it comes back and an hourglass, and you get a notification when it is usable again.
 - **Notifications you can tell apart**: the account's name and color on every notification; a click brings you to the right account.
-- **Fast to drive**: ⌘1…⌘9 to jump to an account, Ctrl+Tab to cycle. Hidden accounts keep running, so a long answer is not interrupted.
+- **Fast to drive**: ⌘1…⌘9 to jump to an account, Ctrl+Tab to cycle (hold it to see the accounts). Hidden accounts keep running, so a long answer is not interrupted.
 - **No telemetry, no conversation collection**: Cénacle has no backend and sends us no analytics, usage data or conversation content. Messages go directly to the service you choose; the app only observes Claude's short usage-limit banner locally to show its reset time.
 - **Cross-platform, in English and French**: macOS, Windows and Linux, with a light, dark or system theme ([⚙ Settings](docs/usage.md#language-and-theme)).
 

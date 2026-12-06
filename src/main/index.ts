@@ -705,7 +705,7 @@ const switcher = createSwitcher(
     blocked: () => settingsOpen || !!capturingShortcut || dragging,
     sequence: () => switchSequence(),
     activeId: () => state.activeId,
-    goTo: (id) => void selectAccount(id),
+    goTo: selectAccount,
     focusActive: () => activeContents()?.focus(),
   },
   // (a test does not wait minutes for the panel's page to go)
@@ -2031,7 +2031,34 @@ function buildMenu(): void {
     },
     { role: 'windowMenu' },
   ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(ignoreShortcutsDuringSwitch(template)));
+}
+
+/**
+ * The menu's shortcuts (⌘1…9, ⌘, …) pressed while a switch holds the keys do nothing: they would
+ * act behind the panel, and the switch would then go over what they did. Only the menu is held
+ * back, not the key: Chromium would drop the release of the held key, which is what ends the
+ * switch (see `switcherKey`). The items chosen with the mouse work as always.
+ */
+function ignoreShortcutsDuringSwitch(
+  items: MenuItemConstructorOptions[]
+): MenuItemConstructorOptions[] {
+  return items.map((item) => {
+    const { click, submenu } = item;
+    const guarded: MenuItemConstructorOptions = { ...item };
+    if (Array.isArray(submenu)) guarded.submenu = ignoreShortcutsDuringSwitch(submenu);
+    if (click && item.accelerator) {
+      guarded.click = (menuItem, window, event) => {
+        if (event?.triggeredByAccelerator && switcher.active()) {
+          // A radio item has already changed its mark: the menu is made again to show the truth.
+          if (item.type === 'radio') buildMenu();
+          return;
+        }
+        click(menuItem, window, event);
+      };
+    }
+    return guarded;
+  });
 }
 
 // ------------------------------------------------------------------ window

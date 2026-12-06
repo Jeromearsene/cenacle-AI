@@ -16,6 +16,18 @@ export function touchRecent(recent: readonly string[], id: string): string[] {
 }
 
 /**
+ * The recent list read from state.json (anything can be in there): ids of accounts that exist,
+ * each once, the most recent first.
+ */
+export function parseRecent(v: unknown, known: ReadonlySet<string>): string[] {
+  if (!Array.isArray(v)) return [];
+  const recent = v.filter(
+    (id, i): id is string => typeof id === 'string' && known.has(id) && v.indexOf(id) === i
+  );
+  return recent.slice(0, RECENT_LIMIT);
+}
+
+/**
  * The accounts one can switch to, in the order the shortcut goes through them: the active account
  * first, then the others from the most to the least recently used. Accounts never used since the
  * launch come last, in the order of `ids`. Accounts that are gone from `ids` are ignored.

@@ -527,6 +527,22 @@ test.describe('up and down in the panel (pure logic)', () => {
   });
 });
 
+/**
+ * Gives the keys to the interface's page. The window may not have the focus of the system yet (a
+ * window that has just been shown, with no window manager to give it): the request is made again
+ * until the page has it.
+ */
+const focusInterface = (app: ElectronApplication) =>
+  expect
+    .poll(() =>
+      app.evaluate(({ BrowserWindow }) => {
+        const wc = BrowserWindow.getAllWindows()[0]?.webContents;
+        wc?.focus();
+        return wc?.isFocused();
+      })
+    )
+    .toBe(true);
+
 /** How many pages the panel has (0 before the first switch, and once it has been let go of). */
 const panelPages = (app: ElectronApplication): number =>
   app.windows().filter((p) => p.url().endsWith('#switcher')).length;
@@ -826,8 +842,7 @@ test('cancelling gives the focus back to where it was', async ({ launch }) => {
   await addAccount(sidebar, 'ChatGPT');
   const interfaceFocused = () =>
     app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.isFocused());
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.focus());
-  await expect.poll(interfaceFocused).toBe(true);
+  await focusInterface(app);
   await hold(app);
   await tab(app);
   const dialog = (await panelPage(app)).getByRole('dialog');
@@ -976,8 +991,7 @@ test('going to an account does not give the keys to the page it leaves on the wa
   await addAccount(sidebar, 'ChatGPT');
   const interfaceFocused = () =>
     app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.isFocused());
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.focus());
-  await expect.poll(interfaceFocused).toBe(true);
+  await focusInterface(app);
   await hold(app);
   await tab(app);
   await expect.poll(() => panelVisible(app)).toBe(true);

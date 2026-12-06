@@ -531,6 +531,15 @@ test.describe('up and down in the panel (pure logic)', () => {
 const panelPages = (app: ElectronApplication): number =>
   app.windows().filter((p) => p.url().endsWith('#switcher')).length;
 
+/** How many views of the window are the panel's, as the main process sees them. */
+const panelViews = (app: ElectronApplication): Promise<number> =>
+  app.evaluate(
+    ({ BrowserWindow }) =>
+      (BrowserWindow.getAllWindows()[0]?.contentView.children ?? []).filter((v) =>
+        (v as unknown as Electron.WebContentsView).webContents?.getURL().endsWith('#switcher')
+      ).length
+  );
+
 /** Is the panel on screen? (Its page may be gone, or not made yet.) */
 const panelVisible = async (app: ElectronApplication): Promise<boolean> => {
   for (const p of app.windows().filter((w) => w.url().endsWith('#switcher'))) {
@@ -797,7 +806,10 @@ test('a panel whose page crashed ends the switch, and the next one works', async
       .find((wc) => wc.getURL().endsWith('#switcher'))
       ?.forcefullyCrashRenderer();
   });
-  // the switch ends with the panel: letting go afterwards goes nowhere
+  // The switch ends with the panel: letting go afterwards goes nowhere. The page being gone
+  // does not say that the main process knows it (it learns it from the page's process): wait
+  // for the view to be taken off the window, which it does once it has ended the switch.
+  await expect.poll(() => panelViews(app)).toBe(0);
   await expect.poll(() => panelVisible(app)).toBe(false);
   await release(app);
   await expect(active).toHaveText('ChatGPT 1');

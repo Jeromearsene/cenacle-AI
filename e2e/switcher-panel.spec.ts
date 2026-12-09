@@ -489,6 +489,15 @@ test('a panel whose page crashed ends the switch, and the next one works', async
   // for the view to be taken off the window, which it does once it has ended the switch.
   await expect.poll(() => panelViews(app)).toBe(0);
   await expect.poll(() => panelVisible(app)).toBe(false);
+  // ...and the crashed page is let go, not kept for nothing
+  await expect
+    .poll(() =>
+      app.evaluate(
+        ({ webContents }) =>
+          webContents.getAllWebContents().filter((wc) => wc.getURL().endsWith('#switcher')).length
+      )
+    )
+    .toBe(0);
   await release(app);
   await expect(active).toHaveText('ChatGPT 1');
 

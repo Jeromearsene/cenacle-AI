@@ -118,7 +118,10 @@ const TEXTS = {
       {
         brand: 'claude',
         messages: [
-          { role: 'user', text: 'Peux-tu organiser un week-end à Lisbonne pour deux, sans voiture ?' },
+          {
+            role: 'user',
+            text: 'Peux-tu organiser un week-end à Lisbonne pour deux, sans voiture ?',
+          },
           {
             role: 'assistant',
             text: 'Avec plaisir. Voici un programme tranquille :\n- Samedi : l’Alfama à pied, le tram 28, coucher de soleil au Miradouro da Senhora do Monte\n- Dimanche : train pour Belém, puis un long déjeuner au bord du fleuve\nJe peux ajouter des restaurants ?',
@@ -203,7 +206,7 @@ window.__scene = (scene) => {
 </script>`;
 
 function startService() {
-  const server = http.createServer((req, res) => {
+  const server = http.createServer((_req, res) => {
     // The app also fetches the start page to look for an icon, and the services get POSTs: any
     // answer will do.
     res.setHeader('content-type', 'text/html; charset=utf-8');
@@ -519,10 +522,13 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   const scenes = options.only ?? Object.keys(SCENES);
   for (const name of scenes) {
-    if (!(name in SCENES)) throw new Error(`Unknown scene ${name} (${Object.keys(SCENES).join(', ')})`);
+    if (!(name in SCENES))
+      throw new Error(`Unknown scene ${name} (${Object.keys(SCENES).join(', ')})`);
   }
   if (!fs.existsSync(path.join(ROOT, 'out/main/index.js'))) {
-    throw new Error('The app is not built: run `yarn screenshots` (it builds first) or `yarn build`.');
+    throw new Error(
+      'The app is not built: run `yarn screenshots` (it builds first) or `yarn build`.'
+    );
   }
   const service = await startService();
   const written = [];

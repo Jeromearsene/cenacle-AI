@@ -2,20 +2,18 @@
 // show each account's number, as Slack does. No dependency on Electron: the logic can be tested
 // without launching the app.
 
+import type { KeyInput } from './key-input';
+
 export type ShortcutModifier = 'Meta' | 'Control';
 
 export const shortcutModifierFor = (platform: string): ShortcutModifier =>
   platform === 'darwin' ? 'Meta' : 'Control';
 
-/** The bare minimum of an Electron `before-input-event` event. */
-export interface KeyInput {
-  type: string;
-  key: string;
-  isAutoRepeat?: boolean;
-}
+/** The bare minimum of a key event: all this needs is which key goes down or up. */
+export type HintInput = Pick<KeyInput, 'type' | 'key' | 'isAutoRepeat'>;
 
 export interface ShortcutHint {
-  handleInput(input: KeyInput): void;
+  handleInput(input: HintInput): void;
   /** Call when the window loses focus: the key release would never reach us. */
   reset(): void;
 }

@@ -5,6 +5,7 @@
 
 import { acceleratorFromChord, heldKeys } from '../shared/shortcuts';
 import { type SwitcherPanel, stepAccount } from '../shared/switcher';
+import type { KeyInput } from './key-input';
 
 export interface SwitcherSession {
   /** A switch is under way (the panel may not be shown yet). */
@@ -122,18 +123,6 @@ export function createSwitcherSession({
   };
 }
 
-/** The bits of an Electron `before-input-event` event the switcher reads. */
-export interface SwitcherInput {
-  type: string;
-  key: string;
-  code: string;
-  control: boolean;
-  meta: boolean;
-  alt: boolean;
-  shift: boolean;
-  isAutoRepeat?: boolean;
-}
-
 export type SwitcherKey =
   | { action: 'press'; step: 1 | -1 }
   /** The shortcut holds no key (a function key, say): there is nothing to let go, so it goes at once. */
@@ -161,7 +150,7 @@ interface KeyContext {
  * release that follows, up to the next key press, and the release of the held key is what ends
  * the switch. Only Enter and Escape may be kept back, since they end it themselves.
  */
-export function switcherKey(input: SwitcherInput, ctx: KeyContext): SwitcherKey | null {
+export function switcherKey(input: KeyInput, ctx: KeyContext): SwitcherKey | null {
   if (input.type === 'keyUp') {
     return ctx.active && heldKeys(ctx.accelerator, ctx.isMac).includes(input.key)
       ? { action: 'commit' }
@@ -205,7 +194,7 @@ export function switcherKey(input: SwitcherInput, ctx: KeyContext): SwitcherKey 
 }
 
 /** Are the keys that the shortcut holds all still down, as far as this key event tells? */
-function heldStill(input: SwitcherInput, ctx: KeyContext): boolean {
+function heldStill(input: KeyInput, ctx: KeyContext): boolean {
   const down: Record<string, boolean> = {
     Control: input.control,
     Meta: input.meta,

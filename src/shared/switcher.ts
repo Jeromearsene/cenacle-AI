@@ -40,3 +40,41 @@ export function stepAccount(
   if (n === 0) return null;
   return order[(order.indexOf(activeId) + step + n) % n] ?? null;
 }
+
+/** What the switcher panel shows: the accounts in the order they are gone through, and the selected one. */
+export interface SwitcherPanel {
+  ids: string[];
+  selectedId: string;
+}
+
+/** Where a tile of the panel is: its top left corner, in pixels. */
+export interface TilePosition {
+  x: number;
+  y: number;
+}
+
+/**
+ * The tile one row up (`direction` -1) or down (1) from the one at `index`, in the column nearest
+ * to it, or null when there is no row that way. Tiles that are a pixel or two apart in height are
+ * in the same row.
+ */
+export function rowNeighbor(
+  tiles: readonly TilePosition[],
+  index: number,
+  direction: 1 | -1
+): number | null {
+  const from = tiles[index];
+  if (!from) return null;
+  const rowOf = (t: TilePosition) => Math.round(t.y / 4);
+  const rows = [...new Set(tiles.map(rowOf))].sort((a, b) => a - b);
+  const target = rows[rows.indexOf(rowOf(from)) + direction];
+  if (target === undefined) return null;
+  let best: number | null = null;
+  tiles.forEach((tile, i) => {
+    if (rowOf(tile) !== target) return;
+    const closer =
+      best === null || Math.abs(tile.x - from.x) < Math.abs((tiles[best]?.x ?? 0) - from.x);
+    if (closer) best = i;
+  });
+  return best;
+}

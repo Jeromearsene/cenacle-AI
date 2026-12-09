@@ -1,5 +1,13 @@
 # cenacle-ai
 
+## 0.17.1
+
+### Patch Changes
+
+- [#133](https://github.com/Jeromearsene/cenacle-AI/pull/133) [`f41d624`](https://github.com/Jeromearsene/cenacle-AI/commit/f41d6240c538656bd43bee61732b9334ce836462) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The account switcher's page, when it crashes, is now closed instead of being kept in memory until the app quits.
+
+- [#138](https://github.com/Jeromearsene/cenacle-AI/pull/138) [`db32f40`](https://github.com/Jeromearsene/cenacle-AI/commit/db32f40d149f32463b130bc567b78acfc14e4926) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The "Sidebar" setting now shows an icon on each of its options (full, icons, hidden), like the language and theme settings.
+
 ## 0.17.0
 
 ### Minor Changes

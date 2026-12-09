@@ -152,10 +152,11 @@ const TEXTS = {
 /** The fake service: one conversation page, filled by `window.__scene(scene)`. */
 const PAGE = `<!doctype html><meta charset="utf-8"><title>demo</title>
 <style>
-  :root { color-scheme: light dark; --accent: #888; --bg: #ffffff; --fg: #1f1e1d; --muted: #6b6a66;
+  :root { color-scheme: light; --accent: #888; --bg: #ffffff; --fg: #1f1e1d; --muted: #6b6a66;
     --bubble: #f0eee6; --line: #dcd9cf; --warn-bg: #fbeee9; --warn-fg: #8a3d1f; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #262624; --fg: #f1efe8; --muted: #a8a69d;
-    --bubble: #35332f; --line: #46443f; --warn-bg: #3a2a24; --warn-fg: #f0b9a3; } }
+  /* Set by the script (window.__dark): the dark theme of the page does not depend on the system. */
+  :root.dark { color-scheme: dark; --bg: #262624; --fg: #f1efe8; --muted: #a8a69d;
+    --bubble: #35332f; --line: #46443f; --warn-bg: #3a2a24; --warn-fg: #f0b9a3; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body { display: flex; flex-direction: column; background: var(--bg); color: var(--fg);
@@ -175,6 +176,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>demo</title>
 <main id="thread"></main>
 <div id="composer"><span id="ph"></span><i></i></div>
 <script>
+window.__dark = (on) => document.documentElement.classList.toggle('dark', on);
 const COLORS = { claude: '#d97757', chatgpt: '#10a37f', gemini: '#4285f4' };
 window.__scene = (scene) => {
   document.documentElement.style.setProperty('--accent', COLORS[scene.brand] || '#888');
@@ -389,6 +391,8 @@ async function setDarkTheme(session, texts) {
     () => app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors),
     'dark theme'
   );
+  // The service pages follow the system theme only on some platforms: dress the demo page itself.
+  for (const view of await visibleViews(app)) await runInView(app, view.index, 'window.__dark(true)');
   await sleep(500);
 }
 

@@ -27,6 +27,14 @@ test('System is selected by default for both language and theme', async ({ launc
   );
 });
 
+test('each sidebar mode has an icon, like the language and theme options', async ({ launch }) => {
+  const { sidebar } = await launch();
+  const panel = await openSettings(sidebar);
+  const modes = panel.getByRole('radiogroup', { name: 'Sidebar' }).getByRole('radio');
+  await expect(modes).toHaveCount(3);
+  for (const mode of await modes.all()) await expect(mode.locator('svg')).toHaveCount(1);
+});
+
 test('closes on Escape and on an outside click', async ({ launch }) => {
   const { sidebar } = await launch();
   const panel = await openSettings(sidebar);

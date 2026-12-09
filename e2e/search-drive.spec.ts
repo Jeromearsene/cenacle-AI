@@ -147,24 +147,17 @@ test.describe('pollUntil', () => {
 });
 
 /** A fake WebContents: scripted executeJavaScript answers (by call index, shared across every
- * script since the fake doesn't parse which one it received), a recorder of every input event
- * sent, and of every `setBackgroundThrottling` call, so a test can assert the open/type/close
- * sequence — and that throttling is lifted for it and restored afterwards — without launching the
- * app. */
+ * script since the fake doesn't parse which one it received) and a recorder of every input event
+ * sent, so a test can assert the open/type/close sequence without launching the app. */
 function fakeWebContents(answers: unknown[]) {
   const events: unknown[] = [];
-  const throttleCalls: boolean[] = [];
   let call = 0;
   return {
     events,
-    throttleCalls,
     wc: {
       executeJavaScript: async () => answers[Math.min(call++, answers.length - 1)],
       sendInputEvent: (ev: unknown) => {
         events.push(ev);
-      },
-      setBackgroundThrottling: (allowed: boolean) => {
-        throttleCalls.push(allowed);
       },
     },
   };
@@ -172,24 +165,21 @@ function fakeWebContents(answers: unknown[]) {
 
 test.describe('searchAccount', () => {
   test('an unknown provider sends nothing and reports search-unavailable', async () => {
-    const { wc, events, throttleCalls } = fakeWebContents([]);
+    const { wc, events } = fakeWebContents([]);
     const result = await searchAccount(wc, 'not-a-provider', 'acc1', 'https://example.com', 'q');
     expect(result).toEqual({ status: 'search-unavailable', hits: [] });
     expect(events).toEqual([]);
-    // Nothing is ever going to touch this page, so its throttling is left alone too.
-    expect(throttleCalls).toEqual([]);
   });
 
   test('an empty query sends nothing either — nothing to search for', async () => {
-    const { wc, events, throttleCalls } = fakeWebContents([]);
+    const { wc, events } = fakeWebContents([]);
     const result = await searchAccount(wc, 'claude', 'acc1', 'https://claude.ai', '');
     expect(result).toEqual({ status: 'search-unavailable', hits: [] });
     expect(events).toEqual([]);
-    expect(throttleCalls).toEqual([]);
   });
 
   test('the dialog never focusing means search-unavailable, and nothing is typed or closed', async () => {
-    const { wc, events, throttleCalls } = fakeWebContents([{ focused: false, tag: null }]);
+    const { wc, events } = fakeWebContents([{ focused: false, tag: null }]);
     const result = await searchAccount(wc, 'claude', 'acc1', 'https://claude.ai', 'widget', {
       focusSchedule: [1, 1],
       sleep: noSleep,
@@ -197,22 +187,6 @@ test.describe('searchAccount', () => {
     expect(result).toEqual({ status: 'search-unavailable', hits: [] });
     // Only the open shortcut was sent — no typing, no Escape.
     expect(events).toEqual(openKeyEvents('claude', process.platform));
-    // Throttling is still lifted for the attempt, and restored once it gives up — a backgrounded
-    // page that never even focuses its own dialog is the clearest sign it needed this.
-    expect(throttleCalls).toEqual([false, true]);
-  });
-
-  test('the page stays unthrottled for the whole live sequence, and only for it', async () => {
-    const { wc, throttleCalls } = fakeWebContents([{ focused: true, tag: 'INPUT' }, { items: [] }]);
-    await searchAccount(wc, 'perplexity', 'acc2', 'https://www.perplexity.ai', 'q', {
-      focusSchedule: [1],
-      resultsSchedule: [1, 1],
-      sleep: noSleep,
-    });
-    // A hidden account's page is otherwise left throttled (see placeViews in main/index.ts) — this
-    // is lifted only around the drive itself, and restored once it ends, success or not: a page
-    // sitting hidden the rest of the time earns no CPU for it.
-    expect(throttleCalls).toEqual([false, true]);
   });
 
   test('the full sequence: open, wait for focus, type, wait for results, close', async () => {
@@ -220,7 +194,9 @@ test.describe('searchAccount', () => {
       // focus poll: not yet, then focused
       { focused: false, tag: null },
       { focused: true, tag: 'INPUT' },
-      // results poll: empty, then one real Claude-shaped hit
+      // baseline read, right after focus and before typing: nothing resting in the panel yet
+      { items: [] },
+      // results poll: still empty, then one real Claude-shaped hit
       { items: [] },
       {
         items: [
@@ -256,7 +232,11 @@ test.describe('searchAccount', () => {
   });
 
   test('results that never settle still close the dialog and return whatever came back', async () => {
-    const { wc, events } = fakeWebContents([{ focused: true, tag: 'INPUT' }, { items: [] }]);
+    const { wc, events } = fakeWebContents([
+      { focused: true, tag: 'INPUT' },
+      { items: [] }, // baseline
+      { items: [] }, // every results read after it
+    ]);
     const result = await searchAccount(wc, 'perplexity', 'acc2', 'https://www.perplexity.ai', 'q', {
       focusSchedule: [1],
       resultsSchedule: [1, 1],
@@ -264,5 +244,94 @@ test.describe('searchAccount', () => {
     });
     expect(result).toEqual({ status: 'ok', hits: [] });
     expect(events.at(-1)).toEqual({ type: 'keyUp', keyCode: 'Escape' });
+  });
+
+  test('a resting "recent" list present before any typing is not mistaken for the answer to the query', async () => {
+    // Exactly the shape confirmed live and by the diagnostic tool: the panel already shows a
+    // non-empty list (Claude's own default "recent conversations") the moment it focuses, before
+    // the query has even been typed — and that same list is still all that reads back on the
+    // very first results poll, immediately after typing (the page hasn't reacted yet). A done
+    // check that only asked "non-empty?" would stop right there and report this stale list as
+    // the search's own answer; it must instead recognize this is the same list as the baseline
+    // and keep polling.
+    const resting = {
+      items: [
+        {
+          id: 'command-palette-item-00000000-0000-4000-8000-0000000000f1',
+          title: 'An old, unrelated conversation',
+          date: null,
+        },
+      ],
+    };
+    const realHit = {
+      items: [
+        {
+          id: 'command-palette-item-00000000-0000-4000-8000-000000000002',
+          title: 'A widget, for real this time',
+          date: null,
+        },
+      ],
+    };
+    const { wc, events } = fakeWebContents([
+      { focused: true, tag: 'INPUT' },
+      resting, // baseline, read right after focus
+      resting, // first results poll: the same resting list, unchanged — not an answer yet
+      resting, // second results poll: still unchanged
+      realHit, // third: the page has finally reacted to the typed query
+    ]);
+    const result = await searchAccount(wc, 'claude', 'acc1', 'https://claude.ai', 'widget', {
+      focusSchedule: [1],
+      resultsSchedule: [1, 1, 1],
+      sleep: noSleep,
+    });
+    expect(result.status).toBe('ok');
+    expect(result.hits).toEqual([
+      {
+        accountId: 'acc1',
+        provider: 'claude',
+        title: 'A widget, for real this time',
+        snippet: null,
+        date: null,
+        target: { kind: 'url', url: 'https://claude.ai/chat/00000000-0000-4000-8000-000000000002' },
+      },
+    ]);
+    expect(events).toEqual([
+      ...openKeyEvents('claude', process.platform),
+      ...typeKeyEvents('widget'),
+      ...closeKeyEvents(),
+    ]);
+  });
+
+  test('a resting list that never changes is still returned once the schedule is exhausted, not hidden', async () => {
+    // The fallback of last resort: if the page genuinely never reacts within budget (a provider
+    // that broke, or this run just getting unlucky), pollUntil's own documented behavior — return
+    // the last value seen rather than erroring out — still applies, even though that last value
+    // happens to be non-empty and identical to the baseline.
+    const resting = {
+      items: [
+        {
+          id: 'command-palette-item-00000000-0000-4000-8000-0000000000f2',
+          title: 'Still the same old conversation',
+          date: null,
+        },
+      ],
+    };
+    const { wc } = fakeWebContents([{ focused: true, tag: 'INPUT' }, resting, resting, resting]);
+    const result = await searchAccount(wc, 'claude', 'acc1', 'https://claude.ai', 'widget', {
+      focusSchedule: [1],
+      resultsSchedule: [1, 1],
+      sleep: noSleep,
+    });
+    expect(result.status).toBe('ok');
+    expect(result.hits).toEqual([
+      {
+        accountId: 'acc1',
+        provider: 'claude',
+        title: 'Still the same old conversation',
+        snippet: null,
+        date: null,
+        target: { kind: 'url', url: 'https://claude.ai/chat/00000000-0000-4000-8000-0000000000f2' },
+      },
+    ]);
   });
 });

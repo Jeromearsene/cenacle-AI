@@ -198,43 +198,29 @@ export interface DriveOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-type DriveWebContents = Pick<
-  WebContents,
-  'executeJavaScript' | 'sendInputEvent' | 'setBackgroundThrottling'
->;
-
-/**
- * Every account's page stays hidden (not destroyed) while the global-search panel is open — see
- * `placeViews` in main/index.ts — and a hidden `WebContentsView` is exactly what Chromium treats
- * as backgrounded: its own timers (the debounce behind its own search-as-you-type, most services'
- * own `visibilitychange` handling) get throttled or paused, the same as a tab you've switched away
- * from. Left alone, that means a service never actually reacts to the query we just typed — its
- * results panel just sits on whatever it last rendered (confirmed live: the panel kept showing the
- * account's own default "recent" list, unchanged, for two different queries in a row). Lifting the
- * throttling for the few seconds this function drives the page, and restoring it once done (a
- * hidden account earns no CPU for the rest of the time it's out of sight), is the fix.
- */
-async function withoutBackgroundThrottling<T>(
-  wc: DriveWebContents,
-  run: () => Promise<T>
-): Promise<T> {
-  wc.setBackgroundThrottling(false);
-  try {
-    return await run();
-  } finally {
-    wc.setBackgroundThrottling(true);
-  }
-}
+type DriveWebContents = Pick<WebContents, 'executeJavaScript' | 'sendInputEvent'>;
 
 /** The part `searchAccount` and `openReplay` share: open the dialog, wait for it to focus its own
- * input, then type the query into it. False means the dialog never focused within budget — the
- * caller's own job (reading results, or clicking through to one) never had anything to work with. */
+ * input, read whatever its results panel already shows at that point, then type the query into
+ * it. `focused: false` means the dialog never focused within budget — the caller's own job
+ * (reading results, or clicking through to one) never had anything to work with.
+ *
+ * `baseline` is that pre-type read — most services' own command palette shows something before
+ * any query narrows it (confirmed live: Claude's opens straight onto a "recent conversations"
+ * list, same markup as real results). Without it, the results poll below can mistake that resting
+ * list for an answer to the query — its own first read happens immediately after typing, often
+ * before the page has had a chance to react at all, and a non-empty resting list satisfies
+ * "found something" just as well as real results would (confirmed live: two different queries in
+ * a row kept showing that same unchanged list). The caller compares what it reads against this
+ * baseline, so a read that merely repeats it back is not mistaken for a real reaction to the
+ * query. */
 async function openAndType(
   wc: DriveWebContents,
   provider: string,
   query: string,
-  options: DriveOptions
-): Promise<boolean> {
+  options: DriveOptions,
+  driver: SearchDriver
+): Promise<{ focused: boolean; baseline: unknown[] }> {
   const { platform = process.platform, focusSchedule = FOCUS_SCHEDULE, sleep } = options;
   for (const ev of openKeyEvents(provider, platform)) wc.sendInputEvent(ev);
 
@@ -245,10 +231,15 @@ async function openAndType(
     { focused: false, tag: null },
     sleep
   );
-  if (!focus.focused) return false;
+  if (!focus.focused) return { focused: false, baseline: [] };
+
+  const baseline = await wc
+    .executeJavaScript(driver.extractScript())
+    .then((raw) => driver.parseOutcome(raw))
+    .catch(() => [] as unknown[]);
 
   for (const ev of typeKeyEvents(query)) wc.sendInputEvent(ev);
-  return true;
+  return { focused: true, baseline };
 }
 
 /**
@@ -268,25 +259,25 @@ export async function searchAccount(
   const driver = DRIVERS[provider];
   if (!driver || query.length === 0) return { status: 'search-unavailable', hits: [] };
 
-  return withoutBackgroundThrottling(wc, async () => {
-    if (!(await openAndType(wc, provider, query, options))) {
-      return { status: 'search-unavailable', hits: [] };
-    }
+  const { focused, baseline } = await openAndType(wc, provider, query, options, driver);
+  if (!focused) return { status: 'search-unavailable', hits: [] };
+  // See openAndType: a read that just repeats this same (possibly non-empty) resting list back
+  // is the dialog not having reacted yet, not an answer.
+  const baselineHits = JSON.stringify(driver.toHits(accountId, origin, baseline));
 
-    const hits = await pollUntil(
-      () =>
-        wc
-          .executeJavaScript(driver.extractScript())
-          .then((raw) => driver.toHits(accountId, origin, driver.parseOutcome(raw))),
-      (h) => h.length > 0,
-      resultsSchedule,
-      [] as SearchHit[],
-      sleep
-    );
+  const hits = await pollUntil(
+    () =>
+      wc
+        .executeJavaScript(driver.extractScript())
+        .then((raw) => driver.toHits(accountId, origin, driver.parseOutcome(raw))),
+    (h) => h.length > 0 && JSON.stringify(h) !== baselineHits,
+    resultsSchedule,
+    [] as SearchHit[],
+    sleep
+  );
 
-    for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
-    return { status: 'ok', hits };
-  });
+  for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
+  return { status: 'ok', hits };
 }
 
 /**
@@ -307,29 +298,28 @@ export async function openReplay(
 ): Promise<boolean> {
   const { resultsSchedule = RESULTS_SCHEDULE, sleep } = options;
   const driver = DRIVERS[provider];
-  const clickScript = driver?.clickScript;
-  if (!clickScript || query.length === 0) return false;
+  if (!driver?.clickScript || query.length === 0) return false;
 
-  return withoutBackgroundThrottling(wc, async () => {
-    if (!(await openAndType(wc, provider, query, options))) return false;
+  const { focused, baseline } = await openAndType(wc, provider, query, options, driver);
+  if (!focused) return false;
+  const baselineKey = JSON.stringify(baseline);
 
-    const found = await pollUntil(
-      () => wc.executeJavaScript(driver.extractScript()).then((raw) => driver.parseOutcome(raw)),
-      (items) => items.length > 0,
-      resultsSchedule,
-      [] as unknown[],
-      sleep
-    );
-    if (found.length === 0) {
-      for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
-      return false;
-    }
+  const found = await pollUntil(
+    () => wc.executeJavaScript(driver.extractScript()).then((raw) => driver.parseOutcome(raw)),
+    (items) => items.length > 0 && JSON.stringify(items) !== baselineKey,
+    resultsSchedule,
+    [] as unknown[],
+    sleep
+  );
+  if (found.length === 0) {
+    for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
+    return false;
+  }
 
-    const clicked = await wc.executeJavaScript(clickScript(resultId)).catch(() => false);
-    if (clicked !== true) {
-      for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
-      return false;
-    }
-    return true;
-  });
+  const clicked = await wc.executeJavaScript(driver.clickScript(resultId)).catch(() => false);
+  if (clicked !== true) {
+    for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
+    return false;
+  }
+  return true;
 }

@@ -1,5 +1,19 @@
 # cenacle-ai
 
+## 0.17.0
+
+### Minor Changes
+
+- [#122](https://github.com/Jeromearsene/cenacle-AI/pull/122) [`a9883f6`](https://github.com/Jeromearsene/cenacle-AI/commit/a9883f62a3a0defc028c8493063cafbd16fe71e6) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The shortcut to switch account (Ctrl+Tab by default) now goes to the account used just before, and a second press comes back; with Shift added it goes to the one used the longest ago. Settings → "Order when switching accounts" brings back the order of the sidebar and the grid.
+
+- [#120](https://github.com/Jeromearsene/cenacle-AI/pull/120) [`257446e`](https://github.com/Jeromearsene/cenacle-AI/commit/257446ecbd15ce77ff3e40a9f6c963c3354a397f) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The shortcut that goes to the next account (Ctrl+Tab by default, with Shift to go back) can now be changed in Settings, like the sidebar and layout shortcuts.
+
+- [#123](https://github.com/Jeromearsene/cenacle-AI/pull/123) [`17db7da`](https://github.com/Jeromearsene/cenacle-AI/commit/17db7da07ce1a5637c53404e4e8d51e47c3753c1) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Holding the shortcut to switch account (Ctrl+Tab by default) now shows a panel with every account: press the shortcut again, or use the arrow keys, to select one, and let go to switch (Esc cancels, a click on an account goes to it). In the grid, the cell the switch would go to is framed. A quick press still goes straight to the account, without the panel.
+
+### Patch Changes
+
+- [#127](https://github.com/Jeromearsene/cenacle-AI/pull/127) [`10ae4c6`](https://github.com/Jeromearsene/cenacle-AI/commit/10ae4c6fde1deaab01fdc606207ae53c5dcb566e) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The order the switch shortcut goes through the accounts in (the one used just before first) is now kept between launches, instead of starting again from the order of the list.
+
 ## 0.16.0
 
 ### Minor Changes

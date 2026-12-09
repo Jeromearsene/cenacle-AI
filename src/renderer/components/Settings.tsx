@@ -9,7 +9,15 @@ import { api } from '../use-multi';
 import { hideServiceViews } from '../views-hidden';
 import { AutoGreetingField } from './AutoGreetingField';
 import { IconButton } from './IconButton';
-import { LanguageBadge, MoonIcon, SunIcon, SystemIcon } from './icons';
+import {
+  LanguageBadge,
+  MoonIcon,
+  SidebarFullIcon,
+  SidebarHiddenIcon,
+  SidebarIconsIcon,
+  SunIcon,
+  SystemIcon,
+} from './icons';
 import { SegmentedControl } from './SegmentedControl';
 import { ShortcutField } from './ShortcutField';
 import { WakeField } from './WakeField';
@@ -21,10 +29,10 @@ const THEMES: { value: Theme; label: MessageKey; icon: ComponentType }[] = [
   { value: 'dark', label: 'settings.themeDark', icon: MoonIcon },
 ];
 
-const SIDEBAR_MODES: { value: SidebarMode; label: MessageKey }[] = [
-  { value: 'full', label: 'settings.sidebarFull' },
-  { value: 'icons', label: 'settings.sidebarIcons' },
-  { value: 'hidden', label: 'settings.sidebarHidden' },
+const SIDEBAR_MODES: { value: SidebarMode; label: MessageKey; icon: ComponentType }[] = [
+  { value: 'full', label: 'settings.sidebarFull', icon: SidebarFullIcon },
+  { value: 'icons', label: 'settings.sidebarIcons', icon: SidebarIconsIcon },
+  { value: 'hidden', label: 'settings.sidebarHidden', icon: SidebarHiddenIcon },
 ];
 
 const SWITCHER_ORDERS: { value: SwitcherOrder; label: MessageKey }[] = [
@@ -182,7 +190,11 @@ export function Settings({
           <SegmentedControl
             label={t('settings.sidebar')}
             value={state.sidebarMode}
-            options={SIDEBAR_MODES.map(({ value, label }) => ({ value, label: t(label) }))}
+            options={SIDEBAR_MODES.map(({ value, label, icon: Glyph }) => ({
+              value,
+              label: t(label),
+              icon: <Glyph />,
+            }))}
             onChange={(mode) => void api.setSidebarMode(mode)}
           />
           <ShortcutField

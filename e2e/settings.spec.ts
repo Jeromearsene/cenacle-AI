@@ -45,7 +45,7 @@ test('closes on Escape and on an outside click', async ({ launch }) => {
 test('Tab stays inside the open panel', async ({ launch }) => {
   // Only the selected radio of each group is in the Tab order (roving tabindex), so with the
   // defaults that's: Language/System, Theme/System, Sidebar/Full, the Change button of each of
-  // the two shortcuts, and the close button, which comes first in the DOM. Opening focuses the
+  // the three shortcuts, and the close button, which comes first in the DOM. Opening focuses the
   // first setting directly, not the close button.
   const { sidebar } = await launch();
   const panel = await openSettings(sidebar);
@@ -63,6 +63,9 @@ test('Tab stays inside the open panel', async ({ launch }) => {
     .getByRole('button', { name: 'Change' });
   const changeLayout = panel
     .getByRole('group', { name: 'Shortcut to switch the layout' })
+    .getByRole('button', { name: 'Change' });
+  const changeSwitcher = panel
+    .getByRole('group', { name: 'Shortcut to switch accounts' })
     .getByRole('button', { name: 'Change' });
   const greeting = panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
   // The wake setting only exists where the Mac can be woken (macOS) and comes after the greeting,
@@ -86,6 +89,8 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   await sidebar.keyboard.press('Tab');
   await expect(changeLayout).toBeFocused();
   await sidebar.keyboard.press('Tab');
+  await expect(changeSwitcher).toBeFocused();
+  await sidebar.keyboard.press('Tab');
   await expect(greeting).toBeFocused();
   for (const stop of wakeStops) {
     await sidebar.keyboard.press('Tab');
@@ -106,6 +111,8 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   }
   await sidebar.keyboard.press('Shift+Tab');
   await expect(greeting).toBeFocused();
+  await sidebar.keyboard.press('Shift+Tab');
+  await expect(changeSwitcher).toBeFocused();
   await sidebar.keyboard.press('Shift+Tab');
   await expect(changeLayout).toBeFocused();
   await sidebar.keyboard.press('Shift+Tab');

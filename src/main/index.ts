@@ -63,12 +63,12 @@ import { activeFilter } from '../shared/provider-view';
 import { formatTime, type QuotaInfo } from '../shared/quota';
 import {
   acceleratorFromChord,
-  DEFAULT_SHORTCUTS,
+  acceleratorTaken,
+  defaultShortcut,
   formatAccelerator,
   isShortcutTarget,
   MAX_ACCOUNT_SHORTCUTS,
-  otherShortcutTarget,
-  reservedAccelerators,
+  reverseAccelerator,
   type ShortcutTarget,
 } from '../shared/shortcuts';
 import {
@@ -1071,6 +1071,7 @@ function publicState(): PublicState {
     sidebarMode: state.sidebarMode,
     sidebarShortcut: state.sidebarShortcut,
     layoutShortcut: state.layoutShortcut,
+    switcherShortcut: state.switcherShortcut,
     fullscreen: win && !win.isDestroyed() ? win.isFullScreen() : false,
     quotas: quota.snapshot(),
     sessions: quota.sessions(),
@@ -1256,11 +1257,16 @@ function cycleSidebarMode(): void {
   setSidebarMode(nextSidebarMode(state.sidebarMode));
 }
 
-const shortcutFor = (target: ShortcutTarget): string =>
-  target === 'layout' ? state.layoutShortcut : state.sidebarShortcut;
+/** The shortcuts as they are now, by target. */
+const currentShortcuts = (): Record<ShortcutTarget, string> => ({
+  sidebar: state.sidebarShortcut,
+  layout: state.layoutShortcut,
+  switcher: state.switcherShortcut,
+});
 
 function setShortcut(target: ShortcutTarget, accelerator: string): void {
   if (target === 'layout') state.layoutShortcut = accelerator;
+  else if (target === 'switcher') state.switcherShortcut = accelerator;
   else state.sidebarShortcut = accelerator;
   // The menu holds the accelerator, so it is rebuilt; the pages do not move.
   refresh({ relayout: false });
@@ -1283,11 +1289,11 @@ function setCapturingShortcut(target: ShortcutTarget, active: boolean): void {
   capturingShortcut = target;
 }
 
-/** Puts a shortcut back to its default, unless the other shortcut already uses that one. */
+/** Puts a shortcut back to its default, unless another shortcut already uses that one. */
 function resetShortcut(target: ShortcutTarget): void {
   if (capturingShortcut === target) capturingShortcut = null;
-  const accelerator = DEFAULT_SHORTCUTS[target];
-  if (accelerator === shortcutFor(otherShortcutTarget(target))) {
+  const accelerator = defaultShortcut(target, isMac);
+  if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac)) {
     sendShortcutCapture({
       target,
       status: 'taken',
@@ -1322,10 +1328,7 @@ function captureShortcut(input: Electron.Input): void {
   );
   if (!accelerator) {
     sendShortcutCapture({ target, status: 'invalid' });
-  } else if (
-    reservedAccelerators(isMac).has(accelerator) ||
-    accelerator === shortcutFor(otherShortcutTarget(target))
-  ) {
+  } else if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac)) {
     sendShortcutCapture({
       target,
       status: 'taken',
@@ -1844,10 +1847,17 @@ function buildMenu(): void {
         { type: 'separator' },
         ...accountItems,
         { type: 'separator' },
-        { label: t('menu.nextAccount'), accelerator: 'Ctrl+Tab', click: () => cycleAccount(1) },
         {
+          id: 'next-account',
+          label: t('menu.nextAccount'),
+          accelerator: state.switcherShortcut,
+          click: () => cycleAccount(1),
+        },
+        {
+          id: 'previous-account',
           label: t('menu.previousAccount'),
-          accelerator: 'Ctrl+Shift+Tab',
+          // A shortcut that already uses Shift has no way back: the item stays, without one.
+          accelerator: reverseAccelerator(state.switcherShortcut) ?? undefined,
           click: () => cycleAccount(-1),
         },
         { type: 'separator' },

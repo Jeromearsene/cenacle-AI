@@ -379,6 +379,7 @@ async function setGrid(session, texts) {
 
 async function setDarkTheme(session, texts) {
   const { sidebar, app } = session;
+  const count = (await visibleViews(app)).length;
   await sidebar.locator('#settings > button').click();
   const dialog = sidebar.locator('[role="dialog"]');
   await dialog
@@ -392,7 +393,12 @@ async function setDarkTheme(session, texts) {
     'dark theme'
   );
   // The service pages follow the system theme only on some platforms: dress the demo page itself.
-  for (const view of await visibleViews(app)) await runInView(app, view.index, 'window.__dark(true)');
+  // The service pages stay hidden while the Settings dialog is open: wait for them to come back.
+  const views = await waitUntil(async () => {
+    const list = await visibleViews(app);
+    return list.length >= count ? list : null;
+  }, 'the service pages are back');
+  for (const view of views) await runInView(app, view.index, 'window.__dark(true)');
   await sleep(500);
 }
 

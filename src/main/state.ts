@@ -16,7 +16,7 @@ import {
   shortcutsClash,
 } from '../shared/shortcuts';
 import { clampSidebarW, isSidebarMode, SIDEBAR_DEFAULT_W } from '../shared/sidebar';
-import { DEFAULT_SWITCHER_ORDER, isSwitcherOrder } from '../shared/switcher';
+import { DEFAULT_SWITCHER_ORDER, isSwitcherOrder, parseRecent } from '../shared/switcher';
 import {
   type Account,
   type AccountView,
@@ -75,6 +75,7 @@ export function defaultState(): PersistedState {
     layoutShortcut: defaultShortcut('layout', process.platform === 'darwin'),
     switcherShortcut: defaultShortcut('switcher', process.platform === 'darwin'),
     switcherOrder: DEFAULT_SWITCHER_ORDER,
+    recent: [],
     usage: {},
     greetingChats: {},
     scheduled: {},
@@ -245,6 +246,8 @@ export function parseState(raw: unknown): PersistedState {
     ...parseShortcuts(raw.sidebarShortcut, raw.layoutShortcut, raw.switcherShortcut),
     // state v1 to v6: no "switcherOrder" field, the accounts went round in the order of the list
     switcherOrder: isSwitcherOrder(raw.switcherOrder) ? raw.switcherOrder : DEFAULT_SWITCHER_ORDER,
+    // state v1 to v6: no "recent" field, no account was used before the launch
+    recent: parseRecent(raw.recent, new Set(accounts.map((a) => a.id))),
     // state v1 to v4: no "usage" field
     usage: parseUsage(raw.usage, accounts),
     // state v1 to v6: no "greetingChats" field

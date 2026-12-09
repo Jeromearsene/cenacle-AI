@@ -232,8 +232,6 @@ let settingsOpen = false;
 // The shortcut the Settings dialog waits for a new key combination for (null when none): every
 // key press is then taken by `captureShortcut` instead of the menu or the page.
 let capturingShortcut: ShortcutTarget | null = null;
-/** The accounts that were active, the most recent first (since the launch: it is not saved). */
-let recentIds: string[] = [];
 let saveTimer: NodeJS.Timeout | null = null;
 // Accounts that raised a notification nobody has looked at yet (see unread.ts).
 const unread = createUnread(onUnreadChange);
@@ -1129,8 +1127,8 @@ function refresh({ relayout = true, animate = false } = {}): void {
   syncGridState();
   // Every change of the active account goes through here, whatever started it (a click, a
   // shortcut, the focus coming back to a page, an account that was added).
-  if (findAccount(state.activeId) && recentIds[0] !== state.activeId) {
-    recentIds = touchRecent(recentIds, state.activeId);
+  if (findAccount(state.activeId) && state.recent[0] !== state.activeId) {
+    state.recent = touchRecent(state.recent, state.activeId);
   }
   // The saved filter must not outlive the accounts it was set for (one was removed).
   state.accountView.filter = activeFilter(state.accounts, state.accountView.filter);
@@ -1173,7 +1171,7 @@ function selectAccount(id: string): boolean {
 /** The accounts in the order the shortcut goes through them (see `SwitcherOrder`). */
 function switchSequence(): string[] {
   const ids = selectableIds();
-  return state.switcherOrder === 'recent' ? recentOrder(ids, recentIds, state.activeId) : ids;
+  return state.switcherOrder === 'recent' ? recentOrder(ids, state.recent, state.activeId) : ids;
 }
 
 /** Goes `step` accounts on (-1: back). In the recent order, 1 is the account used just before,

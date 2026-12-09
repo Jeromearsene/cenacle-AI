@@ -99,6 +99,8 @@ export function createSwitcher(host: SwitcherHost, { idleMs = IDLE_MS } = {}): S
       view = null;
       session.cancel();
       host.window()?.contentView.removeChildView(gone);
+      // Its page is of no use any more: let it go, as `release` does.
+      if (!gone.webContents.isDestroyed()) gone.webContents.close();
     });
     // The mouse may have given it the focus: the keys that end the switch must still be heard.
     track(wc);

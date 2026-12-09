@@ -132,6 +132,13 @@ const en = {
   'settings.switcherShortcut': 'Shortcut to switch accounts',
   'settings.switcherShortcutHint':
     'Each press goes to the next account; with Shift added, to the previous one.',
+  'settings.switcherOrder': 'Order when switching accounts',
+  'settings.switcherOrderRecent': 'Most recent first',
+  'settings.switcherOrderList': 'List and grid order',
+  'settings.switcherOrderRecentHint':
+    'Goes to the account used just before; a second press comes back. With Shift added, to the one used the longest ago.',
+  'settings.switcherOrderListHint':
+    'Goes through the accounts as in the sidebar, or in the grid from left to right and top to bottom.',
   'settings.wake': 'Wake the Mac (experimental)',
   'settings.wakeLabel': 'Wake the Mac from sleep at the end of a usage window',
   'settings.wakeHint':
@@ -172,6 +179,8 @@ const en = {
   'menu.newAccount': 'New account',
   'menu.nextAccount': 'Next account',
   'menu.previousAccount': 'Previous account',
+  'menu.recentAccount': 'Last used account',
+  'menu.oldestAccount': 'Least recently used account',
   'menu.reloadActive': 'Reload the active account',
   'menu.view': 'View',
   'menu.showSingle': 'Show a single account',
@@ -396,6 +405,13 @@ const fr: Record<MessageKey, string> = {
   'settings.switcherShortcut': 'Raccourci pour changer de compte',
   'settings.switcherShortcutHint':
     'Chaque appui passe au compte suivant ; avec Maj ajouté, au compte précédent.',
+  'settings.switcherOrder': 'Ordre au changement de compte',
+  'settings.switcherOrderRecent': 'Plus récent d’abord',
+  'settings.switcherOrderList': 'Ordre de la liste et de la grille',
+  'settings.switcherOrderRecentHint':
+    'Va au compte utilisé juste avant ; un second appui revient au point de départ. Avec Maj ajouté, va à celui utilisé le plus anciennement.',
+  'settings.switcherOrderListHint':
+    'Parcourt les comptes comme dans la barre latérale, ou dans la grille de gauche à droite et de haut en bas.',
   'settings.wake': 'Réveil du Mac (expérimental)',
   'settings.wakeLabel': 'Réveiller le Mac de veille à la fin d’une fenêtre d’utilisation',
   'settings.wakeHint':
@@ -434,6 +450,8 @@ const fr: Record<MessageKey, string> = {
   'menu.newAccount': 'Nouveau compte',
   'menu.nextAccount': 'Compte suivant',
   'menu.previousAccount': 'Compte précédent',
+  'menu.recentAccount': 'Dernier compte utilisé',
+  'menu.oldestAccount': 'Compte utilisé le plus anciennement',
   'menu.reloadActive': 'Recharger le compte actif',
   'menu.view': 'Affichage',
   'menu.showSingle': 'Afficher un seul compte',

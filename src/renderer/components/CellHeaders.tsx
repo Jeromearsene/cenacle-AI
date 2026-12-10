@@ -187,7 +187,7 @@ export function CellHeaders({
                   aria-label={t('relaunch.turnOff')}
                   aria-pressed="true"
                   data-testid="relaunch-toggle"
-                  class="relaunch flex h-5 flex-none cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-accent/10 px-1.5 text-[11px] font-medium text-accent [-webkit-app-region:no-drag] hover:bg-accent/20 focus-visible:outline-2 focus-visible:outline-accent"
+                  class="relaunch flex h-5 flex-none cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-accent/10 px-1.5 text-[11px] font-medium text-accent-ink [-webkit-app-region:no-drag] hover:bg-accent/20 focus-visible:outline-2 focus-visible:outline-accent"
                   onClick={(e) => {
                     e.stopPropagation();
                     void api.setAutoGreeting(acc.id, false);

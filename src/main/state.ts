@@ -31,6 +31,9 @@ import { parseProviderIcons } from './provider-icons';
 import { DEFAULT_PROVIDER, isProviderId, providerOf } from './providers';
 
 export const MAX_NAME = 40;
+/** A color an account can have: `#rrggbb`. */
+export const isAccountColor = (v: unknown): v is string =>
+  typeof v === 'string' && COLOR_RE.test(v);
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
 /** The grey that used to be the eighth default color, and the color that took its place. */
 const FORMER_GREY = '#8d8d8d';

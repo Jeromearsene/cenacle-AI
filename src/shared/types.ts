@@ -130,6 +130,8 @@ export interface PublicState {
   localeOverride: Locale | null;
   theme: Theme;
   providers: ProviderInfo[];
+  /** The colors an account can be given, in the order they are offered. */
+  palette: string[];
   accounts: Account[];
   activeId: string;
   /** Accounts that raised a notification nobody has looked at yet. */
@@ -193,6 +195,8 @@ export interface MultiApi {
   addAccount(providerId: string): Promise<string>;
   selectAccount(id: string): Promise<boolean>;
   renameAccount(id: string, name: string): Promise<boolean>;
+  /** Gives an account another color (`#rrggbb`). False when it cannot be done. */
+  setAccountColor(id: string, color: string): Promise<boolean>;
   /** Ticks or unticks the automatic greeting of an account. False when it cannot be done. */
   setAutoGreeting(id: string, enabled: boolean): Promise<boolean>;
   /**

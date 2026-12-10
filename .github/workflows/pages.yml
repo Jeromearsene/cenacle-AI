@@ -36,6 +36,10 @@ jobs:
       - uses: actions/configure-pages@v6
 
       # No dependency to install: the build is plain Node (one page per language).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
       - name: Build the site
         run: node scripts/site/build.mjs
 

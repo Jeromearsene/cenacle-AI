@@ -1520,7 +1520,12 @@ svg {
   border-radius: 10px;
   background: var(--dl-code);
   color: var(--dl-ink);
-  font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font:
+    13px / 1.7 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
   white-space: pre;
 }
 

@@ -50,7 +50,7 @@
     "test:scripts": "node --test scripts/homebrew/update-cask.test.mjs",
     "screenshots": "electron-vite build && node scripts/screenshots/screenshots.mjs",
     "postinstall": "node node_modules/electron/install.js",
-    "lint": "biome check . --diagnostic-level=error",
+    "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "check": "yarn lint && yarn typecheck",

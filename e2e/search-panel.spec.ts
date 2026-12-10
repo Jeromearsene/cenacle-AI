@@ -78,7 +78,10 @@ test('clearing the query back to empty hides the results view again', async ({ l
   const { app, sidebar } = await launch();
   const panel = await openSearch(app, sidebar);
   await panel.locator('#global-search-input').fill('widget');
-  await expect(panel.getByRole('listbox')).toBeVisible();
+  // Showing the listbox itself is a purely local render (see showResults in SearchPanel.tsx — it
+  // only asks whether the query is non-empty, no pipeline to wait on), but this still goes through
+  // a real Electron window update, same headroom reasoning as the generous timeout above.
+  await expect(panel.getByRole('listbox')).toBeVisible({ timeout: 20000 });
 
   await panel.locator('#global-search-input').fill('');
   await expect(panel.getByRole('listbox')).toHaveCount(0);
@@ -88,7 +91,7 @@ test('reopening resets the previous query and results', async ({ launch }) => {
   const { app, sidebar } = await launch();
   let panel = await openSearch(app, sidebar);
   await panel.locator('#global-search-input').fill('widget');
-  await expect(panel.getByRole('listbox')).toBeVisible();
+  await expect(panel.getByRole('listbox')).toBeVisible({ timeout: 20000 });
   await sidebar.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 

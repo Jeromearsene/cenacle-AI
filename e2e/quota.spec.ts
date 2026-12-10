@@ -731,7 +731,7 @@ test('the limit stays when the banner disappears, and the column header shows it
   await expect(sidebar.locator('.cell-head .quota-pill')).toContainText('back');
 });
 
-test('in the grid, the line under the focused header gives way to the usage bar', async ({
+test('in the grid, the usage bar runs along the bottom of the focused header, under its ribbon', async ({
   launch,
   service,
 }) => {
@@ -740,15 +740,15 @@ test('in the grid, the line under the focused header gives way to the usage bar'
   await sidebar.getByRole('radio', { name: 'Grid' }).click();
   const head = sidebar.locator('.cell-head');
 
-  // no bar: the focused cell has its line (an inset shadow)
+  // no bar: the focused cell has its ribbon along the top edge (an inset shadow)
   await expect(head).toHaveCount(1);
-  await expect(head).toHaveCSS('box-shadow', /inset/);
+  await expect(head).toHaveCSS('box-shadow', /0px 3px 0px 0px inset/);
 
-  // a bar: no line, and the bar is back along the bottom edge of the header, 3 px tall
+  // a bar: the ribbon stays, and the bar runs along the bottom edge of the header, 3 px tall
   await evalIn(app, id as number, showBanner(`You are out of free messages until ${clockIn(2)}.`));
   const bar = head.locator('.quota-bar');
   await expect(bar).toBeVisible();
-  await expect(head).toHaveCSS('box-shadow', 'none');
+  await expect(head).toHaveCSS('box-shadow', /0px 3px 0px 0px inset/);
   const geometry = async () => {
     const h = (await head.boundingBox()) as { y: number; height: number };
     const b = (await bar.boundingBox()) as { y: number; height: number };

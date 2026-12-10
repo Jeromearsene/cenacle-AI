@@ -63,16 +63,9 @@ function writeStored(key, value) {
   }
 }
 
+// The page is served once per language (see scripts/site/build.mjs): its lang attribute says which.
 function detectLang() {
-  const saved = readStored(LANG_KEY);
-  if (saved === 'fr' || saved === 'en') return saved;
-  const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
-  for (const language of languages) {
-    const code = String(language).toLowerCase();
-    if (code.startsWith('fr')) return 'fr';
-    if (code.startsWith('en')) return 'en';
-  }
-  return 'en';
+  return root.lang === 'fr' ? 'fr' : 'en';
 }
 
 function detectOs() {
@@ -103,9 +96,6 @@ function formatNumber(n) {
 
 function applyTexts() {
   root.lang = state.lang;
-  document.title = text('titleTag');
-  document.querySelector('meta[name="description"]')?.setAttribute('content', text('metaDesc'));
-
   for (const el of $$('[data-i18n]')) el.textContent = text(el.dataset.i18n);
   for (const el of $$('[data-i18n-alt]')) el.setAttribute('alt', text(el.dataset.i18nAlt));
   for (const el of $$('[data-i18n-label]')) {
@@ -116,14 +106,38 @@ function applyTexts() {
   }
 }
 
-function shotSource(name) {
+// Images are WebP, in two widths (name.webp is 2560 px wide, name-1280.webp half of it).
+const SHOT_SIZES = '(min-width: 1000px) 900px, 100vw';
+
+function imageUrl(file) {
+  return new URL(`assets/${file}`, import.meta.url).href;
+}
+
+function shotName(name, dark = isDark()) {
   const prefix = state.lang === 'fr' ? 'fr-' : '';
-  if (name === 'grid') return `assets/${prefix}grid${isDark() ? '-dark' : ''}.png`;
-  return `assets/${prefix}${name}.png`;
+  return `${prefix}${name === 'grid' && dark ? 'grid-dark' : name}`;
+}
+
+function shotSource(name) {
+  return imageUrl(`${shotName(name)}.webp`);
+}
+
+function shotSrcset(name) {
+  return `${imageUrl(`${shotName(name)}-1280.webp`)} 1280w, ${shotSource(name)} 2560w`;
 }
 
 function applyShots() {
-  for (const img of $$('[data-shot]')) img.setAttribute('src', shotSource(img.dataset.shot));
+  // The hero picture follows the system theme by itself (the dark source), so the right image is
+  // the only one downloaded. A theme picked with the buttons overrides it.
+  const hero = $('[data-shot-dark]');
+  if (hero) {
+    hero.media =
+      state.themeMode === 'auto'
+        ? '(prefers-color-scheme: dark)'
+        : isDark()
+          ? 'all'
+          : 'not all';
+  }
   applySlide();
 }
 
@@ -131,9 +145,6 @@ function applyShots() {
 
 function applyTools() {
   $('#lang-switch').setAttribute('aria-label', text('langLabel'));
-  for (const button of $$('[data-lang]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.lang === state.lang));
-  }
   $('#theme-switch').setAttribute('aria-label', text('themeLabel'));
   const labels = { auto: 'themeAuto', light: 'themeLight', dark: 'themeDark' };
   for (const button of $$('[data-theme-mode]')) {
@@ -320,6 +331,8 @@ function applySlide() {
   const slide = SLIDES[state.slide];
   const img = $('#carousel-img');
   img.setAttribute('src', shotSource(slide.shot));
+  img.setAttribute('srcset', shotSrcset(slide.shot));
+  img.setAttribute('sizes', SHOT_SIZES);
   img.setAttribute('alt', text(slide.alt));
   $('#shots-panel').setAttribute('aria-labelledby', `tab-${state.slide}`);
 
@@ -489,12 +502,6 @@ function applyTheme() {
   applyShots();
 }
 
-function setLang(lang) {
-  state.lang = lang;
-  writeStored(LANG_KEY, lang);
-  render();
-}
-
 function setThemeMode(mode) {
   state.themeMode = mode;
   writeStored(THEME_KEY, mode);
@@ -506,8 +513,15 @@ function init() {
   const savedTheme = readStored(THEME_KEY);
   state.themeMode = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'auto';
 
-  for (const button of $$('[data-lang]')) {
-    button.addEventListener('click', () => setLang(button.dataset.lang ?? 'en'));
+  // A language link opens the page of that language; the choice is kept for the next visit.
+  for (const link of $$('[data-lang]')) {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      writeStored(LANG_KEY, link.dataset.lang ?? 'en');
+      const target = new URL(link.href);
+      target.hash = location.hash;
+      location.assign(target);
+    });
   }
   for (const button of $$('[data-theme-mode]')) {
     button.addEventListener('click', () => setThemeMode(button.dataset.themeMode ?? 'auto'));
@@ -521,7 +535,6 @@ function init() {
   initCarousel();
   applyTheme();
   render();
-  root.classList.add('ready');
 
   fetchCached(RELEASE_CACHE_KEY, `https://api.github.com/repos/${REPO}/releases/latest`).then(
     (release) => {

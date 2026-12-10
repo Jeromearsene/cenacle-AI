@@ -3,24 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- seo:start -->
     <title>Cénacle: all your AI assistants in a single window</title>
-    <meta
-      name="description"
-      content="Use several Claude, ChatGPT, Gemini and Perplexity accounts in a single window, each with its own isolated session. Free, unofficial, for macOS, Windows and Linux."
-    />
-    <link rel="canonical" href="https://jeromearsene.github.io/cenacle-AI/" />
-    <link rel="icon" type="image/png" href="assets/icon.png" />
-    <link rel="apple-touch-icon" href="assets/icon.png" />
+    <!-- seo:end -->
     <meta name="color-scheme" content="light dark" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Cénacle" />
-    <meta
-      property="og:description"
-      content="All your AI assistants, side by side, in a single window."
-    />
-    <meta property="og:url" content="https://jeromearsene.github.io/cenacle-AI/" />
-    <meta property="og:image" content="https://jeromearsene.github.io/cenacle-AI/assets/grid.png" />
-    <meta name="twitter:card" content="summary_large_image" />
     <script>
       // Sets the theme before the first paint, to avoid a flash. main.js takes over afterwards.
       (() => {
@@ -73,21 +59,17 @@
             <span data-stars-text>GitHub</span>
           </a>
           <fieldset class="seg" id="lang-switch" aria-label="Language" data-i18n-label="langLabel">
-            <button type="button" lang="en" data-lang="en" aria-pressed="false" title="English">
-              EN
-            </button>
-            <button type="button" lang="fr" data-lang="fr" aria-pressed="false" title="Français">
-              FR
-            </button>
+            <a href="./" lang="en" hreflang="en" data-lang="en" title="English">EN</a>
+            <a href="fr/" lang="fr" hreflang="fr" data-lang="fr" title="Français">FR</a>
           </fieldset>
           <fieldset class="seg" id="theme-switch" aria-label="Theme" data-i18n-label="themeLabel">
-            <button type="button" data-theme-mode="auto" aria-pressed="true" aria-label="Automatic">
+            <button type="button" data-theme-mode="auto" aria-pressed="true" aria-label="Automatic" data-i18n-label="themeAuto">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="2" y="4" width="20" height="13" rx="2" />
                 <path d="M8 21h8M12 17v4" />
               </svg>
             </button>
-            <button type="button" data-theme-mode="light" aria-pressed="false" aria-label="Light">
+            <button type="button" data-theme-mode="light" aria-pressed="false" aria-label="Light" data-i18n-label="themeLight">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="4" />
                 <path
@@ -95,7 +77,7 @@
                 />
               </svg>
             </button>
-            <button type="button" data-theme-mode="dark" aria-pressed="false" aria-label="Dark">
+            <button type="button" data-theme-mode="dark" aria-pressed="false" aria-label="Dark" data-i18n-label="themeDark">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
               </svg>
@@ -146,14 +128,24 @@
 
           <figure class="hero-shot">
             <div class="window">
-              <img
-                data-shot="grid"
-                src="assets/grid.png"
-                width="2560"
-                height="1600"
-                alt="Cénacle with three accounts side by side in grid mode: Claude, ChatGPT and Gemini"
-                data-i18n-alt="previewAlt"
-              />
+              <picture>
+                <source
+                  data-shot-dark
+                  media="(prefers-color-scheme: dark)"
+                  srcset="assets/grid-dark-1280.webp 1280w, assets/grid-dark.webp 2560w"
+                  sizes="(min-width: 1000px) 1100px, 100vw"
+                />
+                <img
+                  src="assets/grid.webp"
+                  srcset="assets/grid-1280.webp 1280w, assets/grid.webp 2560w"
+                  sizes="(min-width: 1000px) 1100px, 100vw"
+                  width="2560"
+                  height="1600"
+                  fetchpriority="high"
+                  alt="Cénacle with three accounts side by side in grid mode: Claude, ChatGPT and Gemini"
+                  data-i18n-alt="previewAlt"
+                />
+              </picture>
               <span class="pin" style="left: 22%; top: 25%" aria-hidden="true">1</span>
               <span class="pin" style="left: 47.3%; top: 7%" aria-hidden="true">2</span>
               <span class="pin" style="left: 76.3%; top: 7%" aria-hidden="true">3</span>
@@ -255,7 +247,9 @@
             <figure class="carousel-view" id="shots-panel" role="tabpanel" aria-labelledby="tab-0">
               <img
                 id="carousel-img"
-                src="assets/grid-drag.png"
+                src="assets/grid-drag.webp"
+                srcset="assets/grid-drag-1280.webp 1280w, assets/grid-drag.webp 2560w"
+                sizes="(min-width: 1000px) 900px, 100vw"
                 width="2560"
                 height="1600"
                 loading="lazy"

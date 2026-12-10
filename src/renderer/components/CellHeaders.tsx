@@ -1,3 +1,4 @@
+import { focusRing } from '../../shared/focus-ring';
 import { FOCUS_FRAME } from '../../shared/grid';
 import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
@@ -57,10 +58,11 @@ export function CellHeaders({
   // The frame around the focused cell: with a single cell there is no other to tell it from.
   const focused = editable ? state.rects.find((r) => r.id === state.activeId) : undefined;
   const frameColor = focused ? state.accounts.find((a) => a.id === focused.id)?.color : undefined;
+  const ring = frameColor ? focusRing(frameColor) : undefined;
   const switching = useRecentChange(state.activeId, FOCUS_SWITCH_MS);
   return (
     <div class="pointer-events-none absolute inset-0">
-      {focused && frameColor && (
+      {focused && ring && (
         // One element for the whole grid: when the focus moves, it slides to the next cell.
         // It is drawn just outside the cell (an outline), in the margin the grid keeps free.
         <div
@@ -72,7 +74,8 @@ export function CellHeaders({
             width: `${focused.width}px`,
             height: `${focused.height}px`,
             outlineWidth: `${FOCUS_FRAME}px`,
-            outlineColor: frameColor,
+            '--ring-light': ring.light,
+            '--ring-dark': ring.dark,
           }}
         />
       )}
@@ -83,10 +86,6 @@ export function CellHeaders({
         const quota = state.quotas[acc.id];
         // The exact time from the page wins over the deduced one.
         const session = quota ? undefined : state.sessions[acc.id];
-        // The line under the header of the focused cell and the usage bar share the same edge and
-        // blur into each other. With a bar, the frame, the tint and the bold name are enough: the
-        // line goes, and the bar keeps its usual place.
-        const focusLine = current && !quota && !session;
         // On macOS the top row of headers is the title bar: it moves the window, so only the grip
         // starts a drag there. Everywhere else the whole header does. In grid mode the top row
         // starts below the margin kept for the frame, hence `<=`.
@@ -100,7 +99,7 @@ export function CellHeaders({
         return (
           <div
             key={r.id}
-            class={`cell-head pointer-events-auto absolute flex items-center gap-2 border-b border-line bg-bg pr-2 pl-3 ${windowDrag} ${current ? 'active' : ''} ${headerDrag ? 'cursor-grab' : ''}`}
+            class={`cell-head pointer-events-auto absolute flex items-center gap-2 border-b border-line pr-2 pl-3 ${windowDrag} ${current ? 'active' : ''} ${headerDrag ? 'cursor-grab' : ''}`}
             onPointerDown={(e) => {
               if (headerDrag && !(e.target as Element).closest('button')) onDragStart(acc.id, e);
             }}
@@ -116,10 +115,7 @@ export function CellHeaders({
               top: `${r.y}px`,
               width: `${r.width}px`,
               height: `${r.headerH}px`,
-              boxShadow: focusLine ? `inset 0 -2px 0 ${acc.color}` : undefined,
-              backgroundColor: current
-                ? `color-mix(in srgb, ${acc.color} 8%, var(--color-bg))`
-                : undefined,
+              '--account': acc.color,
               paddingLeft: windowButtons ? '84px' : undefined,
             }}
           >
@@ -133,7 +129,7 @@ export function CellHeaders({
                 type="button"
                 title={t('sidebar.toFull')}
                 aria-label={t('sidebar.toFull')}
-                class="sidebar-mode grid size-[22px] flex-none cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-muted [-webkit-app-region:no-drag] hover:bg-active hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+                class="sidebar-mode grid size-[22px] flex-none cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-[color:var(--icon-ink)] [-webkit-app-region:no-drag] hover:bg-active hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
                 onClick={() => void api.cycleSidebarMode()}
               >
                 <SidebarIcon />
@@ -144,14 +140,14 @@ export function CellHeaders({
                 type="button"
                 title={t('cell.move')}
                 aria-label={t('cell.move')}
-                class="grip -ml-1.5 grid size-[22px] flex-none cursor-grab place-items-center rounded-[5px] border-0 bg-transparent p-0 text-muted [-webkit-app-region:no-drag] hover:bg-active hover:text-ink"
+                class="grip -ml-1.5 grid size-[22px] flex-none cursor-grab place-items-center rounded-[5px] border-0 bg-transparent p-0 text-[color:var(--icon-ink)] [-webkit-app-region:no-drag] hover:bg-active hover:text-ink"
                 onPointerDown={(e) => onDragStart(acc.id, e)}
               >
                 <GripIcon />
               </button>
             )}
             <span
-              class="dot size-[9px] flex-none rounded-full"
+              class="dot size-[11px] flex-none rounded-full"
               style={{ backgroundColor: acc.color }}
             />
             <span class={`name min-w-0 flex-1 truncate ${current ? 'font-bold' : 'font-medium'}`}>
@@ -173,11 +169,11 @@ export function CellHeaders({
                 <SessionAt session={session} now={now} t={t} locale={state.locale} withLeft />
               </span>
             ) : shortcutOf(acc.id) ? (
-              <kbd class="shortcut flex-none rounded-full border border-line bg-panel px-2 font-sans text-[11px] font-medium text-muted">
+              <kbd class="shortcut flex-none rounded-full border border-line bg-panel px-2 font-sans text-[11px] font-medium text-[color:var(--icon-ink)]">
                 {shortcutOf(acc.id)}
               </kbd>
             ) : (
-              <span class="tag flex-none text-[11px] text-muted">
+              <span class="tag flex-none text-[11px] text-[color:var(--icon-ink)]">
                 {providerLabel(acc.provider)}
               </span>
             )}

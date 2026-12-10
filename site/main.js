@@ -130,12 +130,18 @@ function applyShots() {
 // ---------------------------------------------------------------- header
 
 function applyTools() {
-  $('#lang-switch').setAttribute('aria-label', text('langSwitch'));
-  const theme = $('#theme-switch');
-  theme.dataset.mode = state.themeMode;
-  const key = { auto: 'themeAuto', light: 'themeLight', dark: 'themeDark' }[state.themeMode];
-  theme.setAttribute('aria-label', text(key));
-  theme.setAttribute('title', text(key));
+  $('#lang-switch').setAttribute('aria-label', text('langLabel'));
+  for (const button of $$('[data-lang]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.lang === state.lang));
+  }
+  $('#theme-switch').setAttribute('aria-label', text('themeLabel'));
+  const labels = { auto: 'themeAuto', light: 'themeLight', dark: 'themeDark' };
+  for (const button of $$('[data-theme-mode]')) {
+    const mode = button.dataset.themeMode;
+    button.setAttribute('aria-pressed', String(mode === state.themeMode));
+    button.setAttribute('aria-label', text(labels[mode]));
+    button.setAttribute('title', text(labels[mode]));
+  }
 }
 
 function applyStars() {
@@ -391,8 +397,10 @@ function initCarousel() {
     carouselState.hover = false;
     applyPaused();
   });
-  carousel.addEventListener('focusin', () => {
-    carouselState.focus = true;
+  // Only keyboard focus pauses: a button focused by a click (or given back the focus when the
+  // lightbox closes) must not freeze the slideshow.
+  carousel.addEventListener('focusin', (event) => {
+    carouselState.focus = event.target instanceof Element && event.target.matches(':focus-visible');
     applyPaused();
   });
   carousel.addEventListener('focusout', () => {
@@ -498,11 +506,12 @@ function init() {
   const savedTheme = readStored(THEME_KEY);
   state.themeMode = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'auto';
 
-  $('#lang-switch').addEventListener('click', () => setLang(state.lang === 'fr' ? 'en' : 'fr'));
-  $('#theme-switch').addEventListener('click', () => {
-    const order = ['auto', 'light', 'dark'];
-    setThemeMode(order[(order.indexOf(state.themeMode) + 1) % order.length]);
-  });
+  for (const button of $$('[data-lang]')) {
+    button.addEventListener('click', () => setLang(button.dataset.lang ?? 'en'));
+  }
+  for (const button of $$('[data-theme-mode]')) {
+    button.addEventListener('click', () => setThemeMode(button.dataset.themeMode ?? 'auto'));
+  }
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if (state.themeMode === 'auto') applyTheme();
   });

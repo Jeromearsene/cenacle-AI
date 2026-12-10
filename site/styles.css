@@ -269,8 +269,7 @@ svg {
   gap: 8px;
 }
 
-.stars,
-.tool {
+.stars {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -290,8 +289,7 @@ svg {
   background: var(--panel);
 }
 
-.stars:hover,
-.tool:hover {
+.stars:hover {
   color: var(--ink);
   border-color: var(--dash);
 }
@@ -301,30 +299,46 @@ svg {
   height: 18px;
 }
 
-.tool-icon {
-  width: 44px;
-  padding: 0;
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
 }
 
-.tool-icon svg {
-  width: 20px;
-  height: 20px;
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.seg button:hover {
+  color: var(--ink);
+}
+
+.seg button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.seg svg {
+  width: 18px;
+  height: 18px;
   stroke-width: 1.9;
-}
-
-.tool-icon .i-light,
-.tool-icon .i-dark {
-  display: none;
-}
-
-#theme-switch[data-mode="light"] .i-auto,
-#theme-switch[data-mode="dark"] .i-auto {
-  display: none;
-}
-
-#theme-switch[data-mode="light"] .i-light,
-#theme-switch[data-mode="dark"] .i-dark {
-  display: block;
 }
 
 /* Hero */

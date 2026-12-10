@@ -27,7 +27,7 @@ Sur macOS, ⌘ est la touche Commande ; sous Windows et Linux, utilise Ctrl à l
 | Raccourci               | Action                                            |
 | ----------------------- | ------------------------------------------------- |
 | ⌘1 … ⌘9 / Ctrl+1 … 9    | Aller au compte n                                 |
-| Ctrl+Tab / Ctrl+Maj+Tab | Compte suivant / précédent                        |
+| Ctrl+Tab / Ctrl+Maj+Tab | Changer de compte (modifiable)                    |
 | ⌘Maj+L / Ctrl+Maj+L     | Basculer un seul / grille (modifiable)            |
 | ⌘Maj+B / Ctrl+Maj+B     | Changer le mode de la barre latérale (modifiable) |
 | ⌘R / Ctrl+R             | Recharger le compte actif                         |
@@ -37,6 +37,17 @@ Sur macOS, ⌘ est la touche Commande ; sous Windows et Linux, utilise Ctrl à l
 | ⌘, / Ctrl+,             | Ouvrir les paramètres                             |
 
 Nouveau compte : menu Comptes → Nouveau compte, ou bouton de la barre latérale.
+
+Le raccourci pour changer de compte (**Ctrl+Tab** par défaut) va au compte utilisé juste avant ; un second appui revient, et avec Maj ajouté il va à celui utilisé le plus anciennement. Dans **⚙ Paramètres → Ordre au changement de compte**, tu peux lui faire suivre à la place l'ordre de la barre latérale (dans la grille : de gauche à droite et de haut en bas), où Maj va au compte précédent. Tu peux changer le raccourci dans **⚙ Paramètres → Raccourci pour changer de compte** (clique sur **Modifier**, puis tape la nouvelle combinaison ; une combinaison déjà utilisée par l'application, ou par un autre raccourci modifiable, est refusée) ou rétablir celui par défaut. Une combinaison qui contient déjà Maj n'a pas de retour en arrière.
+
+**Maintiens les touches du raccourci** (Ctrl pour celui par défaut) un instant : un panneau affiche tous les comptes vers lesquels tu peux aller, avec leur nom, leur numéro de raccourci, une marque sur celui qui est à l’écran, sur ceux qui ont atteint (ou presque) leur limite d’usage, et sur ceux qui ont une notification que personne n’a regardée. Dans la grille, la case où mènerait le changement est entourée de la couleur de son compte, et le reste de la fenêtre est assombri. Tant que les touches sont maintenues :
+
+- appuie à nouveau sur le raccourci (ou sur **→**) pour sélectionner le compte suivant, avec Maj (ou **←**) le précédent, et sur **↑** / **↓** pour passer à la rangée du dessus ou du dessous quand les comptes tiennent sur plusieurs rangées ;
+- **relâche** les touches, ou appuie sur **Entrée**, pour aller au compte sélectionné ;
+- appuie sur **Échap**, ou clique à côté du panneau, pour rester où tu es ;
+- ou clique sur un compte du panneau pour y aller.
+
+Un appui rapide, sans maintenir les touches, va directement au compte sans afficher le panneau, tout comme un raccourci qui n’a aucune touche à maintenir (une touche de fonction, par exemple). Les autres raccourcis de l’app (⌘1…⌘9, Paramètres…) ne font rien tant que les touches sont maintenues. Le panneau se ferme si la fenêtre perd le focus, et il est recréé, un instant plus tard, quand un changement survient après quelques minutes sans usage. Dans la grille, seuls les comptes qui s’y trouvent sont listés.
 
 ## Limites d'utilisation (Claude)
 

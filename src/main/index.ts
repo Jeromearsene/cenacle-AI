@@ -64,12 +64,12 @@ import { formatTime, type QuotaInfo } from '../shared/quota';
 import type { SearchResultEvent, SearchTarget } from '../shared/search';
 import {
   acceleratorFromChord,
-  DEFAULT_SHORTCUTS,
+  acceleratorTaken,
+  defaultShortcut,
   formatAccelerator,
   isShortcutTarget,
   MAX_ACCOUNT_SHORTCUTS,
-  otherShortcutTarget,
-  reservedAccelerators,
+  reverseAccelerator,
   type ShortcutTarget,
 } from '../shared/shortcuts';
 import {
@@ -80,6 +80,7 @@ import {
   type SidebarMode,
   sidebarWidthFor,
 } from '../shared/sidebar';
+import { isSwitcherOrder, recentOrder, stepAccount, touchRecent } from '../shared/switcher';
 import {
   type Account,
   isTheme,
@@ -99,7 +100,9 @@ import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
 import { attachContextMenu } from './context-menu';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
 import { closeHiddenPages, createHiddenPage } from './hidden-window';
+import type { KeyInput } from './key-input';
 import { OAUTH_PATH, restorableUrl } from './last-url';
+import { ignoreShortcutsWhile } from './menu-guard';
 import {
   formatReport,
   parseWebOutcome,
@@ -129,8 +132,9 @@ import { formatDiagnosisReport, runSearchDiagnosis } from './search-diagnose';
 import { DRIVERS, openReplay, searchAccount } from './search-drive';
 import { countRecognized, createRequestLog, formatRequests, type RequestLog } from './send-capture';
 import { watchSentMessages } from './sent-message';
-import { createShortcutHint, type KeyInput, shortcutModifierFor } from './shortcut-hint';
+import { createShortcutHint, shortcutModifierFor } from './shortcut-hint';
 import { MAX_NAME, makeAccount, readState, writeStateFile } from './state';
+import { createSwitcher } from './switcher-view';
 import { createUnread } from './unread';
 import { checkForUpdates } from './updater';
 import {
@@ -698,9 +702,29 @@ const shortcutHint = createShortcutHint({
 });
 
 function trackShortcutHint(wc: WebContents): void {
-  wc.on('before-input-event', (_event, input: KeyInput) => shortcutHint.handleInput(input));
+  wc.on('before-input-event', (_event, input) => shortcutHint.handleInput(input));
   wc.on('blur', () => shortcutHint.reset());
+  switcher.track(wc);
 }
+
+// ------------------------------------------------------------------ account switcher
+
+// Holding the shortcut to the next account shows the panel of the accounts (switcher-view.ts).
+const switcher = createSwitcher(
+  {
+    window: () => win,
+    isMac,
+    shortcut: () => state.switcherShortcut,
+    publicState: () => publicState(),
+    blocked: () => settingsOpen || !!capturingShortcut || dragging,
+    sequence: () => switchSequence(),
+    activeId: () => state.activeId,
+    goTo: (id) => void selectAccount(id),
+    focusActive: () => activeContents()?.focus(),
+  },
+  // (a test does not wait minutes for the panel's page to go)
+  { idleMs: Number(process.env.CENACLE_TEST_SWITCHER_IDLE_MS) || undefined }
+);
 
 // Icons already looked at, by service: the page announces its icon again on each navigation.
 const iconsSeen = new Map<string, string>();
@@ -1087,6 +1111,8 @@ function publicState(): PublicState {
     sidebarMode: state.sidebarMode,
     sidebarShortcut: state.sidebarShortcut,
     layoutShortcut: state.layoutShortcut,
+    switcherShortcut: state.switcherShortcut,
+    switcherOrder: state.switcherOrder,
     fullscreen: win && !win.isDestroyed() ? win.isFullScreen() : false,
     quotas: quota.snapshot(),
     sessions: quota.sessions(),
@@ -1106,11 +1132,21 @@ function publicState(): PublicState {
 }
 
 function notify(): void {
-  if (win && !win.isDestroyed()) win.webContents.send('state', publicState());
+  if (!win || win.isDestroyed()) return;
+  const published = publicState();
+  win.webContents.send('state', published);
+  // The switcher panel shows the accounts as they are while it is open (a hidden one is brought
+  // up to date when it appears).
+  switcher.notify(published);
 }
 
 function refresh({ relayout = true, animate = false } = {}): void {
   syncGridState();
+  // Every change of the active account goes through here, whatever started it (a click, a
+  // shortcut, the focus coming back to a page, an account that was added).
+  if (findAccount(state.activeId) && state.recent[0] !== state.activeId) {
+    state.recent = touchRecent(state.recent, state.activeId);
+  }
   // The saved filter must not outlive the accounts it was set for (one was removed).
   state.accountView.filter = activeFilter(state.accounts, state.accountView.filter);
   if (relayout) applyLayout({ animate });
@@ -1159,11 +1195,24 @@ function revealAccount(id: string): boolean {
   return selectAccount(id);
 }
 
-function cycleAccount(step: number): void {
+/** The accounts in the order the shortcut goes through them (see `SwitcherOrder`). */
+function switchSequence(): string[] {
   const ids = selectableIds();
-  const n = ids.length;
-  const next = ids[(ids.indexOf(state.activeId) + step + n) % n];
+  return state.switcherOrder === 'recent' ? recentOrder(ids, state.recent, state.activeId) : ids;
+}
+
+/** Goes `step` accounts on (-1: back). In the recent order, 1 is the account used just before,
+ * and -1 the one that was used the longest ago. */
+function cycleAccount(step: number): void {
+  const next = stepAccount(switchSequence(), state.activeId, step);
   if (next) selectAccount(next);
+}
+
+function setSwitcherOrder(order: unknown): void {
+  if (!isSwitcherOrder(order) || order === state.switcherOrder) return;
+  state.switcherOrder = order;
+  // The menu words the shortcut after the order; the pages do not move.
+  refresh({ relayout: false });
 }
 
 /** Puts an account just before (or after) another one. The shortcuts and the menu follow the new
@@ -1282,11 +1331,16 @@ function cycleSidebarMode(): void {
   setSidebarMode(nextSidebarMode(state.sidebarMode));
 }
 
-const shortcutFor = (target: ShortcutTarget): string =>
-  target === 'layout' ? state.layoutShortcut : state.sidebarShortcut;
+/** The shortcuts as they are now, by target. */
+const currentShortcuts = (): Record<ShortcutTarget, string> => ({
+  sidebar: state.sidebarShortcut,
+  layout: state.layoutShortcut,
+  switcher: state.switcherShortcut,
+});
 
 function setShortcut(target: ShortcutTarget, accelerator: string): void {
   if (target === 'layout') state.layoutShortcut = accelerator;
+  else if (target === 'switcher') state.switcherShortcut = accelerator;
   else state.sidebarShortcut = accelerator;
   // The menu holds the accelerator, so it is rebuilt; the pages do not move.
   refresh({ relayout: false });
@@ -1309,11 +1363,11 @@ function setCapturingShortcut(target: ShortcutTarget, active: boolean): void {
   capturingShortcut = target;
 }
 
-/** Puts a shortcut back to its default, unless the other shortcut already uses that one. */
+/** Puts a shortcut back to its default, unless another shortcut already uses that one. */
 function resetShortcut(target: ShortcutTarget): void {
   if (capturingShortcut === target) capturingShortcut = null;
-  const accelerator = DEFAULT_SHORTCUTS[target];
-  if (accelerator === shortcutFor(otherShortcutTarget(target))) {
+  const accelerator = defaultShortcut(target, isMac);
+  if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac)) {
     sendShortcutCapture({
       target,
       status: 'taken',
@@ -1327,7 +1381,7 @@ function resetShortcut(target: ShortcutTarget): void {
 const MODIFIER_ONLY_CODE = /^(Control|Shift|Alt|Meta|OS)(Left|Right)$/;
 
 /** A key press while the Settings dialog captures a shortcut (`capturingShortcut`). */
-function captureShortcut(input: Electron.Input): void {
+function captureShortcut(input: KeyInput): void {
   const target = capturingShortcut;
   if (!target || input.isAutoRepeat || MODIFIER_ONLY_CODE.test(input.code)) return;
   const bare = !input.control && !input.meta && !input.alt && !input.shift;
@@ -1348,10 +1402,7 @@ function captureShortcut(input: Electron.Input): void {
   );
   if (!accelerator) {
     sendShortcutCapture({ target, status: 'invalid' });
-  } else if (
-    reservedAccelerators(isMac).has(accelerator) ||
-    accelerator === shortcutFor(otherShortcutTarget(target))
-  ) {
+  } else if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac)) {
     sendShortcutCapture({
       target,
       status: 'taken',
@@ -1892,7 +1943,11 @@ function handle(channel: string, fn: (...args: unknown[]) => unknown): void {
   });
 }
 
-handle('state:get', () => {
+// The switcher panel is a page of its own: it reads the state like the interface does.
+ipcMain.handle('state:get', (event) => {
+  if (!win || (event.sender !== win.webContents && !switcher.owns(event.sender))) {
+    throw new Error('IPC rejected');
+  }
   applyLayout();
   return publicState();
 });
@@ -1951,6 +2006,7 @@ handle('settings:setTheme', (pref) => setTheme(pref));
 handle('settings:setOpen', (open) => setSettingsOpen(open === true));
 handle('sidebar:setMode', (mode) => setSidebarMode(mode));
 handle('sidebar:cycle', () => cycleSidebarMode());
+handle('switcher:setOrder', (order) => setSwitcherOrder(order));
 handle('settings:captureShortcut', (target, active) => {
   if (isShortcutTarget(target)) setCapturingShortcut(target, active === true);
 });
@@ -2041,11 +2097,25 @@ function buildMenu(): void {
         { type: 'separator' },
         ...accountItems,
         { type: 'separator' },
-        { label: t('menu.nextAccount'), accelerator: 'Ctrl+Tab', click: () => cycleAccount(1) },
         {
-          label: t('menu.previousAccount'),
-          accelerator: 'Ctrl+Shift+Tab',
-          click: () => cycleAccount(-1),
+          id: 'next-account',
+          label: t(state.switcherOrder === 'recent' ? 'menu.recentAccount' : 'menu.nextAccount'),
+          accelerator: state.switcherShortcut,
+          // The keyboard shortcut is the switcher's own (see switcher-view.ts): it holds the keys.
+          click: (_item, _window, event) => {
+            if (!event?.triggeredByAccelerator) cycleAccount(1);
+          },
+        },
+        {
+          id: 'previous-account',
+          label: t(
+            state.switcherOrder === 'recent' ? 'menu.oldestAccount' : 'menu.previousAccount'
+          ),
+          // A shortcut that already uses Shift has no way back: the item stays, without one.
+          accelerator: reverseAccelerator(state.switcherShortcut) ?? undefined,
+          click: (_item, _window, event) => {
+            if (!event?.triggeredByAccelerator) cycleAccount(-1);
+          },
         },
         { type: 'separator' },
         {
@@ -2169,7 +2239,9 @@ function buildMenu(): void {
     },
     { role: 'windowMenu' },
   ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate(ignoreShortcutsWhile(switcher.active, template, buildMenu))
+  );
 }
 
 // ------------------------------------------------------------------ window
@@ -2224,6 +2296,7 @@ function createWindow(): void {
   });
   w.on('blur', () => {
     shortcutHint.reset();
+    switcher.cancel();
     if (capturingShortcut) {
       sendShortcutCapture({ target: capturingShortcut, status: 'cancelled' });
       capturingShortcut = null;
@@ -2236,6 +2309,7 @@ function createWindow(): void {
 
   const relayout = () => {
     applyLayout();
+    switcher.layout();
     notify();
   };
   w.on('resize', relayout);
@@ -2258,6 +2332,7 @@ function createWindow(): void {
     w.show();
   });
   w.on('closed', () => {
+    switcher.dispose();
     stopTween();
     dragging = false;
     views.clear();

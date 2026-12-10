@@ -7,12 +7,16 @@ import { isId } from '../shared/id';
 import { activeFilter } from '../shared/provider-view';
 import type { SavedUsage } from '../shared/quota';
 import {
-  DEFAULT_LAYOUT_SHORTCUT,
-  DEFAULT_SIDEBAR_SHORTCUT,
+  acceleratorsOf,
+  defaultShortcut,
   isAccelerator,
   reservedAccelerators,
+  SHORTCUT_TARGETS,
+  type ShortcutTarget,
+  shortcutsClash,
 } from '../shared/shortcuts';
 import { clampSidebarW, isSidebarMode, SIDEBAR_DEFAULT_W } from '../shared/sidebar';
+import { DEFAULT_SWITCHER_ORDER, isSwitcherOrder, parseRecent } from '../shared/switcher';
 import {
   type Account,
   type AccountView,
@@ -67,8 +71,11 @@ export function defaultState(): PersistedState {
     theme: 'system',
     sidebarW: SIDEBAR_DEFAULT_W,
     sidebarMode: 'full',
-    sidebarShortcut: DEFAULT_SIDEBAR_SHORTCUT,
-    layoutShortcut: DEFAULT_LAYOUT_SHORTCUT,
+    sidebarShortcut: defaultShortcut('sidebar', process.platform === 'darwin'),
+    layoutShortcut: defaultShortcut('layout', process.platform === 'darwin'),
+    switcherShortcut: defaultShortcut('switcher', process.platform === 'darwin'),
+    switcherOrder: DEFAULT_SWITCHER_ORDER,
+    recent: [],
     usage: {},
     greetingChats: {},
     scheduled: {},
@@ -107,22 +114,44 @@ export function parseAccountView(v: unknown, accounts: Account[]): AccountView {
 }
 
 /**
- * The two shortcuts the user can change. Each one is the saved value if the menu can still
- * register it, else its default (hand-edited file); and the two are never alike.
+ * The shortcuts the user can change. Each one is the saved value if the menu can still register
+ * it, else its default (hand-edited file); and no two of them are alike.
  */
 export function parseShortcuts(
   sidebar: unknown,
-  layout: unknown
-): { sidebarShortcut: string; layoutShortcut: string } {
-  const reserved = reservedAccelerators(process.platform === 'darwin');
-  const usable = (v: unknown): v is string => isAccelerator(v) && !reserved.has(v);
-  let sidebarShortcut = usable(sidebar) ? sidebar : DEFAULT_SIDEBAR_SHORTCUT;
-  const layoutShortcut =
-    usable(layout) && layout !== sidebarShortcut ? layout : DEFAULT_LAYOUT_SHORTCUT;
-  // The sidebar shortcut may be the layout's default: the layout one stays, the sidebar one
-  // goes back to its own default (which differs from the layout's).
-  if (sidebarShortcut === layoutShortcut) sidebarShortcut = DEFAULT_SIDEBAR_SHORTCUT;
-  return { sidebarShortcut, layoutShortcut };
+  layout: unknown,
+  switcher: unknown = null
+): { sidebarShortcut: string; layoutShortcut: string; switcherShortcut: string } {
+  const isMac = process.platform === 'darwin';
+  const reserved = reservedAccelerators(isMac);
+  const saved: Record<ShortcutTarget, unknown> = { sidebar, layout, switcher };
+  const defaults = {} as Record<ShortcutTarget, string>;
+  const current = {} as Record<ShortcutTarget, string>;
+  for (const target of SHORTCUT_TARGETS) {
+    defaults[target] = defaultShortcut(target, isMac);
+    const value = saved[target];
+    const usable =
+      isAccelerator(value) && !acceleratorsOf(target, value).some((a) => reserved.has(a));
+    current[target] = usable ? value : defaults[target];
+  }
+  // Two shortcuts that clash: the one that is not its default gives way (the later one when both
+  // are changed). The defaults never clash with each other, so this ends.
+  for (;;) {
+    const clash = SHORTCUT_TARGETS.flatMap((a, i) =>
+      SHORTCUT_TARGETS.slice(i + 1).map((b) => [a, b] as const)
+    ).find(([a, b]) =>
+      shortcutsClash({ target: a, accelerator: current[a] }, { target: b, accelerator: current[b] })
+    );
+    if (!clash) break;
+    const [first, second] = clash;
+    const loser = current[second] !== defaults[second] ? second : first;
+    current[loser] = defaults[loser];
+  }
+  return {
+    sidebarShortcut: current.sidebar,
+    layoutShortcut: current.layout,
+    switcherShortcut: current.switcher,
+  };
 }
 
 const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -212,8 +241,13 @@ export function parseState(raw: unknown): PersistedState {
         : SIDEBAR_DEFAULT_W,
     // state v1 to v5: no "sidebarMode" field, the sidebar was always shown in full
     sidebarMode: isSidebarMode(raw.sidebarMode) ? raw.sidebarMode : 'full',
-    // state v1 to v6: no "layoutShortcut" field either, the layout shortcut was fixed
-    ...parseShortcuts(raw.sidebarShortcut, raw.layoutShortcut),
+    // state v1 to v6: no "layoutShortcut" field either, the layout shortcut was fixed; and no
+    // "switcherShortcut" field, Control+Tab was always the shortcut to the next account
+    ...parseShortcuts(raw.sidebarShortcut, raw.layoutShortcut, raw.switcherShortcut),
+    // state v1 to v6: no "switcherOrder" field, the accounts went round in the order of the list
+    switcherOrder: isSwitcherOrder(raw.switcherOrder) ? raw.switcherOrder : DEFAULT_SWITCHER_ORDER,
+    // state v1 to v6: no "recent" field, no account was used before the launch
+    recent: parseRecent(raw.recent, new Set(accounts.map((a) => a.id))),
     // state v1 to v4: no "usage" field
     usage: parseUsage(raw.usage, accounts),
     // state v1 to v6: no "greetingChats" field

@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { Locale } from '../shared/i18n';
 import type { SearchResultEvent, SearchTarget } from '../shared/search';
+import type { SwitcherPanel } from '../shared/switcher';
 import type { Layout, MultiApi, PublicState, ShortcutCapture, Theme } from '../shared/types';
 
 // Minimal surface exposed to the interface (sidebar). Service pages see none of it: their
@@ -35,6 +36,7 @@ const api: MultiApi = {
   setSettingsOpen: (open: boolean) => ipcRenderer.invoke('settings:setOpen', open),
   setSidebarMode: (mode) => ipcRenderer.invoke('sidebar:setMode', mode),
   cycleSidebarMode: () => ipcRenderer.invoke('sidebar:cycle'),
+  setSwitcherOrder: (order) => ipcRenderer.invoke('switcher:setOrder', order),
   captureShortcut: (target, active) =>
     ipcRenderer.invoke('settings:captureShortcut', target, active),
   resetShortcut: (target) => ipcRenderer.invoke('settings:resetShortcut', target),
@@ -65,6 +67,15 @@ const api: MultiApi = {
     ipcRenderer.on('resource-usage:toggle', listener);
     return () => ipcRenderer.removeListener('resource-usage:toggle', listener);
   },
+  getSwitcherPanel: () => ipcRenderer.invoke('switcher:getPanel'),
+  onSwitcherPanel: (cb) => {
+    const listener = (_event: unknown, panel: SwitcherPanel | null) => cb(panel);
+    ipcRenderer.on('switcher-panel', listener);
+    return () => ipcRenderer.removeListener('switcher-panel', listener);
+  },
+  selectSwitcherAccount: (id) => ipcRenderer.invoke('switcher:select', id),
+  commitSwitcher: (id) => ipcRenderer.invoke('switcher:commit', id),
+  cancelSwitcher: () => ipcRenderer.invoke('switcher:cancel'),
   onOpenSettings: (cb) => {
     const listener = () => cb();
     ipcRenderer.on('open-settings', listener);

@@ -10,31 +10,34 @@ export function accountShortcutLabel(index: number, isMac: boolean): string | nu
   return `${isMac ? '⌘' : 'Ctrl+'}${index + 1}`;
 }
 
-// Two shortcuts can be changed by the user: the one that switches the sidebar mode and the one
-// that switches the layout (single account or grid). Each is an Electron accelerator
-// ("CmdOrCtrl+Shift+B"), chosen in the settings and applied through the application menu, so it
-// works whichever page has the focus. Modifiers are always written in the same order (see
-// `MODIFIER_ORDER`), so that two spellings of one shortcut are the same string.
+// Three shortcuts can be changed by the user: the one that switches the sidebar mode, the one
+// that switches the layout (single account or grid) and the one that goes to the next account.
+// Each is an Electron accelerator ("CmdOrCtrl+Shift+B"), chosen in the settings and applied
+// through the application menu, so it works whichever page has the focus. Modifiers are always
+// written in the same order (see `MODIFIER_ORDER`), so that two spellings of one shortcut are
+// the same string.
 
 export const DEFAULT_SIDEBAR_SHORTCUT = 'CmdOrCtrl+Shift+B';
 export const DEFAULT_LAYOUT_SHORTCUT = 'CmdOrCtrl+Shift+L';
+/** On macOS ⌘Tab belongs to the system, so the Control key is used; elsewhere Ctrl is the
+ * "primary" key. These are the spellings `acceleratorFromChord` produces for Control+Tab. */
+export const DEFAULT_SWITCHER_SHORTCUT_MAC = 'Ctrl+Tab';
+export const DEFAULT_SWITCHER_SHORTCUT = 'CmdOrCtrl+Tab';
 
 /** The shortcuts the user can change. */
-export type ShortcutTarget = 'sidebar' | 'layout';
+export type ShortcutTarget = 'sidebar' | 'layout' | 'switcher';
 
-export const SHORTCUT_TARGETS: readonly ShortcutTarget[] = ['sidebar', 'layout'];
+export const SHORTCUT_TARGETS: readonly ShortcutTarget[] = ['sidebar', 'layout', 'switcher'];
 
-export const DEFAULT_SHORTCUTS: Record<ShortcutTarget, string> = {
-  sidebar: DEFAULT_SIDEBAR_SHORTCUT,
-  layout: DEFAULT_LAYOUT_SHORTCUT,
-};
+/** The shortcut a target has until the user changes it. */
+export function defaultShortcut(target: ShortcutTarget, isMac: boolean): string {
+  if (target === 'sidebar') return DEFAULT_SIDEBAR_SHORTCUT;
+  if (target === 'layout') return DEFAULT_LAYOUT_SHORTCUT;
+  return isMac ? DEFAULT_SWITCHER_SHORTCUT_MAC : DEFAULT_SWITCHER_SHORTCUT;
+}
 
 export const isShortcutTarget = (v: unknown): v is ShortcutTarget =>
   typeof v === 'string' && (SHORTCUT_TARGETS as readonly string[]).includes(v);
-
-/** The other changeable shortcut: two shortcuts may never be the same. */
-export const otherShortcutTarget = (target: ShortcutTarget): ShortcutTarget =>
-  target === 'sidebar' ? 'layout' : 'sidebar';
 
 /** `CmdOrCtrl` is ⌘ on macOS, Ctrl elsewhere; `Ctrl` is the Control key (macOS only). */
 const MODIFIER_ORDER = ['CmdOrCtrl', 'Ctrl', 'Alt', 'Shift'] as const;
@@ -116,12 +119,71 @@ export function reservedAccelerators(isMac: boolean): ReadonlySet<string> {
     'CmdOrCtrl+W',
     'CmdOrCtrl+M',
     'CmdOrCtrl+Q',
-    // next / previous account: Control+Tab everywhere (Ctrl is the "primary" key off macOS)
-    ...(isMac
-      ? ['Ctrl+Tab', 'Ctrl+Shift+Tab', 'CmdOrCtrl+Ctrl+F', 'CmdOrCtrl+H']
-      : ['CmdOrCtrl+Tab', 'CmdOrCtrl+Shift+Tab', 'F11']),
+    ...(isMac ? ['CmdOrCtrl+Ctrl+F', 'CmdOrCtrl+H'] : ['F11']),
   ];
   return new Set(reserved);
+}
+
+/**
+ * The accelerator that does the same thing the other way round (the switcher goes back with
+ * Shift added), or null when the shortcut already uses Shift: it then has no way back.
+ */
+export function reverseAccelerator(accelerator: string): string | null {
+  const parts = splitAccelerator(accelerator);
+  if (!parts || parts.modifiers.includes('Shift')) return null;
+  return [...parts.modifiers, 'Shift', parts.key].join('+');
+}
+
+/**
+ * The keys (`KeyboardEvent.key` names) that are held while the shortcut is pressed, Shift left
+ * out: letting go of one of them is what ends a switch (the way Alt+Tab ends on releasing Alt).
+ */
+export function heldKeys(accelerator: string, isMac: boolean): string[] {
+  const keys = (splitAccelerator(accelerator)?.modifiers ?? []).flatMap((m) =>
+    m === 'CmdOrCtrl'
+      ? [isMac ? 'Meta' : 'Control']
+      : m === 'Ctrl'
+        ? ['Control']
+        : m === 'Alt'
+          ? ['Alt']
+          : []
+  );
+  return [...new Set(keys)];
+}
+
+/** Every accelerator a shortcut registers in the menu: the switcher also takes its reverse. */
+export function acceleratorsOf(target: ShortcutTarget, accelerator: string): string[] {
+  if (target !== 'switcher') return [accelerator];
+  const reverse = reverseAccelerator(accelerator);
+  return reverse ? [accelerator, reverse] : [accelerator];
+}
+
+/** True when two shortcuts register an accelerator in common, so one would shadow the other. */
+export function shortcutsClash(
+  a: { target: ShortcutTarget; accelerator: string },
+  b: { target: ShortcutTarget; accelerator: string }
+): boolean {
+  const mine = acceleratorsOf(a.target, a.accelerator);
+  return acceleratorsOf(b.target, b.accelerator).some((x) => mine.includes(x));
+}
+
+/**
+ * Whether `accelerator` cannot become the shortcut `target`: the menu already uses it (or, for the
+ * switcher, its reverse), or another shortcut of `current` does.
+ */
+export function acceleratorTaken(
+  target: ShortcutTarget,
+  accelerator: string,
+  current: Record<ShortcutTarget, string>,
+  isMac: boolean
+): boolean {
+  const reserved = reservedAccelerators(isMac);
+  if (acceleratorsOf(target, accelerator).some((a) => reserved.has(a))) return true;
+  return SHORTCUT_TARGETS.some(
+    (other) =>
+      other !== target &&
+      shortcutsClash({ target, accelerator }, { target: other, accelerator: current[other] })
+  );
 }
 
 /** The bits of a keyboard event (renderer) or of an Electron `Input` (main) the capture needs. */

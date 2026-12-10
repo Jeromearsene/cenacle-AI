@@ -1,7 +1,7 @@
 {
   "name": "cenacle-ai",
   "productName": "Cénacle",
-  "version": "0.15.0",
+  "version": "0.17.0",
   "description": "Use several Claude, ChatGPT, Gemini, Perplexity (and more) accounts in a single window, each with its own isolated session. Unofficial cross-platform Electron desktop app.",
   "keywords": [
     "electron",
@@ -48,6 +48,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test:e2e": "electron-vite build && playwright test -c e2e/playwright.config.ts",
     "test:scripts": "node --test scripts/homebrew/update-cask.test.mjs",
+    "screenshots": "electron-vite build && node scripts/screenshots/screenshots.mjs",
     "postinstall": "node node_modules/electron/install.js",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
@@ -60,18 +61,18 @@
   "devDependencies": {
     "@babel/core": "^7",
     "@biomejs/biome": "^2.6.9",
-    "@changesets/changelog-github": "^1.0.1",
-    "@changesets/cli": "^3.0.3",
-    "@playwright/test": "^1.65.1",
+    "@changesets/changelog-github": "^2.0.1",
+    "@changesets/cli": "^3.1.0",
+    "@playwright/test": "^1.65.2",
     "@preact/preset-vite": "^2.10.6",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^22",
-    "electron": "^45.5.0",
+    "electron": "^45.6.0",
     "electron-builder": "26.18.0",
     "electron-vite": "^6.0.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.0"
+    "vite": "^8.4.1"
   },
   "dependencies": {
     "electron-updater": "6.8.11",

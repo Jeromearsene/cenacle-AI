@@ -27,6 +27,14 @@ test('System is selected by default for both language and theme', async ({ launc
   );
 });
 
+test('each sidebar mode has an icon, like the language and theme options', async ({ launch }) => {
+  const { sidebar } = await launch();
+  const panel = await openSettings(sidebar);
+  const modes = panel.getByRole('radiogroup', { name: 'Sidebar' }).getByRole('radio');
+  await expect(modes).toHaveCount(3);
+  for (const mode of await modes.all()) await expect(mode.locator('svg')).toHaveCount(1);
+});
+
 test('closes on Escape and on an outside click', async ({ launch }) => {
   const { sidebar } = await launch();
   const panel = await openSettings(sidebar);
@@ -45,8 +53,8 @@ test('closes on Escape and on an outside click', async ({ launch }) => {
 test('Tab stays inside the open panel', async ({ launch }) => {
   // Only the selected radio of each group is in the Tab order (roving tabindex), so with the
   // defaults that's: Language/System, Theme/System, Sidebar/Full, the Change button of each of
-  // the two shortcuts, and the close button, which comes first in the DOM. Opening focuses the
-  // first setting directly, not the close button.
+  // the three shortcuts (the order of the third one comes right after it), and the close button,
+  // which comes first in the DOM. Opening focuses the first setting directly, not the close button.
   const { sidebar } = await launch();
   const panel = await openSettings(sidebar);
   const languageSystem = panel.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', {
@@ -64,6 +72,12 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   const changeLayout = panel
     .getByRole('group', { name: 'Shortcut to switch the layout' })
     .getByRole('button', { name: 'Change' });
+  const changeSwitcher = panel
+    .getByRole('group', { name: 'Shortcut to switch accounts' })
+    .getByRole('button', { name: 'Change' });
+  const switcherRecent = panel
+    .getByRole('radiogroup', { name: 'Order when switching accounts' })
+    .getByRole('radio', { name: 'Most recent first' });
   const greeting = panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
   // The wake setting only exists where the Mac can be woken (macOS) and comes after the greeting,
   // followed by its "remove the permission" button when that permission is already in place.
@@ -86,6 +100,10 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   await sidebar.keyboard.press('Tab');
   await expect(changeLayout).toBeFocused();
   await sidebar.keyboard.press('Tab');
+  await expect(changeSwitcher).toBeFocused();
+  await sidebar.keyboard.press('Tab');
+  await expect(switcherRecent).toBeFocused();
+  await sidebar.keyboard.press('Tab');
   await expect(greeting).toBeFocused();
   for (const stop of wakeStops) {
     await sidebar.keyboard.press('Tab');
@@ -106,6 +124,10 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   }
   await sidebar.keyboard.press('Shift+Tab');
   await expect(greeting).toBeFocused();
+  await sidebar.keyboard.press('Shift+Tab');
+  await expect(switcherRecent).toBeFocused();
+  await sidebar.keyboard.press('Shift+Tab');
+  await expect(changeSwitcher).toBeFocused();
   await sidebar.keyboard.press('Shift+Tab');
   await expect(changeLayout).toBeFocused();
   await sidebar.keyboard.press('Shift+Tab');

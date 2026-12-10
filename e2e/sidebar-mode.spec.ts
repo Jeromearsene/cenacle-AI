@@ -2,13 +2,16 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { defaultState, parseShortcuts, parseState } from '../src/main/state';
 import {
   acceleratorFromChord,
+  acceleratorTaken,
   DEFAULT_LAYOUT_SHORTCUT,
   DEFAULT_SIDEBAR_SHORTCUT,
+  defaultShortcut,
   formatAccelerator,
   formatAcceleratorRest,
   isAccelerator,
   type KeyChord,
   reservedAccelerators,
+  reverseAccelerator,
 } from '../src/shared/shortcuts';
 import {
   isSidebarMode,
@@ -18,6 +21,9 @@ import {
   sidebarWidthFor,
 } from '../src/shared/sidebar';
 import { expect, test } from './fixtures';
+
+/** The shortcut to the next account on the machine running the tests. */
+const SWITCHER = defaultShortcut('switcher', process.platform === 'darwin');
 
 const chord = (code: string, keys: Partial<KeyChord> = {}): KeyChord => ({
   code,
@@ -82,11 +88,44 @@ test.describe('sidebar modes (pure logic)', () => {
     expect(mac.has('CmdOrCtrl+1')).toBe(true);
     expect(mac.has('CmdOrCtrl+R')).toBe(true);
     expect(mac.has('CmdOrCtrl+Shift+F')).toBe(true);
-    expect(mac.has('Ctrl+Tab')).toBe(true);
     expect(mac.has(DEFAULT_SIDEBAR_SHORTCUT)).toBe(false);
     expect(mac.has(DEFAULT_LAYOUT_SHORTCUT)).toBe(false);
-    expect(reservedAccelerators(false).has('CmdOrCtrl+Tab')).toBe(true);
+    // the shortcut to the next account is changeable now: it is no longer reserved
+    expect(mac.has('Ctrl+Tab')).toBe(false);
+    expect(reservedAccelerators(false).has('CmdOrCtrl+Tab')).toBe(false);
     expect(reservedAccelerators(false).has('F11')).toBe(true);
+  });
+
+  test('the shortcut to the next account is Control+Tab, and goes back with Shift added', () => {
+    expect(defaultShortcut('switcher', true)).toBe('Ctrl+Tab');
+    expect(defaultShortcut('switcher', false)).toBe('CmdOrCtrl+Tab');
+    // what pressing Control+Tab gives, so "restore the default" matches a captured shortcut
+    expect(acceleratorFromChord(chord('Tab', { ctrl: true }), true)).toBe('Ctrl+Tab');
+    expect(acceleratorFromChord(chord('Tab', { ctrl: true }), false)).toBe('CmdOrCtrl+Tab');
+    expect(reverseAccelerator('Ctrl+Tab')).toBe('Ctrl+Shift+Tab');
+    expect(reverseAccelerator('CmdOrCtrl+Alt+J')).toBe('CmdOrCtrl+Alt+Shift+J');
+    expect(reverseAccelerator('F6')).toBe('Shift+F6');
+    // a shortcut that already uses Shift has no way back
+    expect(reverseAccelerator('CmdOrCtrl+Shift+J')).toBeNull();
+  });
+
+  test('a shortcut is taken by the menu or by another shortcut, the switcher way back included', () => {
+    const current = {
+      sidebar: DEFAULT_SIDEBAR_SHORTCUT,
+      layout: DEFAULT_LAYOUT_SHORTCUT,
+      switcher: 'CmdOrCtrl+Tab',
+    };
+    expect(acceleratorTaken('sidebar', 'CmdOrCtrl+R', current, false)).toBe(true); // the menu's
+    expect(acceleratorTaken('layout', DEFAULT_SIDEBAR_SHORTCUT, current, false)).toBe(true);
+    expect(acceleratorTaken('sidebar', 'CmdOrCtrl+Tab', current, false)).toBe(true);
+    // the switcher's way back is a shortcut too
+    expect(acceleratorTaken('sidebar', 'CmdOrCtrl+Shift+Tab', current, false)).toBe(true);
+    // and the switcher cannot take one whose way back would be another shortcut
+    expect(acceleratorTaken('switcher', 'CmdOrCtrl+B', current, false)).toBe(true);
+    expect(acceleratorTaken('switcher', DEFAULT_LAYOUT_SHORTCUT, current, false)).toBe(true);
+    expect(acceleratorTaken('switcher', 'CmdOrCtrl+Alt+J', current, false)).toBe(false);
+    // its own current value is not taken by "another" shortcut
+    expect(acceleratorTaken('switcher', 'CmdOrCtrl+Tab', current, false)).toBe(false);
   });
 
   test('the shortcut is written for the platform', () => {
@@ -113,6 +152,7 @@ test.describe('sidebar modes (pure logic)', () => {
     expect(parseState({ ...old, sidebarMode: 'icons' }).sidebarMode).toBe('icons');
     expect(parseState({ ...old, sidebarMode: 'wide' }).sidebarMode).toBe('full');
     expect(parsed.layoutShortcut).toBe(DEFAULT_LAYOUT_SHORTCUT);
+    expect(parsed.switcherShortcut).toBe(SWITCHER);
     expect(parseShortcuts('CmdOrCtrl+Alt+B', null).sidebarShortcut).toBe('CmdOrCtrl+Alt+B');
     expect(parseShortcuts('B', null).sidebarShortcut).toBe(DEFAULT_SIDEBAR_SHORTCUT);
     expect(parseShortcuts('CmdOrCtrl+1', null).sidebarShortcut).toBe(DEFAULT_SIDEBAR_SHORTCUT);
@@ -127,11 +167,46 @@ test.describe('sidebar modes (pure logic)', () => {
     expect(parseShortcuts('CmdOrCtrl+Alt+G', 'CmdOrCtrl+Alt+G')).toEqual({
       sidebarShortcut: 'CmdOrCtrl+Alt+G',
       layoutShortcut: DEFAULT_LAYOUT_SHORTCUT,
+      switcherShortcut: SWITCHER,
     });
     // the sidebar one set to the layout default: the layout one stays, the sidebar one resets
     expect(parseShortcuts(DEFAULT_LAYOUT_SHORTCUT, DEFAULT_LAYOUT_SHORTCUT)).toEqual({
       sidebarShortcut: DEFAULT_SIDEBAR_SHORTCUT,
       layoutShortcut: DEFAULT_LAYOUT_SHORTCUT,
+      switcherShortcut: SWITCHER,
+    });
+    // each one set to the other's default is fine as long as the other one was changed
+    expect(parseShortcuts(DEFAULT_LAYOUT_SHORTCUT, 'CmdOrCtrl+Alt+G')).toEqual({
+      sidebarShortcut: DEFAULT_LAYOUT_SHORTCUT,
+      layoutShortcut: 'CmdOrCtrl+Alt+G',
+      switcherShortcut: SWITCHER,
+    });
+  });
+
+  test('the shortcut to the next account is checked like the others, and never shared', () => {
+    expect(parseShortcuts(null, null, 'CmdOrCtrl+Alt+J').switcherShortcut).toBe('CmdOrCtrl+Alt+J');
+    expect(parseShortcuts(null, null, 'J').switcherShortcut).toBe(SWITCHER);
+    expect(parseShortcuts(null, null, 'CmdOrCtrl+3').switcherShortcut).toBe(SWITCHER);
+    expect(parseShortcuts(null, null, undefined).switcherShortcut).toBe(SWITCHER);
+    // the same one as the sidebar shortcut: the first keeps it, the switcher goes back to default
+    expect(parseShortcuts('CmdOrCtrl+Alt+J', null, 'CmdOrCtrl+Alt+J')).toEqual({
+      sidebarShortcut: 'CmdOrCtrl+Alt+J',
+      layoutShortcut: DEFAULT_LAYOUT_SHORTCUT,
+      switcherShortcut: SWITCHER,
+    });
+    // its way back (Shift added) would be the sidebar default
+    expect(parseShortcuts(null, null, 'CmdOrCtrl+B').switcherShortcut).toBe(SWITCHER);
+    // the sidebar shortcut set to the switcher default is fine once the switcher has changed...
+    expect(parseShortcuts(SWITCHER, null, 'CmdOrCtrl+Alt+J')).toEqual({
+      sidebarShortcut: SWITCHER,
+      layoutShortcut: DEFAULT_LAYOUT_SHORTCUT,
+      switcherShortcut: 'CmdOrCtrl+Alt+J',
+    });
+    // ...and gives way when the switcher falls back to that default
+    expect(parseShortcuts(SWITCHER, null, 'J')).toEqual({
+      sidebarShortcut: DEFAULT_SIDEBAR_SHORTCUT,
+      layoutShortcut: DEFAULT_LAYOUT_SHORTCUT,
+      switcherShortcut: SWITCHER,
     });
   });
 });
@@ -376,6 +451,51 @@ test('the layout shortcut can be changed in the settings, and is used by the men
   // and can be restored
   await field.getByRole('button', { name: 'Restore the default shortcut' }).click();
   await expect.poll(accelerator).toBe(DEFAULT_LAYOUT_SHORTCUT);
+});
+
+test('the shortcut to the next account can be changed in the settings, and the menu follows', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch();
+  await sidebar.getByRole('button', { name: 'Settings' }).click();
+  const dialog = sidebar.getByRole('dialog');
+  const field = dialog.getByRole('group', { name: 'Shortcut to switch accounts' });
+  const mac = process.platform === 'darwin';
+  await expect(field.getByTestId('switcher-shortcut')).toHaveText(formatAccelerator(SWITCHER, mac));
+  await field.getByRole('button', { name: 'Change' }).click();
+
+  const sendKey = (key: Partial<Electron.Input>) =>
+    app.evaluate(
+      ({ BrowserWindow }, key) =>
+        BrowserWindow.getAllWindows()[0]?.webContents.emit(
+          'before-input-event',
+          { preventDefault() {} },
+          { type: 'keyDown', isAutoRepeat: false, control: false, ...key }
+        ),
+      key
+    );
+  const cmd = mac ? { meta: true } : { control: true };
+  // ⌘ / Ctrl+B would go back with Shift added, and that is the sidebar shortcut
+  await sendKey({ code: 'KeyB', ...cmd });
+  await expect(field.getByRole('alert')).toContainText('already used');
+  await sendKey({ code: 'KeyJ', alt: true, ...cmd });
+  await expect(field.getByTestId('switcher-shortcut')).toHaveText(
+    formatAccelerator('CmdOrCtrl+Alt+J', mac)
+  );
+
+  const accelerators = () =>
+    app.evaluate(({ Menu }) => {
+      const menu = Menu.getApplicationMenu();
+      return [
+        menu?.getMenuItemById('next-account')?.accelerator,
+        menu?.getMenuItemById('previous-account')?.accelerator,
+      ];
+    });
+  await expect.poll(accelerators).toEqual(['CmdOrCtrl+Alt+J', 'CmdOrCtrl+Alt+Shift+J']);
+
+  // and can be restored
+  await field.getByRole('button', { name: 'Restore the default shortcut' }).click();
+  await expect.poll(accelerators).toEqual([SWITCHER, reverseAccelerator(SWITCHER)]);
 });
 
 test('⌘ / Ctrl held: the layout shortcut shows next to the layout switch', async ({ launch }) => {

@@ -7,6 +7,7 @@ import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
 import type { SearchResultEvent, SearchTarget } from './search';
 import type { ShortcutTarget } from './shortcuts';
 import type { SidebarMode } from './sidebar';
+import type { SwitcherOrder, SwitcherPanel } from './switcher';
 
 export type Layout = 'single' | 'grid';
 
@@ -85,6 +86,12 @@ export interface PersistedState {
   sidebarShortcut: string;
   /** Accelerator that switches between a single account and the grid. */
   layoutShortcut: string;
+  /** Accelerator that goes to the next account (with Shift added: the previous one). */
+  switcherShortcut: string;
+  /** The order that shortcut goes through the accounts in. */
+  switcherOrder: SwitcherOrder;
+  /** The accounts that were active, the most recent first (see `touchRecent`). */
+  recent: string[];
   /** What the usage tracker keeps between launches, by account id (see main/quota.ts). */
   usage: Record<string, SavedUsage>;
   /** The conversation each account's greeting goes to, by account id (always the same one). */
@@ -143,6 +150,10 @@ export interface PublicState {
   sidebarShortcut: string;
   /** Accelerator that switches between a single account and the grid, written the same way. */
   layoutShortcut: string;
+  /** Accelerator that goes to the next account, written the same way. */
+  switcherShortcut: string;
+  /** The order that shortcut goes through the accounts in. */
+  switcherOrder: SwitcherOrder;
   /** The window is in full screen (on macOS, the window buttons are then hidden). */
   fullscreen: boolean;
   /** Accounts whose usage limit is close or reached, by account id. */
@@ -226,6 +237,8 @@ export interface MultiApi {
   setSidebarMode(mode: SidebarMode): Promise<void>;
   /** Goes to the next mode: full, icons, hidden, then full again. */
   cycleSidebarMode(): Promise<void>;
+  /** Sets the order the shortcut to the next account goes through the accounts in. */
+  setSwitcherOrder(order: SwitcherOrder): Promise<void>;
   /**
    * Starts or stops capturing the next key combination as the shortcut `target`. While capturing,
    * the menu shortcuts are off (a press must not reload a page or close the window), and the
@@ -276,4 +289,13 @@ export interface MultiApi {
    * person may have kept typing since). False if it could not be opened at all.
    */
   openSearchHit(accountId: string, target: SearchTarget, query: string): Promise<boolean>;
+  /** The account switcher: what its panel shows (null when it is closed). */
+  getSwitcherPanel(): Promise<SwitcherPanel | null>;
+  onSwitcherPanel(cb: (panel: SwitcherPanel | null) => void): () => void;
+  /** The mouse is over an account of the panel. */
+  selectSwitcherAccount(id: string): Promise<void>;
+  /** An account of the panel was clicked: go to it and close the panel. */
+  commitSwitcher(id: string): Promise<void>;
+  /** The panel was dismissed (a click outside it). */
+  cancelSwitcher(): Promise<void>;
 }

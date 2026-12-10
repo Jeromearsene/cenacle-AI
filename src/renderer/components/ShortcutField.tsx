@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { MessageKey } from '../../shared/i18n';
-import { DEFAULT_SHORTCUTS, formatAccelerator, type ShortcutTarget } from '../../shared/shortcuts';
+import { defaultShortcut, formatAccelerator, type ShortcutTarget } from '../../shared/shortcuts';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
 
@@ -80,7 +80,7 @@ export function ShortcutField({ target, accelerator, label, hint }: Props) {
         >
           {recording ? t('settings.shortcutRecording') : t('settings.shortcutChange')}
         </button>
-        {accelerator !== DEFAULT_SHORTCUTS[target] && !recording && (
+        {accelerator !== defaultShortcut(target, isMac) && !recording && (
           <button
             type="button"
             class="h-7 cursor-pointer border-0 bg-transparent px-1 text-muted underline hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"

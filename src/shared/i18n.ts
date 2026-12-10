@@ -30,6 +30,10 @@ const en = {
   'account.delete': 'Delete',
   'account.unread': 'New notification',
   'account.nameLabel': 'Account name',
+  'switcher.title': 'Switch account',
+  'switcher.current': 'Current',
+  'switcher.unread': 'Unread',
+  'switcher.hint': '{shortcut} to browse · let go to switch · Esc to cancel',
   'filter.label': 'Filter accounts by service',
   'filter.all': 'All',
   'view.label': 'Display',
@@ -129,6 +133,16 @@ const en = {
   'settings.sidebarShortcutHint': 'Each press goes to the next mode: full, icons, hidden.',
   'settings.layoutShortcut': 'Shortcut to switch the layout',
   'settings.layoutShortcutHint': 'Each press switches between a single account and the grid.',
+  'settings.switcherShortcut': 'Shortcut to switch accounts',
+  'settings.switcherShortcutHint':
+    'Hold its keys to see every account: press it again to move, let go to switch. A quick press goes straight to the next account; with Shift added, to the previous one.',
+  'settings.switcherOrder': 'Order when switching accounts',
+  'settings.switcherOrderRecent': 'Most recent first',
+  'settings.switcherOrderList': 'List and grid order',
+  'settings.switcherOrderRecentHint':
+    'Goes to the account used just before; a second press comes back. With Shift added, to the one used the longest ago.',
+  'settings.switcherOrderListHint':
+    'Goes through the accounts as in the sidebar, or in the grid from left to right and top to bottom.',
   'settings.wake': 'Wake the Mac (experimental)',
   'settings.wakeLabel': 'Wake the Mac from sleep at the end of a usage window',
   'settings.wakeHint':
@@ -177,6 +191,8 @@ const en = {
   'menu.newAccount': 'New account',
   'menu.nextAccount': 'Next account',
   'menu.previousAccount': 'Previous account',
+  'menu.recentAccount': 'Last used account',
+  'menu.oldestAccount': 'Least recently used account',
   'menu.reloadActive': 'Reload the active account',
   'menu.view': 'View',
   'menu.search': 'Search all spaces…',
@@ -310,6 +326,10 @@ const fr: Record<MessageKey, string> = {
   'account.delete': 'Supprimer',
   'account.unread': 'Nouvelle notification',
   'account.nameLabel': 'Nom du compte',
+  'switcher.title': 'Changer de compte',
+  'switcher.current': 'Actuel',
+  'switcher.unread': 'Non lu',
+  'switcher.hint': '{shortcut} pour parcourir · relâcher pour changer · Échap pour annuler',
   'filter.label': 'Filtrer les comptes par service',
   'filter.all': 'Tous',
   'view.label': 'Affichage',
@@ -410,6 +430,16 @@ const fr: Record<MessageKey, string> = {
   'settings.sidebarShortcutHint': 'Chaque appui passe au mode suivant : complète, icônes, masquée.',
   'settings.layoutShortcut': 'Raccourci pour changer de disposition',
   'settings.layoutShortcutHint': 'Chaque appui bascule entre un seul compte et la grille.',
+  'settings.switcherShortcut': 'Raccourci pour changer de compte',
+  'settings.switcherShortcutHint':
+    'Maintiens ses touches pour voir tous les comptes : appuie à nouveau pour avancer, relâche pour changer. Un appui rapide passe directement au compte suivant ; avec Maj ajouté, au compte précédent.',
+  'settings.switcherOrder': 'Ordre au changement de compte',
+  'settings.switcherOrderRecent': 'Plus récent d’abord',
+  'settings.switcherOrderList': 'Ordre de la liste et de la grille',
+  'settings.switcherOrderRecentHint':
+    'Va au compte utilisé juste avant ; un second appui revient au point de départ. Avec Maj ajouté, va à celui utilisé le plus anciennement.',
+  'settings.switcherOrderListHint':
+    'Parcourt les comptes comme dans la barre latérale, ou dans la grille de gauche à droite et de haut en bas.',
   'settings.wake': 'Réveil du Mac (expérimental)',
   'settings.wakeLabel': 'Réveiller le Mac de veille à la fin d’une fenêtre d’utilisation',
   'settings.wakeHint':
@@ -455,6 +485,8 @@ const fr: Record<MessageKey, string> = {
   'menu.newAccount': 'Nouveau compte',
   'menu.nextAccount': 'Compte suivant',
   'menu.previousAccount': 'Compte précédent',
+  'menu.recentAccount': 'Dernier compte utilisé',
+  'menu.oldestAccount': 'Compte utilisé le plus anciennement',
   'menu.reloadActive': 'Recharger le compte actif',
   'menu.view': 'Affichage',
   'menu.search': 'Rechercher dans tous les espaces…',

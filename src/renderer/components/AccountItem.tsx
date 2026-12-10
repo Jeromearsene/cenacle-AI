@@ -2,9 +2,10 @@ import { formatRemaining, formatTime, type QuotaInfo, type QuotaSession } from '
 import type { Account } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
+import { AccountBadge } from './AccountBadge';
+import { AccountEditor } from './AccountEditor';
 import { IconButton } from './IconButton';
 import { RelaunchIcon } from './icons';
-import { ProviderLogo } from './ProviderLogo';
 import {
   QuotaBar,
   QuotaPill,
@@ -14,7 +15,6 @@ import {
   sessionTooltip,
   toneClasses,
 } from './Quota';
-import { RenameInput } from './RenameInput';
 import { ScheduledMark } from './ScheduledBadge';
 
 interface Props {
@@ -48,9 +48,11 @@ interface Props {
   session?: QuotaSession;
   now: number;
   locale: string;
+  /** The colors an account can be given. */
+  palette: string[];
   onStartRename: () => void;
-  onRename: (name: string) => void;
-  onCancelRename: () => void;
+  onEdit: (edit: { name: string; color: string }) => void;
+  onCancelEdit: () => void;
 }
 
 export function AccountItem({
@@ -73,9 +75,10 @@ export function AccountItem({
   session,
   now,
   locale,
+  palette,
   onStartRename,
-  onRename,
-  onCancelRename,
+  onEdit,
+  onCancelEdit,
 }: Props) {
   const t = useT();
   const tone = quota ? toneClasses(quota, now) : null;
@@ -129,89 +132,87 @@ export function AccountItem({
           class={`drop-line pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-accent ${dropEdge === 'before' ? '-top-[2px]' : '-bottom-[2px]'}`}
         />
       )}
-      <div class="flex h-9 items-center gap-2.5">
-        {/* The service's icon, with the account's color as a badge on its corner. */}
-        <span class="relative flex-none">
-          <ProviderLogo label={providerLabel} icon={providerIcon} class="size-[22px] text-[11px]" />
-          <span class="absolute -right-[3px] -bottom-[3px] grid size-[11px] place-items-center rounded-full bg-panel">
-            <span
-              class={`dot size-[7px] rounded-full ${outsideGrid ? 'hollow' : ''}`}
-              style={
-                outsideGrid
-                  ? { boxShadow: `inset 0 0 0 1.5px ${account.color}` }
-                  : { backgroundColor: account.color }
-              }
-            />
+      {editing ? (
+        <AccountEditor
+          account={account}
+          providerLabel={providerLabel}
+          providerIcon={providerIcon}
+          palette={palette}
+          onCommit={onEdit}
+          onCancel={onCancelEdit}
+        />
+      ) : (
+        <div class="flex h-9 items-center gap-2.5">
+          <AccountBadge
+            label={providerLabel}
+            icon={providerIcon}
+            color={account.color}
+            hollow={outsideGrid}
+          />
+
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: mouse shortcut; the keyboard equivalent is the "Rename" button */}
+          <span
+            class={`name min-w-0 flex-1 truncate ${quota?.level === 'reached' ? 'opacity-70' : ''} ${unread ? 'font-semibold' : ''}`}
+            title={account.name}
+            onDblClick={onStartRename}
+          >
+            {account.name}
           </span>
-        </span>
-        {editing ? (
-          <RenameInput initial={account.name} onCommit={onRename} onCancel={onCancelRename} />
-        ) : (
-          <>
-            {/* biome-ignore lint/a11y/noStaticElementInteractions: mouse shortcut; the keyboard equivalent is the "Rename" button */}
+          <ScheduledMark accountId={account.id} scheduled={scheduled === true} />
+          {relaunch && (
             <span
-              class={`name min-w-0 flex-1 truncate ${quota?.level === 'reached' ? 'opacity-70' : ''} ${unread ? 'font-semibold' : ''}`}
-              title={account.name}
-              onDblClick={onStartRename}
+              role="img"
+              aria-label={t('relaunch.mark')}
+              title={t('relaunch.mark')}
+              data-testid="relaunch-mark"
+              class="grid size-[18px] flex-none place-items-center text-accent"
             >
-              {account.name}
+              <RelaunchIcon />
             </span>
-            <ScheduledMark accountId={account.id} scheduled={scheduled === true} />
-            {relaunch && (
-              <span
-                role="img"
-                aria-label={t('relaunch.mark')}
-                title={t('relaunch.mark')}
-                data-testid="relaunch-mark"
-                class="grid size-[18px] flex-none place-items-center text-accent"
-              >
-                <RelaunchIcon />
-              </span>
-            )}
-            {unread && (
-              <span
-                role="img"
-                aria-label={t('account.unread')}
-                title={t('account.unread')}
-                class="unread-dot size-[7px] flex-none rounded-full bg-accent"
+          )}
+          {unread && (
+            <span
+              role="img"
+              aria-label={t('account.unread')}
+              title={t('account.unread')}
+              class="unread-dot size-[7px] flex-none rounded-full bg-accent"
+            />
+          )}
+          {shortcut ? (
+            <kbd class="shortcut flex-none rounded-full border border-line bg-bg px-2 font-sans text-[11px] font-medium text-muted">
+              {shortcut}
+            </kbd>
+          ) : quota ? (
+            <span class="flex-none group-focus-within:hidden group-hover:hidden">
+              <QuotaPill info={quota} now={now} t={t} locale={locale} />
+            </span>
+          ) : (
+            <span class="tag flex-none text-[11px] text-muted group-focus-within:hidden group-hover:hidden">
+              {providerLabel}
+            </span>
+          )}
+          <span
+            class={`actions gap-0.5 ${shortcut ? 'hidden' : 'hidden group-focus-within:flex group-hover:flex'}`}
+          >
+            {relaunch !== undefined && (
+              <IconButton
+                label={t(relaunch ? 'relaunch.turnOff' : 'relaunch.turnOn')}
+                glyph={<RelaunchIcon />}
+                pressed={relaunch}
+                onClick={() => void api.setAutoGreeting(account.id, !relaunch)}
               />
             )}
-            {shortcut ? (
-              <kbd class="shortcut flex-none rounded-full border border-line bg-bg px-2 font-sans text-[11px] font-medium text-muted">
-                {shortcut}
-              </kbd>
-            ) : quota ? (
-              <span class="flex-none group-focus-within:hidden group-hover:hidden">
-                <QuotaPill info={quota} now={now} t={t} locale={locale} />
-              </span>
-            ) : (
-              <span class="tag flex-none text-[11px] text-muted group-focus-within:hidden group-hover:hidden">
-                {providerLabel}
-              </span>
+            <IconButton label={t('account.rename')} glyph="✎" onClick={onStartRename} />
+            {removable && (
+              <IconButton
+                label={t('account.delete')}
+                glyph="✕"
+                onClick={() => void api.removeAccount(account.id)}
+              />
             )}
-            <span
-              class={`actions gap-0.5 ${shortcut ? 'hidden' : 'hidden group-focus-within:flex group-hover:flex'}`}
-            >
-              {relaunch !== undefined && (
-                <IconButton
-                  label={t(relaunch ? 'relaunch.turnOff' : 'relaunch.turnOn')}
-                  glyph={<RelaunchIcon />}
-                  pressed={relaunch}
-                  onClick={() => void api.setAutoGreeting(account.id, !relaunch)}
-                />
-              )}
-              <IconButton label={t('account.rename')} glyph="✎" onClick={onStartRename} />
-              {removable && (
-                <IconButton
-                  label={t('account.delete')}
-                  glyph="✕"
-                  onClick={() => void api.removeAccount(account.id)}
-                />
-              )}
-            </span>
-          </>
-        )}
-      </div>
+          </span>
+        </div>
+      )}
       {quota && !editing && tone && (
         <div class="quota-detail flex flex-col gap-1.5 pb-1.5">
           <span class={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] ${tone.text}`}>

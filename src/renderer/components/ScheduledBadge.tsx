@@ -43,7 +43,7 @@ export function ScheduledMark({
         aria-label={t('scheduled.badgeOpen')}
         title={t('scheduled.badgeTitle')}
         data-testid="scheduled-badge"
-        class={`${pill} bg-accent/10 font-medium text-accent hover:bg-accent/20 [-webkit-app-region:no-drag] ${focus}`}
+        class={`${pill} bg-accent/10 font-medium text-accent-ink hover:bg-accent/20 [-webkit-app-region:no-drag] ${focus}`}
         onClick={(e) => {
           e.stopPropagation();
           actions.openMenu(accountId, e.currentTarget);

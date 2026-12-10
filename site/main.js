@@ -132,11 +132,7 @@ function applyShots() {
   const hero = $('[data-shot-dark]');
   if (hero) {
     hero.media =
-      state.themeMode === 'auto'
-        ? '(prefers-color-scheme: dark)'
-        : isDark()
-          ? 'all'
-          : 'not all';
+      state.themeMode === 'auto' ? '(prefers-color-scheme: dark)' : isDark() ? 'all' : 'not all';
   }
   applySlide();
 }

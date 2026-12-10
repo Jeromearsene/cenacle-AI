@@ -32,7 +32,7 @@ import { DEFAULT_PROVIDER, isProviderId, providerOf } from './providers';
 
 export const MAX_NAME = 40;
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
-const PALETTE = [
+export const PALETTE = [
   '#d97757',
   '#6a9bcc',
   '#788c5d',

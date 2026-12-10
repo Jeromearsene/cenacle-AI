@@ -40,7 +40,7 @@ const PALETTE = [
   '#d4a72c',
   '#4aa3a2',
   '#cc6b8e',
-  '#8d8d8d',
+  '#a3b83f',
 ];
 
 export function makeAccount(existing: Account[], providerId: string = DEFAULT_PROVIDER): Account {

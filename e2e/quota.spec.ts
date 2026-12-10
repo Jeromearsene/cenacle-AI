@@ -13,7 +13,7 @@ import {
   remainingRatio,
   WINDOW_MS,
 } from '../src/shared/quota';
-import { evalIn, expect, type Launched, test, waitForServices } from './fixtures';
+import { addAccount, evalIn, expect, type Launched, test, waitForServices } from './fixtures';
 
 // Reading the banner: a pure function, no app needed.
 test.describe('usage banner parsing', () => {
@@ -729,6 +729,25 @@ test('the limit stays when the banner disappears, and the column header shows it
 
   await sidebar.getByRole('radio', { name: 'Grid' }).click();
   await expect(sidebar.locator('.cell-head .quota-pill')).toContainText('back');
+});
+
+test('in the grid, the usage tone washes the headers of the other cells, not the focused one', async ({
+  launch,
+  service,
+}) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'Claude');
+  const ids = await waitForServices(app, service.url, 2);
+  for (const id of ids) {
+    await evalIn(app, id, showBanner(`You are out of free messages until ${clockIn(2)}.`));
+  }
+  await sidebar.getByRole('radio', { name: 'Grid' }).click();
+  await expect(sidebar.locator('.cell-head .quota-bar')).toHaveCount(2);
+
+  // the pill and the bar carry the tone of the focused cell, on its own tint
+  await expect(sidebar.locator('.cell-head.active .quota-pill')).toBeVisible();
+  await expect(sidebar.locator('.cell-head.active .quota-wash')).toHaveCount(0);
+  await expect(sidebar.locator('.cell-head:not(.active) .quota-wash')).toHaveCount(1);
 });
 
 test('in the grid, the usage bar runs along the bottom of the focused header, under its ribbon', async ({

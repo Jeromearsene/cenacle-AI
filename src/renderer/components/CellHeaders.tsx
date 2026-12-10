@@ -119,9 +119,11 @@ export function CellHeaders({
               paddingLeft: windowButtons ? '84px' : undefined,
             }}
           >
-            {quota && (
+            {/* The wash of the usage tone goes under the tint of the focused cell: the two would
+                muddy each other, and the pill and the bar already carry the tone. */}
+            {quota && !current && (
               <span
-                class={`pointer-events-none absolute inset-0 ${toneClasses(quota, now).tint}`}
+                class={`quota-wash pointer-events-none absolute inset-0 ${toneClasses(quota, now).tint}`}
               />
             )}
             {corner && (

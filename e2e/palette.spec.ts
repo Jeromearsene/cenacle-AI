@@ -1,6 +1,6 @@
 // The colors a new account is given, with no Electron and no window.
 
-import { makeAccount } from '../src/main/state';
+import { makeAccount, parseState } from '../src/main/state';
 import type { Account } from '../src/shared/types';
 import { expect, test } from './fixtures';
 
@@ -20,4 +20,20 @@ test('the colors start over after the eighth account', () => {
   const accounts: Account[] = [];
   for (let i = 0; i < 9; i++) accounts.push(makeAccount(accounts));
   expect(accounts[8]?.color).toBe(accounts[0]?.color);
+});
+
+test.describe('accounts saved with the former grey', () => {
+  const account = (id: string, color: string) => ({ id, name: id, color, provider: 'claude' });
+
+  test('get the color that replaced it, and the other colors are left alone', () => {
+    const { accounts } = parseState({
+      accounts: [
+        account('aaaaaaaa', '#8d8d8d'),
+        account('bbbbbbbb', '#8D8D8D'),
+        account('cccccccc', '#6a9bcc'),
+        account('dddddddd', '#8e8e8e'),
+      ],
+    });
+    expect(accounts.map((a) => a.color)).toEqual(['#a3b83f', '#a3b83f', '#6a9bcc', '#8e8e8e']);
+  });
 });

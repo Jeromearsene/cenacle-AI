@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { mock } from 'node:test';
+import type { ElectronApplication } from '@playwright/test';
 import { PROVIDERS } from '../src/main/providers';
 import { createQuotaTracker, type QuotaTracker, type WindowEnd } from '../src/main/quota';
 import { isAcceptedMessage, responseType, type SentMessageShape } from '../src/main/sent-message';
@@ -724,7 +725,7 @@ test('the limit stays when the banner disappears, and the column header shows it
     id as number,
     `document.querySelector('[data-testid="message-warning"]')?.remove()`
   );
-  await sidebar.waitForTimeout(1000);
+  await scanned(app, id as number);
   await expect(sidebar.locator('.account .quota-pill')).toBeVisible();
 
   await sidebar.getByRole('radio', { name: 'Grid' }).click();
@@ -788,6 +789,30 @@ test('the French interface says "Plein"', async ({ launch, service }) => {
   await expect(sidebar.locator('.account .quota-pill')).toHaveText('Plein');
 });
 
+let markers = 0;
+
+/**
+ * Resolves once the page's preload has looked at everything the page showed so far, so that what
+ * has not appeared by then will not. A scan reads the banner first, then the replies, and sends in
+ * that order: a marker with no time, which the app ignores, is shown as a banner and awaited. Done
+ * twice: the second one is sent after anything the scan that saw the first one reported.
+ */
+async function scanned(app: ElectronApplication, id: number): Promise<void> {
+  await app.evaluate(({ ipcMain }) => {
+    const store = globalThis as { banners?: string[] };
+    if (store.banners) return;
+    const banners: string[] = [];
+    store.banners = banners;
+    ipcMain.on('account:quota-banner', (_event, text) => banners.push(String(text)));
+  });
+  const banners = () => app.evaluate(() => (globalThis as { banners?: string[] }).banners);
+  for (let i = 0; i < 2; i++) {
+    const marker = `scan marker ${++markers}`;
+    await evalIn(app, id, showBanner(marker));
+    await expect.poll(banners).toContain(marker);
+  }
+}
+
 // The real banner has no marker we can count on: it is recognized by what it says.
 const showMarkup = (html: string) =>
   `(() => { const el = document.createElement('div'); el.innerHTML = ${JSON.stringify(html)};
@@ -818,8 +843,17 @@ test('a time in a conversation is not mistaken for a banner', async ({ launch, s
     id as number,
     showMarkup(`<p>See you tomorrow, I am free until ${clockIn(2)}.</p><p>${long}</p>`)
   );
-  await sidebar.waitForTimeout(1200);
-  await expect(sidebar.locator('.quota-pill')).toHaveCount(0);
+  // Then a real banner, with no marker either, further down the page. The page is read from the
+  // top: had one of the texts above been taken for a banner, it would be reported instead of this
+  // warning.
+  await evalIn(
+    app,
+    id as number,
+    showMarkup(
+      `<div><p>You have used over 90% of your usage limit. Resets at ${clockIn(3)}.</p></div>`
+    )
+  );
+  await expect(sidebar.locator('.account .quota-pill')).toHaveText('90%+');
 });
 
 // The clock reading of the minute that starts 30 to 90 seconds from now: a reset that soon.
@@ -969,21 +1003,30 @@ test.describe('a reply that streams opens the window', () => {
     // A conversation opened: its replies are complete, and the user's messages are just there.
     await page(userMessage('a'));
     await page(reply('a', false));
-    await sidebar.waitForTimeout(800);
+    await scanned(app, id as number);
     await expect(sidebar.locator('.session-detail')).toHaveCount(0);
 
     // A message is sent: the reply streams.
     await page(userMessage('b'));
     await page(reply('b', true));
     await expect(sidebar.locator('.account .session-detail')).toBeVisible();
-    const end = await sidebar.locator('.account .session-at').textContent();
+    // The end itself, to the millisecond: the time shown would not change within a minute.
+    const windowEnd = () =>
+      sidebar.evaluate(async () => {
+        const { multi } = window as unknown as {
+          multi: { getState(): Promise<{ sessions: Record<string, { resetsAt: number }> }> };
+        };
+        return Object.values((await multi.getState()).sessions)[0]?.resetsAt;
+      });
+    const end = await windowEnd();
+    expect(end).toBeGreaterThan(Date.now());
 
     // The reply ends, and is retried (the same reply streams again): the end does not move.
     await page(reply('b', false));
-    await sidebar.waitForTimeout(800);
+    await scanned(app, id as number);
     await page(reply('b', true));
-    await sidebar.waitForTimeout(800);
-    expect(await sidebar.locator('.account .session-at').textContent()).toBe(end);
+    await scanned(app, id as number);
+    expect(await windowEnd()).toBe(end);
   });
 
   test('a page that is not a conversation says nothing', async ({
@@ -1002,7 +1045,7 @@ test.describe('a reply that streams opens the window', () => {
         el.setAttribute('data-is-streaming', 'true');
         document.body.append(el); })()`
     );
-    await sidebar.waitForTimeout(800);
+    await scanned(app, id as number);
     await expect(sidebar.locator('.session-detail')).toHaveCount(0);
   });
 });

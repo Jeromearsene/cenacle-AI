@@ -3,6 +3,7 @@
 // menu's shortcuts). The logic that needs no window is in switcher-logic.spec.ts.
 
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import { SIDEBAR_DEFAULT_W, SIDEBAR_ICONS_W } from '../src/shared/sidebar';
 import { addAccount, evalIn, expect, test, waitForServices } from './fixtures';
 
 // The default shortcut holds Control on every system (⌘ is never the default on macOS).
@@ -177,10 +178,22 @@ test('the shortcut does nothing with a single account, and the menu still switch
   launch,
 }) => {
   const { app, sidebar } = await launch();
+  // With one account the active one cannot change, so what is checked is that no page was made
+  // for the panel. Listening after the app does tells when it has dealt with the Tab.
+  await app.evaluate(({ BrowserWindow }) => {
+    const heard = globalThis as { tabs?: number };
+    heard.tabs = 0;
+    BrowserWindow.getAllWindows()[0]?.webContents.on('before-input-event', (_event, input) => {
+      if (input.type === 'keyDown' && input.key === 'Tab') heard.tabs = (heard.tabs ?? 0) + 1;
+    });
+  });
+  const pageCount = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().length);
+  const pagesBefore = await pageCount();
   await hold(app);
   await tab(app);
   await release(app);
-  await expect(sidebar.locator('.account.active .name')).toHaveText('Claude 1');
+  await expect.poll(() => app.evaluate(() => (globalThis as { tabs?: number }).tabs)).toBe(1);
+  expect(await pageCount()).toBe(pagesBefore);
   await addAccount(sidebar, 'ChatGPT');
   // the menu item, chosen with the mouse, goes straight to the other account
   await app.evaluate(({ Menu }) =>
@@ -545,7 +558,7 @@ test('the panel marks the current account, a limit that is reached and an unread
   await expect(sidebar.locator('.account .quota-pill')).toHaveText('Full');
   // a notification from an account nobody is looking at
   await evalIn(app, claude as number, 'new Notification("hello").title');
-  await expect(sidebar.locator('.account.unread, .account .unread-dot')).not.toHaveCount(0);
+  await expect(sidebar.locator('.account .unread-dot')).not.toHaveCount(0);
 
   await hold(app);
   await tab(app);
@@ -574,15 +587,18 @@ test('in the grid, the frame is where the cell is, whatever the sidebar', async 
         ),
       mode
     );
-    await expect
-      .poll(() =>
-        sidebar
-          .locator('.cell-head')
-          .first()
-          .boundingBox()
-          .then((b) => b?.x ?? -1)
-      )
-      .toBeGreaterThanOrEqual(0);
+    // the interface has taken the mode into account
+    if (mode === 'hidden') await expect(sidebar.locator('aside')).toHaveCount(0);
+    else {
+      await expect
+        .poll(() =>
+          sidebar
+            .locator('aside')
+            .boundingBox()
+            .then((b) => Math.round(b?.width ?? 0))
+        )
+        .toBe(mode === 'full' ? SIDEBAR_DEFAULT_W : SIDEBAR_ICONS_W);
+    }
     await hold(app);
     await tab(app);
     const panel = await panelPage(app);

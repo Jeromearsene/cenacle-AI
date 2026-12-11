@@ -114,8 +114,25 @@ test('a hidden page regaining focus does not change the active account', async (
   await expect(sidebar.locator('.account.active .name')).toHaveText('Gemini 1');
   const [claudeView] = await waitForServices(app, service.url, 2);
 
+  // Until its first load is over, a page's focus is turned down for another reason.
+  await expect
+    .poll(() =>
+      app.evaluate(({ webContents }, id) => webContents.fromId(id)?.isLoading(), claudeView)
+    )
+    .toBe(false);
   // Chromium may give the focus back to a hidden page (for example while closing).
   await app.evaluate(({ webContents }, id) => webContents.fromId(id)?.emit('focus'), claudeView);
 
-  await expect(sidebar.locator('.account.active .name')).toHaveText('Gemini 1');
+  // Asked of the main process, which has handled the focus by now: the interface could still show
+  // the former account for a moment after a change.
+  const active = await sidebar.evaluate(async () => {
+    const { multi } = window as unknown as {
+      multi: {
+        getState(): Promise<{ activeId: string; accounts: { id: string; name: string }[] }>;
+      };
+    };
+    const { activeId, accounts } = await multi.getState();
+    return accounts.find((a) => a.id === activeId)?.name;
+  });
+  expect(active).toBe('Gemini 1');
 });

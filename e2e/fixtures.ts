@@ -17,6 +17,8 @@ export interface FakeService {
   messages: string[];
   /** "signed-out": "/new" sends the page to "/login", which has no message box. */
   mode: 'ok' | 'signed-out';
+  /** How many times the sign-in page was asked for. */
+  signInVisits: number;
 }
 
 export interface LaunchOptions {
@@ -77,7 +79,13 @@ box.addEventListener('keydown', (e) => {
 
 async function startService(): Promise<{ service: FakeService; close: () => Promise<void> }> {
   const pageUserAgents: string[] = [];
-  const service: FakeService = { url: '', pageUserAgents, messages: [], mode: 'ok' };
+  const service: FakeService = {
+    url: '',
+    pageUserAgents,
+    messages: [],
+    mode: 'ok',
+    signInVisits: 0,
+  };
   const server = http.createServer((req, res) => {
     if (req.url === '/favicon.png') {
       res.setHeader('content-type', 'image/png');
@@ -124,6 +132,7 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
       return;
     }
     if (req.method === 'GET' && pathname === '/login') {
+      service.signInVisits++;
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end('<!doctype html><title>sign in</title><h1>sign in</h1>');
       return;
@@ -165,7 +174,9 @@ export const test = base.extend<Fixtures>({
   },
 
   launch: async ({ service, userDataDir }, use, testInfo) => {
-    const launched: Launched[] = [];
+    // The sidebar is missing when the app started but its interface never showed up: the app
+    // still has to be closed.
+    const launched: { app: ElectronApplication; sidebar?: Page }[] = [];
     await use(async ({ lang = 'en', animations = false, env = {} }: LaunchOptions = {}) => {
       // On Linux, Chromium's sandbox is refused as root (container) and on GitHub runners
       // (Ubuntu 24.04 restricts user namespaces).
@@ -184,15 +195,17 @@ export const test = base.extend<Fixtures>({
           ...env,
         },
       });
+      const running: (typeof launched)[number] = { app };
+      launched.push(running);
       const sidebar = await findSidebar(app);
-      launched.push({ app, sidebar });
+      running.sidebar = sidebar;
       return { app, sidebar };
     });
     // On failure, a screenshot of the interface helps understand what happened.
     if (testInfo.status !== testInfo.expectedStatus) {
       for (const [i, { sidebar }] of launched.entries()) {
         await sidebar
-          .screenshot({ path: testInfo.outputPath(`interface-${i}.png`) })
+          ?.screenshot({ path: testInfo.outputPath(`interface-${i}.png`) })
           .catch(() => {});
       }
     }

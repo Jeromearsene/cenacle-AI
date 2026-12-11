@@ -18,5 +18,9 @@ export default defineConfig({
   // own data folder and its own fake service, so none depends on another; with a single worker
   // this changes nothing about how the tests run.
   fullyParallel: true,
+  // On CI a failed test is run once more. A test that fails and then passes does not fail the
+  // run: the summary lists it as "flaky", which shows which tests are unstable instead of
+  // hiding them behind a rerun of the whole job by hand. Locally a failure stays a failure.
+  retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
 });

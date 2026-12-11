@@ -7,6 +7,7 @@ import type { PublicState, Theme } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { hideServiceViews } from '../views-hidden';
+import { AccountsField } from './AccountsField';
 import { AutoGreetingField } from './AutoGreetingField';
 import { IconButton } from './IconButton';
 import {
@@ -187,6 +188,7 @@ export function Settings({
             }))}
             onChange={(pref) => void api.setTheme(pref)}
           />
+          <AccountsField state={state} />
           <SegmentedControl
             label={t('settings.sidebar')}
             value={state.sidebarMode}

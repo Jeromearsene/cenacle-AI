@@ -1,6 +1,8 @@
 interface Props {
   /** The colors offered, in order. */
   colors: string[];
+  /** How many chips on a row: all of them, or fewer to make a block. */
+  columns?: number;
   /** The color the account has: checked when it is one of `colors`. */
   value: string;
   label: string;
@@ -28,10 +30,23 @@ const CHECK = (
 );
 
 /** A row of colors to choose from. One tab stop; the arrow keys move the choice. */
-export function ColorSwatches({ colors, value, label, optionLabel, onPick, onSubmit }: Props) {
+export function ColorSwatches({
+  colors,
+  columns = 4,
+  value,
+  label,
+  optionLabel,
+  onPick,
+  onSubmit,
+}: Props) {
   const current = colors.findIndex((c) => c.toLowerCase() === value.toLowerCase());
   return (
-    <div role="radiogroup" aria-label={label} class="colors grid w-fit grid-cols-4 gap-2.5">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      class="colors grid w-fit gap-2.5"
+      style={{ gridTemplateColumns: `repeat(${columns}, 18px)` }}
+    >
       {colors.map((color, i) => {
         const checked = i === current;
         return (

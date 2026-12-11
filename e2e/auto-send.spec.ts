@@ -13,7 +13,15 @@ import {
   watchStateScript,
 } from '../src/main/auto-send';
 import { PROVIDERS } from '../src/main/providers';
-import { evalIn, expect, test, waitForServices } from './fixtures';
+import {
+  answerDialogs,
+  chooseDevelopmentEntry,
+  evalIn,
+  expect,
+  shownDialogs,
+  test,
+  waitForServices,
+} from './fixtures';
 
 const shape: AutoSendShape = {
   newChatPath: '/new',
@@ -327,25 +335,14 @@ test.describe('the scripts, in a page', () => {
 });
 
 test.describe('View → Development → Send test message', () => {
-  /** Chooses the entry, answering every dialog with button `answer`; returns what they said. */
+  /** Chooses the entry, answering every dialog with button `answer`. */
   async function choose(
     app: import('@playwright/test').ElectronApplication,
     answer: number
   ): Promise<void> {
-    await app.evaluate(({ dialog, Menu }, response) => {
-      const shown: string[] = [];
-      (globalThis as Record<string, unknown>).__shown = shown;
-      dialog.showMessageBox = (async (...args: unknown[]) => {
-        shown.push((args[args.length - 1] as { detail?: string }).detail ?? '');
-        return { response, checkboxChecked: false };
-      }) as typeof dialog.showMessageBox;
-      const view = Menu.getApplicationMenu()?.items.find((item) => item.label === 'View');
-      const dev = view?.submenu?.items.find((item) => item.label === 'Development');
-      dev?.submenu?.items.find((item) => item.id === 'send-test-message')?.click();
-    }, answer);
+    await answerDialogs(app, answer);
+    await chooseDevelopmentEntry(app, 'send-test-message');
   }
-  const shown = (app: import('@playwright/test').ElectronApplication) =>
-    app.evaluate(() => (globalThis as Record<string, unknown>).__shown as string[]);
   const windowCount = (app: import('@playwright/test').ElectronApplication) =>
     app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
 
@@ -358,8 +355,8 @@ test.describe('View → Development → Send test message', () => {
     const windowsBefore = await windowCount(app);
 
     await choose(app, 0);
-    await expect.poll(async () => (await shown(app)).length).toBe(2);
-    const [confirm, result] = await shown(app);
+    await expect.poll(async () => (await shownDialogs(app)).length).toBe(2);
+    const [confirm, result] = await shownDialogs(app);
     expect(confirm).toContain('Bonjour');
     expect(result).toContain('the message was sent');
     expect(result).toContain('/chat/abc');
@@ -374,9 +371,9 @@ test.describe('View → Development → Send test message', () => {
     const { app } = await launch();
     await waitForServices(app, service.url, 1);
     await choose(app, 1);
-    await expect.poll(async () => (await shown(app)).length).toBe(1);
+    await expect.poll(async () => (await shownDialogs(app)).length).toBe(1);
     await new Promise((resolve) => setTimeout(resolve, 500));
-    expect(await shown(app)).toHaveLength(1);
+    expect(await shownDialogs(app)).toHaveLength(1);
     expect(service.messages).toEqual([]);
   });
 
@@ -388,8 +385,8 @@ test.describe('View → Development → Send test message', () => {
     await waitForServices(app, service.url, 1);
     service.mode = 'signed-out';
     await choose(app, 0);
-    await expect.poll(async () => (await shown(app)).length).toBe(2);
-    expect((await shown(app))[1]).toContain('signed out');
+    await expect.poll(async () => (await shownDialogs(app)).length).toBe(2);
+    expect((await shownDialogs(app))[1]).toContain('signed out');
     expect(service.messages).toEqual([]);
   });
 });

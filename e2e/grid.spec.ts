@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { parseState } from '../src/main/state';
 import { focusRing } from '../src/shared/focus-ring';
 import {
@@ -29,7 +29,7 @@ import {
   setSplitSize,
   syncGrid,
 } from '../src/shared/grid';
-import { accountNames, addAccount, expect, test } from './fixtures';
+import { accountNames, addAccount, expect, nativeViews, test } from './fixtures';
 
 const row = (children: GridNode[], sizes?: number[]): GridNode => ({
   type: 'split',
@@ -546,15 +546,6 @@ test('a new account joins the end of the grid, and Single shows one again', asyn
   await sidebar.getByRole('radio', { name: 'Single' }).click();
   await expect(heads(sidebar)).toHaveCount(1);
 });
-
-// Native side: the service pages are separate views placed by the main process.
-const nativeViews = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) =>
-    (BrowserWindow.getAllWindows()[0]?.contentView.children ?? []).map((v) => ({
-      ...(v as unknown as { getBounds(): Electron.Rectangle }).getBounds(),
-      visible: (v as unknown as { getVisible(): boolean }).getVisible(),
-    }))
-  );
 
 test('each service page sits right under its header, and pages are hidden while dragging', async ({
   launch,

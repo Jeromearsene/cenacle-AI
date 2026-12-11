@@ -1,4 +1,12 @@
-import { accountNames, addAccount, evalIn, expect, test, waitForServices } from './fixtures';
+import {
+  accountNames,
+  addAccount,
+  evalIn,
+  expect,
+  publicState,
+  test,
+  waitForServices,
+} from './fixtures';
 
 test('adds an account of the chosen service', async ({ launch }) => {
   const { sidebar } = await launch();
@@ -113,14 +121,6 @@ test('a hidden page regaining focus does not change the active account', async (
 
   // Asked of the main process, which has handled the focus by now: the interface could still show
   // the former account for a moment after a change.
-  const active = await sidebar.evaluate(async () => {
-    const { multi } = window as unknown as {
-      multi: {
-        getState(): Promise<{ activeId: string; accounts: { id: string; name: string }[] }>;
-      };
-    };
-    const { activeId, accounts } = await multi.getState();
-    return accounts.find((a) => a.id === activeId)?.name;
-  });
-  expect(active).toBe('Gemini 1');
+  const { activeId, accounts } = await publicState(sidebar);
+  expect(accounts.find((a) => a.id === activeId)?.name).toBe('Gemini 1');
 });

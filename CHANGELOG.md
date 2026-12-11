@@ -1,5 +1,25 @@
 # cenacle-ai
 
+## 0.18.0
+
+### Minor Changes
+
+- [#149](https://github.com/Jeromearsene/cenacle-AI/pull/149) [`b4b394a`](https://github.com/Jeromearsene/cenacle-AI/commit/b4b394a385476155d9b134b8c6dd963bab2230d7) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The color of an account can be changed: the rename field of the sidebar now has a row of colors under it (Enter saves, Esc cancels). The color follows everywhere: the badge, the frame and header of the grid cell, and the icon of the account's notifications.
+
+- [#158](https://github.com/Jeromearsene/cenacle-AI/pull/158) [`c2a18a2`](https://github.com/Jeromearsene/cenacle-AI/commit/c2a18a24c84889c38f2783407ef8a57cd2feb6e9) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The settings have an "Accounts" section: the name and the color of every account, changed as soon as they are edited. It is the way to change them when the sidebar shows only icons or is hidden.
+
+### Patch Changes
+
+- [#144](https://github.com/Jeromearsene/cenacle-AI/pull/144) [`adb14a8`](https://github.com/Jeromearsene/cenacle-AI/commit/adb14a884ae785b453025a36ed08035276b55901) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The focused cell of the grid is easier to see, mostly in the light theme: its header has a ribbon of the account's color on top, a stronger tint and a bold name, the frame is darkened when the color would not stand out from the gaps between cells, and the headers of the other cells step back.
+
+- [#148](https://github.com/Jeromearsene/cenacle-AI/pull/148) [`ac3a480`](https://github.com/Jeromearsene/cenacle-AI/commit/ac3a480a37949378ebeed3010d283e4b1b59d4e2) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Accounts that had the old grey color now get the lime green that replaced it in the default palette.
+
+- [#147](https://github.com/Jeromearsene/cenacle-AI/pull/147) [`9c4cbf7`](https://github.com/Jeromearsene/cenacle-AI/commit/9c4cbf76a54976e5a4415c7b289247a99a8c1a8e) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The eighth default account color is now a lime green instead of a grey, which looked like an inactive account. Accounts that already have the grey keep it.
+
+- [#145](https://github.com/Jeromearsene/cenacle-AI/pull/145) [`f89f219`](https://github.com/Jeromearsene/cenacle-AI/commit/f89f219040ea1ed8d7eefebe21f23ec76ec35d4f) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - In the grid, the focused cell's header no longer takes the color wash of its usage state on top of its own tint: the pill and the bar still show it.
+
+- [#146](https://github.com/Jeromearsene/cenacle-AI/pull/146) [`71bc3eb`](https://github.com/Jeromearsene/cenacle-AI/commit/71bc3ebd47458b691d86e37b3282c7bd34bd94fd) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The text of the "Relaunch" and "Scheduled" pills is darker in the light theme and lighter in the dark one, so it can be read on any account's header.
+
 ## 0.17.1
 
 ### Patch Changes

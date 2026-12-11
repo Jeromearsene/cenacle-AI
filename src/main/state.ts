@@ -35,7 +35,7 @@ const COLOR_RE = /^#[0-9a-f]{6}$/i;
 /** The grey that used to be the eighth default color, and the color that took its place. */
 const FORMER_GREY = '#8d8d8d';
 const GREY_REPLACEMENT = '#a3b83f';
-const PALETTE = [
+export const PALETTE = [
   '#d97757',
   '#6a9bcc',
   '#788c5d',

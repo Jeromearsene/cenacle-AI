@@ -1,0 +1,31 @@
+<!--
+  Claude's conversation-search results panel (claude.ai), captured via View → Development →
+  Capture search DOM (see src/main/search-capture.ts) and anonymized: the real title and item id
+  are replaced with placeholders, everything else (structure, attributes, the relative-date
+  wording) is kept as captured.
+
+  Classes and inline styles were stripped by the capture tool's cleanup pass, so this fixture
+  cannot say whether (or how) Claude visually highlights the matched term in a result's title.
+-->
+<div id="command-palette-results" role="listbox" aria-label="Résultats de recherche" class="flex shrink-0 flex-col gap-1">
+  <div role="group" aria-label="Résultats de recherche">
+    <div role="presentation">
+      <button role="option" aria-selected="true" tabindex="-1" id="command-palette-item-00000000-0000-4000-8000-000000000001" data-item-type="conversation" aria-keyshortcuts="Alt+Enter">
+        <div>
+          <div><span data-cds="Icon" aria-hidden="true"></span></div>
+          <span><span>Example conversation about </span><span>widgets</span><span> and gears</span></span>
+        </div>
+        <span>
+          <span><span data-cds="Icon" data-cds-mirror="" dir="ltr" aria-hidden="true"></span></span>
+          <span>Mois dernier</span>
+        </span>
+      </button>
+      <span aria-hidden="true" data-palette-own-keys="">
+        <button type="button" data-cds="Button" data-cds-icon-only="" data-cds-ghost="" data-size="xs" aria-label="Actions" tabindex="-1" data-testid="palette-row-actions-button" id="_r_b7_" data-base-ui-tooltip-trigger="">
+          <span aria-hidden="true"><span data-cds-part="paint"></span></span>
+          <span><span data-cds="Icon" aria-hidden="true"></span></span>
+        </button>
+      </span>
+    </div>
+  </div>
+</div>

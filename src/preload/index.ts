@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { Locale } from '../shared/i18n';
+import type { SearchResultEvent, SearchTarget } from '../shared/search';
 import type { SwitcherPanel } from '../shared/switcher';
 import type { Layout, MultiApi, PublicState, ShortcutCapture, Theme } from '../shared/types';
 
@@ -82,6 +83,20 @@ const api: MultiApi = {
     ipcRenderer.on('open-settings', listener);
     return () => ipcRenderer.removeListener('open-settings', listener);
   },
+  search: (query: string) => ipcRenderer.invoke('search:run', query),
+  setSearchOpen: (open: boolean) => ipcRenderer.invoke('search:setOpen', open),
+  onSearchResult: (cb) => {
+    const listener = (_event: unknown, result: SearchResultEvent) => cb(result);
+    ipcRenderer.on('search:result', listener);
+    return () => ipcRenderer.removeListener('search:result', listener);
+  },
+  onOpenSearch: (cb) => {
+    const listener = () => cb();
+    ipcRenderer.on('open-search', listener);
+    return () => ipcRenderer.removeListener('open-search', listener);
+  },
+  openSearchHit: (accountId: string, target: SearchTarget, query: string) =>
+    ipcRenderer.invoke('search:open', accountId, target, query),
 };
 
 contextBridge.exposeInMainWorld('multi', api);

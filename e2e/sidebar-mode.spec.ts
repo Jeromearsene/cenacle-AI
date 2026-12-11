@@ -87,6 +87,7 @@ test.describe('sidebar modes (pure logic)', () => {
     const mac = reservedAccelerators(true);
     expect(mac.has('CmdOrCtrl+1')).toBe(true);
     expect(mac.has('CmdOrCtrl+R')).toBe(true);
+    expect(mac.has('CmdOrCtrl+Shift+F')).toBe(true);
     expect(mac.has(DEFAULT_SIDEBAR_SHORTCUT)).toBe(false);
     expect(mac.has(DEFAULT_LAYOUT_SHORTCUT)).toBe(false);
     // the shortcut to the next account is changeable now: it is no longer reserved

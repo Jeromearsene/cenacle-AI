@@ -130,7 +130,7 @@ import { captureScript, parseCaptureOutcome } from './search-capture';
 import { countRecognized, createRequestLog, formatRequests, type RequestLog } from './send-capture';
 import { watchSentMessages } from './sent-message';
 import { createShortcutHint, shortcutModifierFor } from './shortcut-hint';
-import { MAX_NAME, makeAccount, readState, writeStateFile } from './state';
+import { isAccountColor, MAX_NAME, makeAccount, PALETTE, readState, writeStateFile } from './state';
 import { createSwitcher } from './switcher-view';
 import { createUnread } from './unread';
 import { checkForUpdates } from './updater';
@@ -1068,6 +1068,7 @@ function publicState(): PublicState {
     locale,
     localeOverride: state.localeOverride,
     theme: state.theme,
+    palette: PALETTE,
     providers: Object.values(PROVIDERS).map(({ id, label, autoSend }) => {
       const icon = bundledIcons[id] ?? state.providerIcons[id];
       return {
@@ -1429,6 +1430,21 @@ function renameAccount(id: string, name: unknown): boolean {
   return true;
 }
 
+function setAccountColor(id: string, color: unknown): boolean {
+  const acc = findAccount(id);
+  if (!acc || !isAccountColor(color)) return false;
+  const next = color.toLowerCase();
+  if (acc.color === next) return true;
+  acc.color = next;
+  // The notifications of this account carry its color as their icon: tell the service page.
+  const view = views.get(id);
+  if (view && !view.webContents.isDestroyed()) {
+    view.webContents.send('account:recolored', dotDataUrl(next));
+  }
+  refresh({ relayout: false });
+  return true;
+}
+
 async function removeAccount(id: string): Promise<boolean> {
   const acc = findAccount(id);
   if (!acc || state.accounts.length <= 1) return false;
@@ -1766,6 +1782,7 @@ handle('accounts:add', (providerId) =>
 );
 handle('accounts:select', (id) => isId(id) && selectAccount(id));
 handle('accounts:rename', (id, name) => isId(id) && renameAccount(id, name));
+handle('accounts:setColor', (id, color) => isId(id) && setAccountColor(id, color));
 handle('wake:set', (enabled) => (typeof enabled === 'boolean' ? setWake(enabled) : 'failed'));
 handle('wake:removePermission', () => removeWakePermission());
 handle('accounts:setScheduledMessage', (id, text) => {

@@ -68,11 +68,21 @@ const install = (identity: Identity) => {
   void webFrame.executeJavaScript(script(identity, CLICK_EVENT, SHOWN_EVENT));
 };
 
-install(readIdentity());
+let identity = readIdentity();
+install(identity);
 
 // The account was renamed.
 ipcRenderer.on('account:renamed', (_event, name: unknown) => {
-  if (typeof name === 'string') install({ ...readIdentity(), name });
+  if (typeof name !== 'string') return;
+  identity = { ...identity, name };
+  install(identity);
+});
+
+// The account was given another color: its notifications carry it as their icon.
+ipcRenderer.on('account:recolored', (_event, icon: unknown) => {
+  if (typeof icon !== 'string') return;
+  identity = { ...identity, icon };
+  install(identity);
 });
 
 // A notification was raised (at load, from the page or from its service worker): the app marks

@@ -11,6 +11,8 @@ const api: MultiApi = {
   addAccount: (providerId: string) => ipcRenderer.invoke('accounts:add', providerId),
   selectAccount: (id: string) => ipcRenderer.invoke('accounts:select', id),
   renameAccount: (id: string, name: string) => ipcRenderer.invoke('accounts:rename', id, name),
+  setAccountColor: (id: string, color: string) =>
+    ipcRenderer.invoke('accounts:setColor', id, color),
   setAutoGreeting: (id: string, enabled: boolean) =>
     ipcRenderer.invoke('accounts:setAutoGreeting', id, enabled),
   setScheduledMessage: (id: string, text: string | null) =>

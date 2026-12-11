@@ -1,12 +1,11 @@
 import { inflateSync } from 'node:zlib';
-import type { Page } from '@playwright/test';
 import {
   ARG_PREFIX,
   dotDataUrl,
   dotPng,
   identityArgument,
 } from '../src/main/account-notifications';
-import { evalIn, expect, test, waitForServices } from './fixtures';
+import { addAccount, evalIn, expect, test, waitForServices } from './fixtures';
 
 test.describe('notification dot and identity', () => {
   test('the dot is a valid PNG in the account color with a transparent background', () => {
@@ -44,12 +43,6 @@ test.describe('notification dot and identity', () => {
 
 const notifTitle = (app: Parameters<typeof evalIn>[0], id: number, title: string) =>
   evalIn<string>(app, id, `new Notification(${JSON.stringify(title)}).title`);
-
-async function addAccount(sidebar: Page, label: string): Promise<void> {
-  await sidebar.getByRole('button', { name: '+ Add account' }).click();
-  await sidebar.getByRole('menuitem', { name: label }).click();
-  await sidebar.locator('input.rename').press('Enter');
-}
 
 test.describe('service page notifications', () => {
   test('carry the account name and color dot, even when created at load', async ({

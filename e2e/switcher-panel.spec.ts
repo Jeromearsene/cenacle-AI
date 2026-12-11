@@ -4,7 +4,7 @@
 
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { SIDEBAR_DEFAULT_W, SIDEBAR_ICONS_W } from '../src/shared/sidebar';
-import { addAccount, evalIn, expect, test, waitForServices } from './fixtures';
+import { addAccount, evalIn, expect, publicState, test, waitForServices } from './fixtures';
 
 // The default shortcut holds Control on every system (⌘ is never the default on macOS).
 const HOLD = 'Control';
@@ -447,14 +447,7 @@ test('an account that is deleted during the switch leaves the panel', async ({ l
   await tab(app);
   const dialog = (await panelPage(app)).getByRole('dialog');
   await expect(selected(dialog)).toHaveText('ChatGPT 1');
-  const id = await sidebar.evaluate(async () => {
-    const api = (
-      window as unknown as {
-        multi: { getState(): Promise<{ accounts: { id: string; name: string }[] }> };
-      }
-    ).multi;
-    return (await api.getState()).accounts.find((a) => a.name === 'ChatGPT 1')?.id;
-  });
+  const id = (await publicState(sidebar)).accounts.find((a) => a.name === 'ChatGPT 1')?.id;
   await sidebar.evaluate(
     (id) =>
       (window as unknown as { multi: { removeAccount(id: string): void } }).multi.removeAccount(
@@ -666,15 +659,7 @@ test('a click on a tile whose account just left goes nowhere', async ({ launch }
   const panel = await panelPage(app);
   const dialog = panel.getByRole('dialog');
   await expect(selected(dialog)).toHaveText('ChatGPT 1');
-  const activeId = () =>
-    sidebar.evaluate(
-      async () =>
-        (
-          await (
-            window as unknown as { multi: { getState(): Promise<{ activeId: string }> } }
-          ).multi.getState()
-        ).activeId
-    );
+  const activeId = async () => (await publicState(sidebar)).activeId;
   const before = await activeId();
   // the call is answered once the main process has dealt with it: if the selected account had
   // been gone to, the state would say so by now
@@ -701,15 +686,7 @@ test('the shortcuts of the menu do nothing during a switch, and work again once 
   await addAccount(sidebar, 'ChatGPT');
   await addAccount(sidebar, 'Gemini');
   const active = sidebar.locator('.account.active .name');
-  const activeId = () =>
-    sidebar.evaluate(
-      async () =>
-        (
-          await (
-            window as unknown as { multi: { getState(): Promise<{ activeId: string }> } }
-          ).multi.getState()
-        ).activeId
-    );
+  const activeId = async () => (await publicState(sidebar)).activeId;
   // The menu's shortcuts are CmdOrCtrl+key: ⌘ on macOS, where Control is what is held to switch.
   const menuModifier = process.platform === 'darwin' ? 'meta' : 'control';
   const typed = async (to: 'window' | 'panel', key: string, switching = false) => {

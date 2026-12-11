@@ -11,7 +11,7 @@ import {
   toIconUrl,
 } from '../src/main/provider-icons';
 import { PROVIDERS } from '../src/main/providers';
-import { addAccount, expect, test, waitForServices } from './fixtures';
+import { addAccount, editState, expect, savedState, test, waitForServices } from './fixtures';
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -138,8 +138,8 @@ test('the icon a service announces is shown next to its accounts and kept for th
   await expect(logo).toHaveAttribute('src', /^data:image\/png;base64,/);
   await app.close();
 
-  const saved = JSON.parse(fs.readFileSync(path.join(userDataDir, 'state.json'), 'utf8'));
-  expect(saved.providerIcons.claude).toMatch(/^data:image\/png;base64,/);
+  const saved = savedState(userDataDir);
+  expect(saved.providerIcons?.claude).toMatch(/^data:image\/png;base64,/);
 });
 
 test('the icon of a service whose accounts are not shown is found all the same', async ({
@@ -153,10 +153,9 @@ test('the icon of a service whose accounts are not shown is found all the same',
   await first.app.close();
 
   // The saved icons are forgotten: the next launch has to find them again.
-  const file = path.join(userDataDir, 'state.json');
-  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  saved.providerIcons = {};
-  fs.writeFileSync(file, JSON.stringify(saved));
+  editState(userDataDir, (saved) => {
+    saved.providerIcons = {};
+  });
 
   const { sidebar } = await launch();
   const chip = sidebar.locator('.provider-filter .chip', { hasText: 'ChatGPT' });

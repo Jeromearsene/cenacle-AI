@@ -13,7 +13,7 @@ import {
   remainingRatio,
   WINDOW_MS,
 } from '../src/shared/quota';
-import { evalIn, expect, type Launched, test, waitForServices } from './fixtures';
+import { addAccount, evalIn, expect, type Launched, test, waitForServices } from './fixtures';
 
 // Reading the banner: a pure function, no app needed.
 test.describe('usage banner parsing', () => {
@@ -731,7 +731,26 @@ test('the limit stays when the banner disappears, and the column header shows it
   await expect(sidebar.locator('.cell-head .quota-pill')).toContainText('back');
 });
 
-test('in the grid, the line under the focused header gives way to the usage bar', async ({
+test('in the grid, the usage tone washes the headers of the other cells, not the focused one', async ({
+  launch,
+  service,
+}) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'Claude');
+  const ids = await waitForServices(app, service.url, 2);
+  for (const id of ids) {
+    await evalIn(app, id, showBanner(`You are out of free messages until ${clockIn(2)}.`));
+  }
+  await sidebar.getByRole('radio', { name: 'Grid' }).click();
+  await expect(sidebar.locator('.cell-head .quota-bar')).toHaveCount(2);
+
+  // the pill and the bar carry the tone of the focused cell, on its own tint
+  await expect(sidebar.locator('.cell-head.active .quota-pill')).toBeVisible();
+  await expect(sidebar.locator('.cell-head.active .quota-wash')).toHaveCount(0);
+  await expect(sidebar.locator('.cell-head:not(.active) .quota-wash')).toHaveCount(1);
+});
+
+test('in the grid, the usage bar runs along the bottom of the focused header, under its ribbon', async ({
   launch,
   service,
 }) => {
@@ -740,15 +759,15 @@ test('in the grid, the line under the focused header gives way to the usage bar'
   await sidebar.getByRole('radio', { name: 'Grid' }).click();
   const head = sidebar.locator('.cell-head');
 
-  // no bar: the focused cell has its line (an inset shadow)
+  // no bar: the focused cell has its ribbon along the top edge (an inset shadow)
   await expect(head).toHaveCount(1);
-  await expect(head).toHaveCSS('box-shadow', /inset/);
+  await expect(head).toHaveCSS('box-shadow', /0px 3px 0px 0px inset/);
 
-  // a bar: no line, and the bar is back along the bottom edge of the header, 3 px tall
+  // a bar: the ribbon stays, and the bar runs along the bottom edge of the header, 3 px tall
   await evalIn(app, id as number, showBanner(`You are out of free messages until ${clockIn(2)}.`));
   const bar = head.locator('.quota-bar');
   await expect(bar).toBeVisible();
-  await expect(head).toHaveCSS('box-shadow', 'none');
+  await expect(head).toHaveCSS('box-shadow', /0px 3px 0px 0px inset/);
   const geometry = async () => {
     const h = (await head.boundingBox()) as { y: number; height: number };
     const b = (await bar.boundingBox()) as { y: number; height: number };

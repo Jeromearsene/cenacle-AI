@@ -88,6 +88,26 @@ test.describe('service page notifications', () => {
     await expect.poll(() => notifTitle(app, id as number, 'Salut')).toBe('Perso · Salut');
   });
 
+  test('follow the account being given another color', async ({ launch, service }) => {
+    const { app, sidebar } = await launch();
+    const [id] = await waitForServices(app, new URL(service.url).origin, 1);
+    await sidebar.locator('.account .name').dblclick();
+    const blue = await sidebar.locator('.colors .swatch').nth(1).getAttribute('data-color');
+    await sidebar.locator('.colors .swatch').nth(1).click();
+    await sidebar.locator('input.rename').press('Enter');
+    await expect
+      .poll(() => evalIn<string>(app, id as number, 'new Notification("x").icon'))
+      .toBe(dotDataUrl(blue as string));
+    // and the new name still reaches the page after it, with that icon
+    await sidebar.locator('.account .name').dblclick();
+    await sidebar.locator('input.rename').fill('Perso');
+    await sidebar.locator('input.rename').press('Enter');
+    await expect.poll(() => notifTitle(app, id as number, 'Salut')).toBe('Perso · Salut');
+    expect(await evalIn<string>(app, id as number, 'new Notification("x").icon')).toBe(
+      dotDataUrl(blue as string)
+    );
+  });
+
   test('clicking the notification shows the matching account', async ({ launch, service }) => {
     const { app, sidebar } = await launch();
     await addAccount(sidebar, 'ChatGPT');

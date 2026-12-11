@@ -537,11 +537,14 @@ test('the layout and the sizes survive a restart', async ({ launch }) => {
   expect(after).toEqual(widths);
 });
 
-test('a new account joins the end of the grid', async ({ launch }) => {
+test('a new account joins the end of the grid, and Single shows one again', async ({ launch }) => {
   const { sidebar } = await launch();
   await sidebar.getByRole('radio', { name: 'Grid' }).click();
   await addAccount(sidebar, 'Gemini');
   await expect.poll(() => headNames(sidebar)).toEqual(['Claude 1', 'Gemini 1']);
+
+  await sidebar.getByRole('radio', { name: 'Single' }).click();
+  await expect(heads(sidebar)).toHaveCount(1);
 });
 
 // Native side: the service pages are separate views placed by the main process.

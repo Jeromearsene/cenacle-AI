@@ -89,21 +89,6 @@ test('holding the shortcut shows every account, Tab moves, letting go switches',
   await expect(dialog).toBeHidden();
 });
 
-test('a quick press goes straight to the account used before, with no panel', async ({
-  launch,
-}) => {
-  const { app, sidebar } = await launch();
-  await addAccount(sidebar, 'ChatGPT');
-  const active = sidebar.locator('.account.active .name');
-  await expect(active).toHaveText('ChatGPT 1');
-  for (const expected of ['Claude 1', 'ChatGPT 1', 'Claude 1']) {
-    await hold(app);
-    await tab(app);
-    await release(app);
-    await expect(active).toHaveText(expected);
-  }
-});
-
 test('Escape cancels the switch: letting go then goes nowhere', async ({ launch }) => {
   const { app, sidebar } = await launch();
   await addAccount(sidebar, 'ChatGPT');

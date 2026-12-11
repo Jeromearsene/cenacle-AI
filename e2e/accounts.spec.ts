@@ -34,18 +34,6 @@ test('renames an account on double click', async ({ launch }) => {
   await expect.poll(() => accountNames(sidebar)).toEqual(['Perso']);
 });
 
-test('shows all accounts in the grid', async ({ launch }) => {
-  const { sidebar } = await launch();
-  await addAccount(sidebar, 'Claude');
-  await expect(sidebar.locator('.cell-head')).toHaveCount(1);
-
-  await sidebar.getByRole('radio', { name: 'Grid' }).click();
-  await expect(sidebar.locator('.cell-head')).toHaveCount(2);
-
-  await sidebar.getByRole('radio', { name: 'Single' }).click();
-  await expect(sidebar.locator('.cell-head')).toHaveCount(1);
-});
-
 test('isolates the cookies and storage of each account', async ({ launch, service }) => {
   const { app, sidebar } = await launch();
   await addAccount(sidebar, 'Claude');

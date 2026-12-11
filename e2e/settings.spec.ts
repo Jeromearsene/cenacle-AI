@@ -432,8 +432,10 @@ test.describe('accounts', () => {
     await field.press('Enter');
     await expect.poll(() => accountNames(sidebar)).toEqual(['Perso']);
 
+    // Tab leaves the field like a click elsewhere would, without depending on where the pointer
+    // lands (the click on the heading failed once on the macOS runner)
     await field.fill('Work');
-    await panel.getByRole('heading', { name: 'Settings' }).click();
+    await field.press('Tab');
     await expect.poll(() => accountNames(sidebar)).toEqual(['Work']);
 
     await field.fill('   ');

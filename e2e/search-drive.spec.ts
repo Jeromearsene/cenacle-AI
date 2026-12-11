@@ -2,11 +2,13 @@ import {
   closeKeyEvents,
   DRIVERS,
   openKeyEvents,
+  openReplay,
   parseFocusedInput,
   platformModifier,
   pollUntil,
   searchAccount,
   typeKeyEvents,
+  withTimeout,
 } from '../src/main/search-drive';
 import { expect, test } from './fixtures';
 
@@ -333,5 +335,77 @@ test.describe('searchAccount', () => {
         target: { kind: 'url', url: 'https://claude.ai/chat/00000000-0000-4000-8000-0000000000f2' },
       },
     ]);
+  });
+
+  test('a page whose results read never responds at all (a true hang, not a rejection or an empty answer) still settles, as search-unavailable, within the timeout budget', async () => {
+    // Confirmed live: a service's own "no results, try X instead" state can leave
+    // executeJavaScript itself never resolving — not throwing, just never coming back. pollUntil's
+    // retries only forgive a *rejected* read (see the "throws" tests above); nothing in it can
+    // rescue one that simply never settles. Only the hard timeout around the whole call can.
+    const events: unknown[] = [];
+    let call = 0;
+    const answers = [{ focused: true, tag: 'INPUT' }, { items: [] }]; // focus, then the baseline read
+    const wc = {
+      executeJavaScript: () => {
+        const i = call++;
+        if (i < answers.length) return Promise.resolve(answers[i]);
+        return new Promise<unknown>(() => {}); // the results read: never resolves, never rejects
+      },
+      sendInputEvent: (ev: unknown) => {
+        events.push(ev);
+      },
+    };
+    const result = await searchAccount(
+      wc,
+      'perplexity',
+      'acc1',
+      'https://www.perplexity.ai',
+      'pokemon',
+      { focusSchedule: [1], resultsSchedule: [1, 1], sleep: noSleep, timeoutMs: 20 }
+    );
+    expect(result).toEqual({ status: 'search-unavailable', hits: [] });
+  });
+});
+
+test.describe('openReplay', () => {
+  test('a page whose results read never responds at all still settles, as false, within the timeout budget', async () => {
+    // Same guarantee as searchAccount's own hang test above, for the other entry point that
+    // drives a page the same way (reopening a Perplexity replay result).
+    let call = 0;
+    const answers = [{ focused: true, tag: 'INPUT' }, { items: [] }];
+    const wc = {
+      executeJavaScript: () => {
+        const i = call++;
+        if (i < answers.length) return Promise.resolve(answers[i]);
+        return new Promise<unknown>(() => {});
+      },
+      sendInputEvent: () => {},
+    };
+    const ok = await openReplay(wc, 'perplexity', 'some-id', 'pokemon', {
+      focusSchedule: [1],
+      resultsSchedule: [1, 1],
+      sleep: noSleep,
+      timeoutMs: 20,
+    });
+    expect(ok).toBe(false);
+  });
+});
+
+test.describe('withTimeout', () => {
+  test('resolves with whichever settles first — the promise, when it is faster', async () => {
+    const result = await withTimeout(Promise.resolve('fast'), 50, 'label');
+    expect(result).toBe('fast');
+  });
+
+  test('rejects once the deadline passes, for a promise that never settles', async () => {
+    await expect(withTimeout(new Promise(() => {}), 10, 'a hung read')).rejects.toThrow(
+      /a hung read timed out after 10ms/
+    );
+  });
+
+  test('still rejects with the original error when the promise itself rejects first', async () => {
+    await expect(withTimeout(Promise.reject(new Error('boom')), 50, 'label')).rejects.toThrow(
+      'boom'
+    );
   });
 });

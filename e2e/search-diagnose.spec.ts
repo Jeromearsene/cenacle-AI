@@ -227,6 +227,42 @@ test.describe('runSearchDiagnosis', () => {
     );
   });
 
+  test('a read that never responds at all mid-run (a true hang, not a rejection) keeps the last known value too, rather than freezing the whole run', async () => {
+    // Confirmed live: a service's own page can leave executeJavaScript itself never resolving —
+    // not throwing, just never coming back. A plain .catch(), as in the "throws mid-run" test
+    // above, cannot survive that; only PER_READ_TIMEOUT_MS (overridden here to stay fast) can.
+    let resultsCalls = 0;
+    const wc = {
+      executeJavaScript: (script: string) => {
+        if (script === pageStateScript()) {
+          return Promise.resolve({ visibilityState: 'hidden', hidden: true, activeTag: 'INPUT' });
+        }
+        if (script === focusedInputScript())
+          return Promise.resolve({ focused: true, tag: 'INPUT' });
+        if (script === activeValueScript()) return Promise.resolve({ tag: 'INPUT', value: 'q' });
+        if (script === DRIVERS.claude.extractScript()) {
+          resultsCalls += 1;
+          if (resultsCalls === 1) return Promise.resolve({ items: [{ title: 'First' }] });
+          return new Promise<unknown>(() => {}); // every later read: never resolves, never rejects
+        }
+        return Promise.resolve(null);
+      },
+      sendInputEvent: () => {},
+    };
+    const log = await runSearchDiagnosis(wc, 'claude', DRIVERS.claude, 'q', 'linux', {
+      ...fastOptions,
+      focusFor: 0,
+      valueFor: 0,
+      resultsFor: 15,
+      resultsEvery: 5,
+      perReadTimeoutMs: 5,
+    });
+    expect(log.results[0].value).toEqual({ count: 1, firstTitle: 'First' });
+    expect(log.results.every((s) => s.value.count === 1 && s.value.firstTitle === 'First')).toBe(
+      true
+    );
+  });
+
   test('a read that throws from the very first sample falls back to "nothing yet", not a crash', async () => {
     const wc = {
       executeJavaScript: async (script: string) => {
@@ -337,6 +373,20 @@ test.describe('View → Development → Diagnose search', () => {
     }
     // One report per account, separated, not concatenated into one.
     expect(report.split('='.repeat(72))).toHaveLength(4);
+    // Each account's raw timeline is followed by what searchAccount itself — the exact function
+    // the live global search calls — actually concludes from that same page: the fixture service
+    // has no command palette of its own (see fixtures.ts), so its own open shortcut never focuses
+    // anything and every account settles on "search-unavailable" within budget, every time.
+    const verdicts = [
+      ...report.matchAll(
+        /concludes for this same query, right now[^\n]*\n\s*status=(\S+) hits=(\d+)/g
+      ),
+    ];
+    expect(verdicts).toHaveLength(4);
+    for (const [, status, hits] of verdicts) {
+      expect(status).toBe('search-unavailable');
+      expect(hits).toBe('0');
+    }
 
     const file = detail.split('\n').find((line) => line.endsWith('.txt')) as string;
     expect(fs.readFileSync(file, 'utf8')).toBe(report);

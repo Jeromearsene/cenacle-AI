@@ -186,6 +186,37 @@ export async function pollUntil<T>(
 export const FOCUS_SCHEDULE = [60, 120, 200, 320];
 export const RESULTS_SCHEDULE = [150, 250, 400, 600, 900];
 
+/** The hard ceiling on one account's whole search (confirmed live: a service's own page can leave
+ * `executeJavaScript` itself never resolving — not rejecting, just never settling — most likely
+ * when a native "no results, try X instead" state of its own triggers a navigation or a busy
+ * render mid-read). `pollUntil`'s retries only forgive a *rejected* read; nothing else here can
+ * survive a read that simply never comes back, and without this, that one account would block its
+ * whole generation forever (see runSearch in index.ts, and searchSettled in shared/search-groups,
+ * which a stuck generation keeps from ever becoming true — so a query typed while it hangs is
+ * queued, per SearchPanel.tsx, but never gets to run either). Generous: well past the FOCUS_ and
+ * RESULTS_SCHEDULE budgets combined (≈3s), so a merely slow account is never cut off early. */
+export const ACCOUNT_SEARCH_TIMEOUT_MS = 8000;
+
+/** Races `promise` against a hard deadline, rejecting with a plain timeout error if it loses —
+ * the one thing that can rescue a read that never settles (see ACCOUNT_SEARCH_TIMEOUT_MS above).
+ * The original promise is left running; there is no way to cancel `executeJavaScript` once
+ * issued, so its eventual result (if any) is simply ignored. */
+export function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    promise.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      }
+    );
+  });
+}
+
 export interface DriveResult {
   status: SearchStatus;
   hits: SearchHit[];
@@ -196,6 +227,8 @@ export interface DriveOptions {
   focusSchedule?: number[];
   resultsSchedule?: number[];
   sleep?: (ms: number) => Promise<void>;
+  /** Overrides ACCOUNT_SEARCH_TIMEOUT_MS — tests only. */
+  timeoutMs?: number;
 }
 
 type DriveWebContents = Pick<WebContents, 'executeJavaScript' | 'sendInputEvent'>;
@@ -242,23 +275,19 @@ async function openAndType(
   return { focused: true, baseline };
 }
 
-/**
- * Runs the whole sequence against one account's page: open, type, read, close. `wc` only needs
- * `executeJavaScript` and `sendInputEvent` — Electron's WebContents satisfies that, and so does a
- * lighter stand-in in tests.
- */
-export async function searchAccount(
+/** The part of `searchAccount` actually worth timing out (see ACCOUNT_SEARCH_TIMEOUT_MS): kept
+ * separate so the timeout race wraps the whole sequence, including `openAndType`'s own first
+ * read, without this function needing to know it is being raced at all. */
+async function searchAccountInner(
   wc: DriveWebContents,
   provider: string,
   accountId: string,
   origin: string,
   query: string,
-  options: DriveOptions = {}
+  options: DriveOptions,
+  driver: SearchDriver
 ): Promise<DriveResult> {
   const { resultsSchedule = RESULTS_SCHEDULE, sleep } = options;
-  const driver = DRIVERS[provider];
-  if (!driver || query.length === 0) return { status: 'search-unavailable', hits: [] };
-
   const { focused, baseline } = await openAndType(wc, provider, query, options, driver);
   if (!focused) return { status: 'search-unavailable', hits: [] };
   // See openAndType: a read that just repeats this same (possibly non-empty) resting list back
@@ -281,6 +310,30 @@ export async function searchAccount(
 }
 
 /**
+ * Runs the whole sequence against one account's page: open, type, read, close. `wc` only needs
+ * `executeJavaScript` and `sendInputEvent` — Electron's WebContents satisfies that, and so does a
+ * lighter stand-in in tests. Bounded by ACCOUNT_SEARCH_TIMEOUT_MS no matter what the page itself
+ * does (see withTimeout): a hung read never leaves this unresolved.
+ */
+export async function searchAccount(
+  wc: DriveWebContents,
+  provider: string,
+  accountId: string,
+  origin: string,
+  query: string,
+  options: DriveOptions = {}
+): Promise<DriveResult> {
+  const driver = DRIVERS[provider];
+  if (!driver || query.length === 0) return { status: 'search-unavailable', hits: [] };
+
+  return withTimeout(
+    searchAccountInner(wc, provider, accountId, origin, query, options, driver),
+    options.timeoutMs ?? ACCOUNT_SEARCH_TIMEOUT_MS,
+    `search(${provider})`
+  ).catch(() => ({ status: 'search-unavailable', hits: [] }));
+}
+
+/**
  * Reopens a Perplexity `replay` result (see SearchTarget): the id-only result has no URL of its
  * own, so reopening it means doing again, live, exactly what finding it the first time did —
  * reopen the search, retype the same query, wait for the list — and then, the one extra step,
@@ -289,17 +342,15 @@ export async function searchAccount(
  * the account's own history can change between searching and opening) leaves the dialog closed
  * again, the same "as if nothing happened" guarantee searchAccount gives on its own failure path.
  */
-export async function openReplay(
+async function openReplayInner(
   wc: DriveWebContents,
   provider: string,
   resultId: string,
   query: string,
-  options: DriveOptions = {}
+  options: DriveOptions,
+  driver: SearchDriver
 ): Promise<boolean> {
   const { resultsSchedule = RESULTS_SCHEDULE, sleep } = options;
-  const driver = DRIVERS[provider];
-  if (!driver?.clickScript || query.length === 0) return false;
-
   const { focused, baseline } = await openAndType(wc, provider, query, options, driver);
   if (!focused) return false;
   const baselineKey = JSON.stringify(baseline);
@@ -316,10 +367,31 @@ export async function openReplay(
     return false;
   }
 
-  const clicked = await wc.executeJavaScript(driver.clickScript(resultId)).catch(() => false);
+  // biome-ignore lint/style/noNonNullAssertion: driver?.clickScript already checked by the caller
+  const clicked = await wc.executeJavaScript(driver.clickScript!(resultId)).catch(() => false);
   if (clicked !== true) {
     for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
     return false;
   }
   return true;
+}
+
+/** Bounded the same way as searchAccount (see ACCOUNT_SEARCH_TIMEOUT_MS) and for the same
+ * reason — a replay click is still one or two `executeJavaScript` reads away from ever settling
+ * on its own. */
+export async function openReplay(
+  wc: DriveWebContents,
+  provider: string,
+  resultId: string,
+  query: string,
+  options: DriveOptions = {}
+): Promise<boolean> {
+  const driver = DRIVERS[provider];
+  if (!driver?.clickScript || query.length === 0) return false;
+
+  return withTimeout(
+    openReplayInner(wc, provider, resultId, query, options, driver),
+    options.timeoutMs ?? ACCOUNT_SEARCH_TIMEOUT_MS,
+    `replay(${provider})`
+  ).catch(() => false);
 }

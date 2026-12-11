@@ -22,7 +22,17 @@ import {
   openKeyEvents,
   parseFocusedInput,
   typeKeyEvents,
+  withTimeout,
 } from './search-drive';
+
+/** The ceiling on one single sample read (see sampleFor below) — generous next to how fast any of
+ * these reads should normally be (well under 100ms), but short enough that a hang doesn't cost the
+ * whole per-sample budget. Confirmed live: a service's own page can leave `executeJavaScript`
+ * itself never resolving (not throwing — just never coming back), which the plain `.catch()`
+ * below, built only to forgive a rejection, cannot survive on its own. Without this, that one
+ * read would freeze this whole diagnosis (and, one level up, every account still waiting behind
+ * it in diagnoseSearch's loop) rather than just that one sample. */
+const PER_READ_TIMEOUT_MS = 3000;
 
 /** One sample of a value taken repeatedly over the course of the diagnosis, each tagged with how
  * many milliseconds had elapsed since the run started. */
@@ -125,23 +135,27 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
  * search-drive.ts, then keeps going on a fixed interval rather than stopping at the first sample
  * that looks done — the point here is the whole trajectory, not the final answer.
  *
- * A read that throws keeps the previous value instead of failing the whole run, the same
- * resilience `pollUntil` has (and for the same reason: a page already suspected of being
+ * A read that throws, or that never comes back at all within PER_READ_TIMEOUT_MS, keeps the
+ * previous value instead of failing — or freezing — the whole run, the same resilience
+ * `pollUntil` has against a rejection (and for the same reason: a page already suspected of being
  * backgrounded, throttled, or navigating away mid-diagnosis is exactly the page most likely to
- * have one read fail without that meaning the whole account should be given up on). `fallback`
- * is what a failure on the very first sample falls back to, before there is a previous value. */
+ * have one read fail, or hang, without that meaning the whole account should be given up on). A
+ * hang that repeats shows up in the report as the same value holding still for several samples in
+ * a row — itself a useful signal, not hidden. `fallback` is what a failure on the very first
+ * sample falls back to, before there is a previous value. */
 async function sampleFor<T>(
   read: () => Promise<T>,
   start: number,
   totalMs: number,
   everyMs: number,
-  fallback: T
+  fallback: T,
+  perReadTimeoutMs: number
 ): Promise<Sample<T>[]> {
   const samples: Sample<T>[] = [];
   const deadline = start + totalMs;
   let last = fallback;
   for (;;) {
-    last = await read().catch(() => last);
+    last = await withTimeout(read(), perReadTimeoutMs, 'sample read').catch(() => last);
     samples.push({ elapsedMs: Date.now() - start, value: last });
     const now = Date.now();
     if (now >= deadline) return samples;
@@ -162,6 +176,8 @@ export interface DiagnoseOptions {
    * past that budget, to see whether a slow service ever catches up outside it. */
   resultsFor?: number;
   resultsEvery?: number;
+  /** Overrides PER_READ_TIMEOUT_MS — tests only. */
+  perReadTimeoutMs?: number;
 }
 
 /**
@@ -184,10 +200,15 @@ export async function runSearchDiagnosis(
     valueEvery = 80,
     resultsFor = 6000,
     resultsEvery = 250,
+    perReadTimeoutMs = PER_READ_TIMEOUT_MS,
   } = options;
   const start = Date.now();
+  // Same guard as sampleFor's own reads, for the two one-off reads outside any sampling loop —
+  // a hang here is just as able to freeze the whole diagnosis as one inside the loop.
+  const readOnce = (script: string) =>
+    withTimeout(wc.executeJavaScript(script), perReadTimeoutMs, 'one-off read').catch(() => null);
 
-  const before = parsePageState(await wc.executeJavaScript(pageStateScript()).catch(() => null));
+  const before = parsePageState(await readOnce(pageStateScript()));
 
   for (const ev of openKeyEvents(provider, platform)) wc.sendInputEvent(ev);
   const focus = await sampleFor(
@@ -195,10 +216,11 @@ export async function runSearchDiagnosis(
     start,
     focusFor,
     focusEvery,
-    { focused: false, tag: null }
+    { focused: false, tag: null },
+    perReadTimeoutMs
   );
 
-  const afterOpen = parsePageState(await wc.executeJavaScript(pageStateScript()).catch(() => null));
+  const afterOpen = parsePageState(await readOnce(pageStateScript()));
 
   for (const ev of typeKeyEvents(query)) wc.sendInputEvent(ev);
   const activeValue = await sampleFor(
@@ -206,7 +228,8 @@ export async function runSearchDiagnosis(
     start,
     valueFor,
     valueEvery,
-    { tag: null, value: null }
+    { tag: null, value: null },
+    perReadTimeoutMs
   );
 
   const results = await sampleFor(
@@ -217,7 +240,8 @@ export async function runSearchDiagnosis(
     start,
     resultsFor,
     resultsEvery,
-    { count: 0, firstTitle: null }
+    { count: 0, firstTitle: null },
+    perReadTimeoutMs
   );
 
   for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);

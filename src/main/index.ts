@@ -1756,7 +1756,19 @@ async function diagnoseSearch(): Promise<void> {
           DIAGNOSE_QUERY,
           process.platform
         );
-        reports.push(formatDiagnosisReport(log));
+        // The raw timeline above is deliberately uninterpreted (see runSearchDiagnosis) — this is
+        // the other half: what the live global search itself (searchAccount, same timeout budget
+        // a real search gets) actually concludes from this same page, right now. Read side by
+        // side, a timeline that looks fine but a verdict that still comes back empty or
+        // unavailable points at searchAccount's own done-check or timeout, not at the page.
+        const origin = new URL(urlOf(acc)).origin;
+        const verdict = await searchAccount(wc, acc.provider, acc.id, origin, DIAGNOSE_QUERY);
+        const verdictLine =
+          `\n\nWhat the live search itself concludes for this same query, right now ` +
+          `(searchAccount, same timeout budget a real search gets):\n` +
+          `  status=${verdict.status} hits=${verdict.hits.length}` +
+          (verdict.hits[0] ? ` firstTitle=${JSON.stringify(verdict.hits[0].title)}` : '');
+        reports.push(formatDiagnosisReport(log) + verdictLine);
       } catch (err) {
         // This account's page crashing or navigating away mid-run is exactly the kind of thing
         // this tool is probing for, so it must not cost every other account its own result —

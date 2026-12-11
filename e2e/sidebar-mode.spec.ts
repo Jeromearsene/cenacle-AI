@@ -20,7 +20,7 @@ import {
   SIDEBAR_ICONS_W,
   sidebarWidthFor,
 } from '../src/shared/sidebar';
-import { expect, test } from './fixtures';
+import { expect, test, visibleViewX } from './fixtures';
 
 /** The shortcut to the next account on the machine running the tests. */
 const SWITCHER = defaultShortcut('switcher', process.platform === 'darwin');
@@ -209,14 +209,6 @@ test.describe('sidebar modes (pure logic)', () => {
     });
   });
 });
-
-// Native side: the service pages are separate views placed by the main process.
-const visibleViewX = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) =>
-    (BrowserWindow.getAllWindows()[0]?.contentView.children ?? [])
-      .filter((v) => (v as unknown as { getVisible(): boolean }).getVisible())
-      .map((v) => (v as unknown as { getBounds(): Electron.Rectangle }).getBounds().x)
-  );
 
 /** What the user does with the shortcut: the menu item that carries it. */
 const switchMode = (app: ElectronApplication) =>

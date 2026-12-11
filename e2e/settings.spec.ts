@@ -1,16 +1,13 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import type { ElectronApplication, Locator, Page } from '@playwright/test';
-import { parseState } from '../src/main/state';
-import { accountNames, addAccount, expect, test } from './fixtures';
-
-// The toggle button and the panel are found through the stable `#settings` id, never through
-// their accessible name: these tests switch the interface language mid-run, and that name is
-// exactly what changes.
-async function openSettings(sidebar: Page) {
-  await sidebar.locator('#settings > button').click();
-  return sidebar.locator('[role="dialog"]');
-}
+import type { Locator, Page } from '@playwright/test';
+import {
+  accountNames,
+  addAccount,
+  expect,
+  nativeViewsVisible,
+  openSettings,
+  readState,
+  test,
+} from './fixtures';
 
 test('System is selected by default for both language and theme', async ({ launch }) => {
   const { sidebar } = await launch();
@@ -321,16 +318,8 @@ test('reachable from the application menu, under ⌘, / Ctrl,', async ({ launch 
   await expect(sidebar.locator('[role="dialog"]')).toBeVisible();
 });
 
-// Native side: the service pages are separate views placed by the main process (see grid.spec.ts),
-// stacked above the window's own page — so the dialog, drawn in that page, can only cover them if
-// main hides those views while it's open.
-const nativeViewsVisible = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) =>
-    (BrowserWindow.getAllWindows()[0]?.contentView.children ?? []).map((v) =>
-      (v as unknown as { getVisible(): boolean }).getVisible()
-    )
-  );
-
+// The service pages are stacked above the window's own page, so the dialog, drawn in that page, can
+// only cover them if main hides their views while it's open.
 test('opening Settings hides the service pages, so the dialog covers them too', async ({
   launch,
 }) => {
@@ -384,9 +373,7 @@ test.describe('automatic relaunch', () => {
     await expect(greeting).toHaveAttribute('aria-checked', 'true');
     await first.app.close();
 
-    const saved = parseState(
-      JSON.parse(fs.readFileSync(path.join(userDataDir, 'state.json'), 'utf8'))
-    );
+    const saved = readState(userDataDir);
     expect(saved.accounts.map((a) => a.autoGreeting)).toEqual([true]);
 
     const second = await launch();

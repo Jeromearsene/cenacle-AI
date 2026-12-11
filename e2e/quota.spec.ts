@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { mock } from 'node:test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { PROVIDERS } from '../src/main/providers';
@@ -14,7 +12,17 @@ import {
   remainingRatio,
   WINDOW_MS,
 } from '../src/shared/quota';
-import { addAccount, evalIn, expect, type Launched, test, waitForServices } from './fixtures';
+import {
+  addAccount,
+  editState,
+  evalIn,
+  expect,
+  type Launched,
+  publicState,
+  savedState,
+  test,
+  waitForServices,
+} from './fixtures';
 
 // Reading the banner: a pure function, no app needed.
 test.describe('usage banner parsing', () => {
@@ -892,13 +900,8 @@ const wakeAfter = (app: ElectronApplication, hours: number) =>
   }, hours * 3600e3);
 
 // The deduced window's end, to the millisecond: the time shown would not change within a minute.
-const windowEnd = (sidebar: Page) =>
-  sidebar.evaluate(async () => {
-    const { multi } = window as unknown as {
-      multi: { getState(): Promise<{ sessions: Record<string, { resetsAt: number }> }> };
-    };
-    return Object.values((await multi.getState()).sessions)[0]?.resetsAt;
-  });
+const windowEnd = async (sidebar: Page) =>
+  Object.values((await publicState(sidebar)).sessions)[0]?.resetsAt;
 
 test('the first message after a reset opens a window and shows the next reset', async ({
   launch,
@@ -963,12 +966,11 @@ test('the estimated window and the end of a limit survive a restart of the app',
   // A first launch only creates state.json; its account is the one used below.
   const first = await launch();
   await first.app.close();
-  const file = path.join(userDataDir, 'state.json');
-  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const id = saved.accounts[0].id as string;
+  const { id } = savedState(userDataDir).accounts[0];
   // The app was closed while the account was at its limit, which ended an hour ago.
-  saved.usage = { [id]: { limitEndsAt: Date.now() - 3600e3 } };
-  fs.writeFileSync(file, JSON.stringify(saved));
+  editState(userDataDir, (saved) => {
+    saved.usage = { [id]: { limitEndsAt: Date.now() - 3600e3 } };
+  });
 
   // So the first message sent now opens a window…
   const second = await launch({ lang: 'fr' });
@@ -979,10 +981,7 @@ test('the estimated window and the end of a limit survive a restart of the app',
   const text = await reset.textContent();
   // …which is kept: written to state.json, and shown again after another restart.
   await expect
-    .poll(() => {
-      const usage = JSON.parse(fs.readFileSync(file, 'utf8')).usage?.[id];
-      return typeof usage?.windowStartedAt;
-    })
+    .poll(() => typeof savedState(userDataDir).usage?.[id]?.windowStartedAt)
     .toBe('number');
   await second.app.close();
 
@@ -1000,10 +999,9 @@ test.describe('a reply that streams opens the window', () => {
   ): Promise<Launched> => {
     const first = await launch();
     await first.app.close();
-    const file = path.join(userDataDir, 'state.json');
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    saved.usage = { [saved.accounts[0].id]: { reopenable: true } };
-    fs.writeFileSync(file, JSON.stringify(saved));
+    editState(userDataDir, (saved) => {
+      saved.usage = { [saved.accounts[0].id]: { reopenable: true } };
+    });
     return launch();
   };
 

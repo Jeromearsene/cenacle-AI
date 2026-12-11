@@ -7,7 +7,15 @@ import {
   maskPath,
 } from '../src/main/send-capture';
 import { isAcceptedMessage, type SentMessageShape } from '../src/main/sent-message';
-import { evalIn, expect, test, waitForServices } from './fixtures';
+import {
+  answerDialogs,
+  chooseDevelopmentEntry,
+  evalIn,
+  expect,
+  shownDialogs,
+  test,
+  waitForServices,
+} from './fixtures';
 
 const origin = 'https://claude.ai';
 const conversation = `${origin}/api/organizations/0d4b2c1e-7a3f-4c1a-9a55-1f2e3d4c5b6a/chat_conversations/9f8e7d6c-5b4a-4321-8abc-0123456789ab`;
@@ -77,23 +85,10 @@ test.describe('send requests capture', () => {
 test.describe('View → Development → Capture send requests', () => {
   /** Answers the dialogs for the test and clicks the menu entry. */
   const trigger = async (app: Parameters<typeof evalIn>[0]) => {
-    await app.evaluate(({ dialog, clipboard, Menu }) => {
-      const g = globalThis as Record<string, unknown>;
-      const shown = (g.__shown as string[] | undefined) ?? [];
-      g.__shown = shown;
-      dialog.showMessageBox = (async (...args: unknown[]) => {
-        const options = args[args.length - 1] as { detail?: string };
-        shown.push(options.detail ?? '');
-        return { response: 0, checkboxChecked: false };
-      }) as typeof dialog.showMessageBox;
-      clipboard.clear();
-      const view = Menu.getApplicationMenu()?.items.find((item) => item.label === 'View');
-      const dev = view?.submenu?.items.find((item) => item.label === 'Development');
-      dev?.submenu?.items.find((item) => item.id === 'capture-send-requests')?.click();
-    });
+    await answerDialogs(app);
+    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await chooseDevelopmentEntry(app, 'capture-send-requests');
   };
-  const shown = (app: Parameters<typeof evalIn>[0]) =>
-    app.evaluate(() => (globalThis as Record<string, unknown>).__shown as string[]);
 
   test('copies and saves what the page sent, and says whether a message was recognized', async ({
     launch,
@@ -104,8 +99,8 @@ test.describe('View → Development → Capture send requests', () => {
 
     // Nothing sent yet: the tool says so.
     await trigger(app);
-    await expect.poll(async () => (await shown(app)).length).toBe(1);
-    expect((await shown(app))[0]).toContain('No POST request seen');
+    await expect.poll(async () => (await shownDialogs(app)).length).toBe(1);
+    expect((await shownDialogs(app))[0]).toContain('No POST request seen');
 
     const send = (path: string) =>
       evalIn<number>(
@@ -117,8 +112,8 @@ test.describe('View → Development → Capture send requests', () => {
     await send('/api/organizations/o1/chat_conversations/c1/completion?token=secret');
 
     await trigger(app);
-    await expect.poll(async () => (await shown(app)).length).toBe(2);
-    const detail = (await shown(app))[1] as string;
+    await expect.poll(async () => (await shownDialogs(app)).length).toBe(2);
+    const detail = (await shownDialogs(app))[1] as string;
     expect(detail).toContain('2 POST requests since the last capture, 1 taken for a message sent');
 
     const report = await app.evaluate(({ clipboard }) => clipboard.readText());
@@ -134,7 +129,7 @@ test.describe('View → Development → Capture send requests', () => {
 
     // A capture only covers what happened since the previous one.
     await trigger(app);
-    await expect.poll(async () => (await shown(app)).length).toBe(3);
-    expect((await shown(app))[2]).toContain('No POST request seen');
+    await expect.poll(async () => (await shownDialogs(app)).length).toBe(3);
+    expect((await shownDialogs(app))[2]).toContain('No POST request seen');
   });
 });

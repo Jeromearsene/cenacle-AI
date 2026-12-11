@@ -1,19 +1,13 @@
 import { inflateSync } from 'node:zlib';
-import type { Page } from '@playwright/test';
 import {
   ARG_PREFIX,
   dotDataUrl,
   dotPng,
   identityArgument,
-  notificationTitle,
 } from '../src/main/account-notifications';
-import { evalIn, expect, test, waitForServices } from './fixtures';
+import { addAccount, evalIn, expect, test, waitForServices } from './fixtures';
 
-test.describe('notification dot and title', () => {
-  test('the title starts with the account name', () => {
-    expect(notificationTitle('Personal', 'Reply ready')).toBe('Personal · Reply ready');
-  });
-
+test.describe('notification dot and identity', () => {
   test('the dot is a valid PNG in the account color with a transparent background', () => {
     const png = dotPng('#d97757', 64);
     expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -50,12 +44,6 @@ test.describe('notification dot and title', () => {
 const notifTitle = (app: Parameters<typeof evalIn>[0], id: number, title: string) =>
   evalIn<string>(app, id, `new Notification(${JSON.stringify(title)}).title`);
 
-async function addAccount(sidebar: Page, label: string): Promise<void> {
-  await sidebar.getByRole('button', { name: '+ Add account' }).click();
-  await sidebar.getByRole('menuitem', { name: label }).click();
-  await sidebar.locator('input.rename').press('Enter');
-}
-
 test.describe('service page notifications', () => {
   test('carry the account name and color dot, even when created at load', async ({
     launch,
@@ -91,6 +79,26 @@ test.describe('service page notifications', () => {
     await sidebar.locator('input.rename').fill('Perso');
     await sidebar.locator('input.rename').press('Enter');
     await expect.poll(() => notifTitle(app, id as number, 'Salut')).toBe('Perso · Salut');
+  });
+
+  test('follow the account being given another color', async ({ launch, service }) => {
+    const { app, sidebar } = await launch();
+    const [id] = await waitForServices(app, new URL(service.url).origin, 1);
+    await sidebar.locator('.account .name').dblclick();
+    const blue = await sidebar.locator('.colors .swatch').nth(1).getAttribute('data-color');
+    await sidebar.locator('.colors .swatch').nth(1).click();
+    await sidebar.locator('input.rename').press('Enter');
+    await expect
+      .poll(() => evalIn<string>(app, id as number, 'new Notification("x").icon'))
+      .toBe(dotDataUrl(blue as string));
+    // and the new name still reaches the page after it, with that icon
+    await sidebar.locator('.account .name').dblclick();
+    await sidebar.locator('input.rename').fill('Perso');
+    await sidebar.locator('input.rename').press('Enter');
+    await expect.poll(() => notifTitle(app, id as number, 'Salut')).toBe('Perso · Salut');
+    expect(await evalIn<string>(app, id as number, 'new Notification("x").icon')).toBe(
+      dotDataUrl(blue as string)
+    );
   });
 
   test('clicking the notification shows the matching account', async ({ launch, service }) => {

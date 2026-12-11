@@ -1,16 +1,13 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import type { ElectronApplication, Locator, Page } from '@playwright/test';
-import { parseState } from '../src/main/state';
-import { addAccount, expect, test } from './fixtures';
-
-// The toggle button and the panel are found through the stable `#settings` id, never through
-// their accessible name: these tests switch the interface language mid-run, and that name is
-// exactly what changes.
-async function openSettings(sidebar: Page) {
-  await sidebar.locator('#settings > button').click();
-  return sidebar.locator('[role="dialog"]');
-}
+import type { Locator, Page } from '@playwright/test';
+import {
+  accountNames,
+  addAccount,
+  expect,
+  nativeViewsVisible,
+  openSettings,
+  readState,
+  test,
+} from './fixtures';
 
 test('System is selected by default for both language and theme', async ({ launch }) => {
   const { sidebar } = await launch();
@@ -52,7 +49,8 @@ test('closes on Escape and on an outside click', async ({ launch }) => {
 
 test('Tab stays inside the open panel', async ({ launch }) => {
   // Only the selected radio of each group is in the Tab order (roving tabindex), so with the
-  // defaults that's: Language/System, Theme/System, Sidebar/Full, the Change button of each of
+  // defaults that's: Language/System, Theme/System, the name and the checked color of the one
+  // account, Sidebar/Full, the Change button of each of
   // the three shortcuts (the order of the third one comes right after it), and the close button,
   // which comes first in the DOM. Opening focuses the first setting directly, not the close button.
   const { sidebar } = await launch();
@@ -66,6 +64,8 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   const sidebarFull = panel.getByRole('radiogroup', { name: 'Sidebar' }).getByRole('radio', {
     name: 'Full',
   });
+  const accountName = panel.locator('input.name-field');
+  const accountColor = panel.locator('.accounts-settings .swatch[aria-checked="true"]');
   const change = panel
     .getByRole('group', { name: 'Shortcut to switch the sidebar mode' })
     .getByRole('button', { name: 'Change' });
@@ -93,6 +93,10 @@ test('Tab stays inside the open panel', async ({ launch }) => {
 
   await sidebar.keyboard.press('Tab');
   await expect(themeSystem).toBeFocused();
+  await sidebar.keyboard.press('Tab');
+  await expect(accountName).toBeFocused();
+  await sidebar.keyboard.press('Tab');
+  await expect(accountColor).toBeFocused();
   await sidebar.keyboard.press('Tab');
   await expect(sidebarFull).toBeFocused();
   await sidebar.keyboard.press('Tab');
@@ -132,6 +136,10 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   await expect(changeLayout).toBeFocused();
   await sidebar.keyboard.press('Shift+Tab');
   await expect(change).toBeFocused();
+  await sidebar.keyboard.press('Shift+Tab');
+  await expect(sidebarFull).toBeFocused();
+  await sidebar.keyboard.press('Shift+Tab');
+  await expect(accountColor).toBeFocused();
 });
 
 test('arrow keys move the selection within a group', async ({ launch }) => {
@@ -310,16 +318,8 @@ test('reachable from the application menu, under ⌘, / Ctrl,', async ({ launch 
   await expect(sidebar.locator('[role="dialog"]')).toBeVisible();
 });
 
-// Native side: the service pages are separate views placed by the main process (see grid.spec.ts),
-// stacked above the window's own page — so the dialog, drawn in that page, can only cover them if
-// main hides those views while it's open.
-const nativeViewsVisible = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) =>
-    (BrowserWindow.getAllWindows()[0]?.contentView.children ?? []).map((v) =>
-      (v as unknown as { getVisible(): boolean }).getVisible()
-    )
-  );
-
+// The service pages are stacked above the window's own page, so the dialog, drawn in that page, can
+// only cover them if main hides their views while it's open.
 test('opening Settings hides the service pages, so the dialog covers them too', async ({
   launch,
 }) => {
@@ -373,9 +373,7 @@ test.describe('automatic relaunch', () => {
     await expect(greeting).toHaveAttribute('aria-checked', 'true');
     await first.app.close();
 
-    const saved = parseState(
-      JSON.parse(fs.readFileSync(path.join(userDataDir, 'state.json'), 'utf8'))
-    );
+    const saved = readState(userDataDir);
     expect(saved.accounts.map((a) => a.autoGreeting)).toEqual([true]);
 
     const second = await launch();
@@ -385,5 +383,71 @@ test.describe('automatic relaunch', () => {
     await expect(again).toHaveAttribute('aria-checked', 'true');
     await again.click();
     await expect(again).toHaveAttribute('aria-checked', 'false');
+  });
+});
+
+test.describe('accounts', () => {
+  const sidebarColor = (sidebar: Page) =>
+    sidebar
+      .locator('.account .dot')
+      .first()
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+  const rgb = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+    return `rgb(${r}, ${g}, ${b})`;
+  };
+
+  test('lists every account with its name and its colors', async ({ launch }) => {
+    const { sidebar } = await launch();
+    await addAccount(sidebar, 'ChatGPT');
+    const panel = await openSettings(sidebar);
+    const rows = panel.locator('.accounts-settings > li');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0).locator('input.name-field')).toHaveValue('Claude 1');
+    await expect(rows.nth(1).locator('input.name-field')).toHaveValue('ChatGPT 1');
+    await expect(rows.nth(0).getByRole('radio')).toHaveCount(8);
+    await expect(rows.nth(0).getByRole('radio', { checked: true })).toHaveCount(1);
+  });
+
+  test('a color picked here is the account color at once', async ({ launch }) => {
+    const { sidebar } = await launch();
+    const panel = await openSettings(sidebar);
+    const swatch = panel.locator('.accounts-settings li').first().locator('.swatch').nth(5);
+    const color = (await swatch.getAttribute('data-color')) as string;
+    await swatch.click();
+    await expect(swatch).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(() => sidebarColor(sidebar)).toBe(rgb(color));
+    // the dialog stays open: nothing here needs a button to confirm
+    await expect(panel).toBeVisible();
+  });
+
+  test('Enter or leaving the field renames; an empty name and Escape give the name back', async ({
+    launch,
+  }) => {
+    const { sidebar } = await launch();
+    const panel = await openSettings(sidebar);
+    const field = panel.locator('input.name-field').first();
+
+    await field.fill('Perso');
+    await field.press('Enter');
+    await expect.poll(() => accountNames(sidebar)).toEqual(['Perso']);
+
+    // Tab leaves the field like a click elsewhere would, without depending on where the pointer
+    // lands (the click on the heading failed once on the macOS runner)
+    await field.fill('Work');
+    await field.press('Tab');
+    await expect.poll(() => accountNames(sidebar)).toEqual(['Work']);
+
+    await field.fill('   ');
+    await field.press('Enter');
+    await expect(field).toHaveValue('Work');
+    await expect.poll(() => accountNames(sidebar)).toEqual(['Work']);
+
+    await field.fill('Nope');
+    await field.press('Escape');
+    await expect(field).toHaveValue('Work');
+    // Escape here does not close the dialog
+    await expect(panel).toBeVisible();
+    expect(await accountNames(sidebar)).toEqual(['Work']);
   });
 });

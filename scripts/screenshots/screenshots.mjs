@@ -1,11 +1,11 @@
 // Takes the screenshots of the README, the docs and the website, from the built app.
+// The website uses lighter copies: run `yarn site:images` afterwards.
 //
 //   yarn screenshots                      every screenshot, in English and French, at 2×
 //   yarn screenshots --lang fr            one language (fr or en)
 //   yarn screenshots --only grid,quota    some scenes only (grid, grid-dark, grid-drag, quota)
 //   yarn screenshots --scale 1            another pixel density (2 by default: sharp on any screen)
 //   yarn screenshots --out some/folder    another destination (docs/images by default)
-//   yarn screenshots --site               also copy the images to site/assets
 //
 // The app runs against a fake local "service" that shows demo conversations (no account, no
 // network, no personal data), with its own temporary data folder. Nothing of the real settings of
@@ -34,7 +34,6 @@ function parseArgs(argv) {
     only: null,
     scale: 2,
     out: path.join(ROOT, 'docs/images'),
-    site: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -47,7 +46,6 @@ function parseArgs(argv) {
     else if (arg === '--only') options.only = value().split(',');
     else if (arg === '--scale') options.scale = Number(value());
     else if (arg === '--out') options.out = path.resolve(value());
-    else if (arg === '--site') options.site = true;
     else throw new Error(`Unknown option ${arg}`);
   }
   for (const lang of options.langs) {
@@ -447,10 +445,9 @@ async function captureWindow(session, file) {
 
 // ------------------------------------------------------------------ scenes
 
-/** `time` as shown by a banner: HH:MM, 2 h 24 from now. */
+/** The time shown by a banner. Fixed, so that running the script twice gives the same images. */
 function resetTime() {
-  const d = new Date(Date.now() + (2 * 60 + 24) * 60_000);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return '14:24';
 }
 
 const SCENES = {
@@ -531,7 +528,6 @@ async function main() {
     );
   }
   const service = await startService();
-  const written = [];
   try {
     for (const lang of options.langs) {
       const texts = TEXTS[lang];
@@ -546,16 +542,10 @@ async function main() {
         }
         const { width, height } = pngSize(file);
         console.log(`${width}×${height}`);
-        written.push(file);
       }
     }
   } finally {
     await service.close();
-  }
-  if (options.site) {
-    const dir = path.join(ROOT, 'site/assets');
-    for (const file of written) fs.copyFileSync(file, path.join(dir, path.basename(file)));
-    console.log(`Copied ${written.length} image(s) to ${path.relative(ROOT, dir)}`);
   }
 }
 

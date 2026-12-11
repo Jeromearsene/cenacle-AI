@@ -2,10 +2,6 @@
 // icon. No dependency on Electron: testable without launching the app.
 import { deflateSync } from 'node:zlib';
 
-/** "Personal · New message": the account name precedes the title chosen by the service. */
-export const notificationTitle = (accountName: string, title: string): string =>
-  `${accountName} · ${title}`;
-
 const HEX = /^#[0-9a-f]{6}$/i;
 
 function crc32(buf: Buffer): number {

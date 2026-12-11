@@ -4,9 +4,11 @@ const REPO = 'Jeromearsene/cenacle-AI';
 const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
 const LANG_KEY = 'cenacle-lang';
 const THEME_KEY = 'cenacle-theme';
-const CACHE_KEY = 'cenacle-release';
+const RELEASE_CACHE_KEY = 'cenacle-release';
+const STARS_CACHE_KEY = 'cenacle-stars';
 const CACHE_MS = 10 * 60 * 1000;
-const PROVIDER_COUNT = 4;
+const SLIDE_MS = 7000;
+const COPIED_MS = 2000;
 
 // Installer names look like Cenacle-0.7.0-mac-arm64.dmg (see artifactName in electron-builder.yml).
 const ASSET_PATTERNS = {
@@ -19,10 +21,17 @@ const ASSET_PATTERNS = {
 
 const OS_NAMES = { mac: 'macOS', win: 'Windows', linux: 'Linux' };
 const OS_HERO = {
-  mac: { hint: 'hintMac', asset: 'macArm' },
-  win: { hint: 'hintWin', asset: 'win' },
-  linux: { hint: 'hintLinux', asset: 'appImage' },
+  mac: { meta: 'metaMac', other: 'otherMac', asset: 'macArm' },
+  win: { meta: 'metaWin', other: 'otherWin', asset: 'win' },
+  linux: { meta: 'metaLinux', other: 'otherLinux', asset: 'appImage' },
 };
+
+// One slide per tab of the carousel. `shot` is an image name (see shotSource).
+const SLIDES = [
+  { shot: 'grid-drag', alt: 'shot1a' },
+  { shot: 'quota', alt: 'shot2a', lens: true },
+  { shot: 'grid', alt: 'shot3a' },
+];
 
 const root = document.documentElement;
 const state = {
@@ -30,7 +39,13 @@ const state = {
   themeMode: 'auto',
   os: detectOs(),
   release: null,
+  stars: null,
+  slide: 0,
+  tabOs: 'mac',
 };
+
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
 
 function readStored(key) {
   try {
@@ -48,16 +63,9 @@ function writeStored(key, value) {
   }
 }
 
+// The page is served once per language (see scripts/site/build.mjs): its lang attribute says which.
 function detectLang() {
-  const saved = readStored(LANG_KEY);
-  if (saved === 'fr' || saved === 'en') return saved;
-  const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
-  for (const language of languages) {
-    const code = String(language).toLowerCase();
-    if (code.startsWith('fr')) return 'fr';
-    if (code.startsWith('en')) return 'en';
-  }
-  return 'en';
+  return root.lang === 'fr' ? 'fr' : 'en';
 }
 
 function detectOs() {
@@ -80,42 +88,405 @@ function isDark() {
   return root.dataset.theme === 'dark';
 }
 
+function formatNumber(n) {
+  return new Intl.NumberFormat(state.lang).format(n);
+}
+
+// ---------------------------------------------------------------- texts and images
+
 function applyTexts() {
   root.lang = state.lang;
-  document.title = text('titleTag');
-  document.querySelector('meta[name="description"]')?.setAttribute('content', text('metaDesc'));
-
-  for (const el of document.querySelectorAll('[data-i18n]')) {
-    const key = el.dataset.i18n;
-    let value = text(key);
-    if (el.dataset.n) value = value.replace('{n}', String(PROVIDER_COUNT));
-    el.textContent = value;
-  }
-  for (const el of document.querySelectorAll('[data-i18n-alt]')) {
-    el.setAttribute('alt', text(el.dataset.i18nAlt));
-  }
-  for (const el of document.querySelectorAll('[data-i18n-label]')) {
+  for (const el of $$('[data-i18n]')) el.textContent = text(el.dataset.i18n);
+  for (const el of $$('[data-i18n-alt]')) el.setAttribute('alt', text(el.dataset.i18nAlt));
+  for (const el of $$('[data-i18n-label]')) {
     el.setAttribute('aria-label', text(el.dataset.i18nLabel));
   }
-  for (const el of document.querySelectorAll('[data-href-en]')) {
+  for (const el of $$('[data-href-en]')) {
     el.setAttribute('href', state.lang === 'fr' ? el.dataset.hrefFr : el.dataset.hrefEn);
   }
-  for (const button of document.querySelectorAll('[data-lang-set]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.langSet === state.lang));
-  }
+}
+
+// Images are WebP, in two widths (name.webp is 2560 px wide, name-1280.webp half of it).
+const SHOT_SIZES = '(min-width: 1000px) 900px, 100vw';
+
+function imageUrl(file) {
+  return new URL(`assets/${file}`, import.meta.url).href;
+}
+
+function shotName(name, dark = isDark()) {
+  const prefix = state.lang === 'fr' ? 'fr-' : '';
+  return `${prefix}${name === 'grid' && dark ? 'grid-dark' : name}`;
 }
 
 function shotSource(name) {
-  const prefix = state.lang === 'fr' ? 'fr-' : '';
-  if (name === 'grid') return `assets/${prefix}grid${isDark() ? '-dark' : ''}.png`;
-  if (name === 'grid-other-theme') return `assets/${prefix}grid${isDark() ? '' : '-dark'}.png`;
-  return `assets/${prefix}${name}.png`;
+  return imageUrl(`${shotName(name)}.webp`);
+}
+
+function shotSrcset(name) {
+  return `${imageUrl(`${shotName(name)}-1280.webp`)} 1280w, ${shotSource(name)} 2560w`;
 }
 
 function applyShots() {
-  for (const img of document.querySelectorAll('[data-shot]')) {
-    img.setAttribute('src', shotSource(img.dataset.shot));
+  // The hero picture follows the system theme by itself (the dark source), so the right image is
+  // the only one downloaded. A theme picked with the buttons overrides it.
+  const hero = $('[data-shot-dark]');
+  if (hero) {
+    hero.media =
+      state.themeMode === 'auto' ? '(prefers-color-scheme: dark)' : isDark() ? 'all' : 'not all';
   }
+  applySlide();
+}
+
+// ---------------------------------------------------------------- header
+
+function applyTools() {
+  $('#lang-switch').setAttribute('aria-label', text('langLabel'));
+  $('#theme-switch').setAttribute('aria-label', text('themeLabel'));
+  const labels = { auto: 'themeAuto', light: 'themeLight', dark: 'themeDark' };
+  for (const button of $$('[data-theme-mode]')) {
+    const mode = button.dataset.themeMode;
+    button.setAttribute('aria-pressed', String(mode === state.themeMode));
+    button.setAttribute('aria-label', text(labels[mode]));
+    button.setAttribute('title', text(labels[mode]));
+  }
+}
+
+function applyStars() {
+  const count = state.stars;
+  for (const link of $$('[data-stars-link]')) {
+    const label = link.querySelector('[data-stars-text]');
+    if (Number.isInteger(count) && count >= 0) {
+      const template = text(count === 1 ? 'starsOne' : 'starsCount');
+      label.textContent = template.replace('{n}', formatNumber(count));
+      link.setAttribute('aria-label', text('githubStars').replace('{n}', formatNumber(count)));
+    } else {
+      label.textContent = 'GitHub';
+      link.setAttribute('aria-label', text('githubPlain'));
+    }
+  }
+}
+
+// ---------------------------------------------------------------- downloads
+
+function findAsset(key) {
+  const assets = state.release?.assets;
+  if (!Array.isArray(assets)) return null;
+  return assets.find((asset) => ASSET_PATTERNS[key].test(asset.name)) ?? null;
+}
+
+function assetUrl(key) {
+  const url = findAsset(key)?.browser_download_url;
+  // Only ever link to GitHub: anything else falls back to the releases page.
+  return typeof url === 'string' && url.startsWith('https://github.com/') ? url : RELEASES_URL;
+}
+
+function assetSize(key) {
+  const bytes = findAsset(key)?.size;
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  return `${Math.round(bytes / 1048576)} ${state.lang === 'fr' ? 'Mo' : 'MB'}`;
+}
+
+function releaseTag() {
+  const tag = state.release?.tag_name;
+  return typeof tag === 'string' && /^v?[\w.-]{1,20}$/.test(tag) ? tag : null;
+}
+
+function applyHero() {
+  const hero = OS_HERO[state.os];
+  const button = $('#hero-download');
+  const version = $('#hero-version');
+  const tag = releaseTag();
+
+  if (state.os === 'mobile') {
+    // A desktop app: offer to send the link to a computer instead of a download.
+    $('#hero-label').textContent = text('dlMobile');
+    $('#hero-meta').textContent = text('metaMobile');
+    $('#hero-other').textContent = text('otherGeneric');
+    button.setAttribute('href', location.href.split('#')[0]);
+    version.hidden = true;
+    return;
+  }
+  if (hero) {
+    $('#hero-label').textContent = text('dlFor').replace('{os}', OS_NAMES[state.os]);
+    $('#hero-meta').textContent = text(hero.meta);
+    $('#hero-other').textContent = text(hero.other);
+    button.setAttribute('href', assetUrl(hero.asset));
+  } else {
+    $('#hero-label').textContent = text('dlGeneric');
+    $('#hero-meta').textContent = text('metaGeneric');
+    $('#hero-other').textContent = text('otherGeneric');
+    button.setAttribute('href', RELEASES_URL);
+  }
+  const size = hero ? assetSize(hero.asset) : '';
+  const parts = [tag, size].filter(Boolean);
+  version.textContent = parts.length ? ` · ${parts.join(' · ')}` : '';
+  version.hidden = parts.length === 0;
+}
+
+function applyDownloads() {
+  applyHero();
+
+  for (const link of $$('[data-asset]')) link.setAttribute('href', assetUrl(link.dataset.asset));
+  for (const el of $$('[data-size]')) el.textContent = assetSize(el.dataset.size);
+
+  const tag = releaseTag();
+  const version = $('#dl-version');
+  version.textContent = tag ? ` ${text('dlVersion').replace('{version}', tag)}` : '';
+  version.hidden = !tag;
+
+  for (const tab of $$('.os-tabs [data-os]')) {
+    tab.querySelector('.detected').hidden = tab.dataset.os !== state.os;
+  }
+}
+
+function selectOs(os, { focus = false } = {}) {
+  state.tabOs = os;
+  for (const tab of $$('.os-tabs [data-os]')) {
+    const selected = tab.dataset.os === os;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    if (selected && focus) tab.focus();
+    $(`#ospanel-${tab.dataset.os}`).hidden = !selected;
+  }
+}
+
+function initOsTabs() {
+  const tabs = $$('.os-tabs [data-os]');
+  const detected = OS_NAMES[state.os] ? state.os : 'mac';
+  selectOs(detected);
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => selectOs(tab.dataset.os));
+    tab.addEventListener('keydown', (event) => {
+      const index = tabs.indexOf(tab);
+      let next = null;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next === null) return;
+      event.preventDefault();
+      selectOs(tabs[next].dataset.os, { focus: true });
+    });
+  }
+}
+
+async function flash(element) {
+  element.hidden = false;
+  await new Promise((resolve) => setTimeout(resolve, COPIED_MS));
+  element.hidden = true;
+}
+
+async function copyText(value) {
+  try {
+    await navigator.clipboard.writeText(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function initCopy() {
+  $('#brew-copy').addEventListener('click', async () => {
+    const code = $('#brew-code');
+    if (await copyText(code.textContent ?? '')) {
+      flash($('#brew-copied'));
+      return;
+    }
+    // No clipboard access: select the commands so that Ctrl+C / ⌘C works.
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    const selection = getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  });
+
+  // On a phone, the download button sends the link to a computer.
+  $('#hero-download').addEventListener('click', async (event) => {
+    if (state.os !== 'mobile') return;
+    event.preventDefault();
+    const url = location.href.split('#')[0];
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Cénacle', url });
+        return;
+      }
+    } catch (error) {
+      if (error?.name === 'AbortError') return;
+    }
+    if (await copyText(url)) flash($('#hero-copied'));
+  });
+}
+
+// ---------------------------------------------------------------- carousel
+
+const carousel = $('#carousel');
+const tabEls = $$('#carousel [role="tab"]');
+const carouselState = { user: false, hover: false, focus: false, visible: true, modal: false };
+
+function applySlide() {
+  const slide = SLIDES[state.slide];
+  const img = $('#carousel-img');
+  img.setAttribute('src', shotSource(slide.shot));
+  img.setAttribute('srcset', shotSrcset(slide.shot));
+  img.setAttribute('sizes', SHOT_SIZES);
+  img.setAttribute('alt', text(slide.alt));
+  $('#shots-panel').setAttribute('aria-labelledby', `tab-${state.slide}`);
+
+  const lens = $('#carousel-lens');
+  lens.hidden = !slide.lens;
+  lens.style.setProperty('--lens', `url("${shotSource('quota')}")`);
+
+  tabEls.forEach((tab, index) => {
+    const selected = index === state.slide;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  });
+}
+
+function restartBar() {
+  const bar = tabEls[state.slide].querySelector('.tab-bar span');
+  bar.style.animation = 'none';
+  void bar.offsetWidth;
+  bar.style.animation = '';
+}
+
+function selectSlide(index, { focus = false } = {}) {
+  state.slide = index;
+  applySlide();
+  restartBar();
+  if (focus) tabEls[index].focus();
+}
+
+function applyPaused() {
+  const paused =
+    carouselState.user ||
+    carouselState.hover ||
+    carouselState.focus ||
+    carouselState.modal ||
+    !carouselState.visible ||
+    document.hidden;
+  carousel.toggleAttribute('data-paused', paused);
+  carousel.toggleAttribute('data-user-paused', carouselState.user);
+  const toggle = $('#carousel-toggle');
+  toggle.setAttribute('aria-label', text(carouselState.user ? 'playAria' : 'pauseAria'));
+  $('#carousel-toggle-label').textContent = text(carouselState.user ? 'play' : 'pause');
+}
+
+function initCarousel() {
+  carousel.style.setProperty('--slide-ms', `${SLIDE_MS}ms`);
+
+  tabEls.forEach((tab, index) => {
+    tab.addEventListener('click', () => selectSlide(index));
+    tab.addEventListener('keydown', (event) => {
+      let next = null;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+        next = (index + 1) % tabEls.length;
+      } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+        next = (index + tabEls.length - 1) % tabEls.length;
+      } else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabEls.length - 1;
+      if (next === null) return;
+      event.preventDefault();
+      selectSlide(next, { focus: true });
+    });
+  });
+
+  // The bar of the selected tab fills in SLIDE_MS: when it is full, the next slide comes.
+  carousel.addEventListener('animationend', (event) => {
+    if (event.target instanceof Element && event.target.matches('.tab-bar span')) {
+      selectSlide((state.slide + 1) % SLIDES.length);
+    }
+  });
+
+  carousel.addEventListener('pointerenter', () => {
+    carouselState.hover = true;
+    applyPaused();
+  });
+  carousel.addEventListener('pointerleave', () => {
+    carouselState.hover = false;
+    applyPaused();
+  });
+  // Only keyboard focus pauses: a button focused by a click (or given back the focus when the
+  // lightbox closes) must not freeze the slideshow.
+  carousel.addEventListener('focusin', (event) => {
+    carouselState.focus = event.target instanceof Element && event.target.matches(':focus-visible');
+    applyPaused();
+  });
+  carousel.addEventListener('focusout', () => {
+    carouselState.focus = false;
+    applyPaused();
+  });
+  $('#carousel-toggle').addEventListener('click', () => {
+    carouselState.user = !carouselState.user;
+    applyPaused();
+  });
+  document.addEventListener('visibilitychange', applyPaused);
+
+  // No slideshow while the carousel is out of sight.
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(
+      (entries) => {
+        carouselState.visible = entries.some((entry) => entry.isIntersecting);
+        applyPaused();
+      },
+      { threshold: 0.3 }
+    ).observe(carousel);
+  }
+
+  const dialog = $('#lightbox');
+  $('#enlarge').addEventListener('click', () => {
+    const img = $('#carousel-img');
+    const big = $('#lightbox-img');
+    big.setAttribute('src', img.getAttribute('src') ?? '');
+    big.setAttribute('alt', img.getAttribute('alt') ?? '');
+    carouselState.modal = true;
+    applyPaused();
+    dialog.showModal();
+  });
+  $('#lightbox-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    carouselState.modal = false;
+    applyPaused();
+    $('#enlarge').focus();
+  });
+}
+
+// ---------------------------------------------------------------- data from GitHub
+
+async function fetchCached(cacheKey, url) {
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(cacheKey) ?? 'null');
+    if (cached && Date.now() - cached.at < CACHE_MS) return cached.value;
+  } catch {
+    // No cache: ask GitHub.
+  }
+  try {
+    const response = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
+    if (!response.ok) return null;
+    const value = await response.json();
+    try {
+      sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), value }));
+    } catch {
+      // The cache only saves a request.
+    }
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------- start
+
+function render() {
+  applyTexts();
+  applyTools();
+  applyStars();
+  applyDownloads();
+  applyShots();
+  applyPaused();
 }
 
 function applyTheme() {
@@ -123,92 +494,8 @@ function applyTheme() {
     state.themeMode === 'dark' ||
     (state.themeMode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   root.dataset.theme = dark ? 'dark' : 'light';
-  for (const button of document.querySelectorAll('[data-theme-set]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.themeSet === state.themeMode));
-  }
+  applyTools();
   applyShots();
-}
-
-function assetUrl(key) {
-  const assets = state.release?.assets;
-  if (!Array.isArray(assets)) return RELEASES_URL;
-  const found = assets.find((asset) => ASSET_PATTERNS[key].test(asset.name));
-  const url = found?.browser_download_url;
-  // Only ever link to GitHub: anything else falls back to the releases page.
-  return typeof url === 'string' && url.startsWith('https://github.com/') ? url : RELEASES_URL;
-}
-
-function applyDownloads() {
-  const hero = OS_HERO[state.os];
-  const label = document.getElementById('hero-label');
-  const hint = document.getElementById('hero-hint');
-  const button = document.getElementById('hero-download');
-  const intel = document.getElementById('mac-intel');
-  const intelLink = document.getElementById('mac-intel-link');
-
-  if (hero) {
-    label.textContent = text('dlFor').replace('{os}', OS_NAMES[state.os]);
-    hint.textContent = text(hero.hint);
-    button.setAttribute('href', assetUrl(hero.asset));
-  } else {
-    label.textContent = text('dlGeneric');
-    hint.textContent = text('hintGeneric');
-    button.setAttribute('href', RELEASES_URL);
-  }
-  intel.hidden = state.os !== 'mac';
-  intelLink.setAttribute('href', assetUrl('macIntel'));
-
-  for (const link of document.querySelectorAll('[data-asset]')) {
-    link.setAttribute('href', assetUrl(link.dataset.asset));
-  }
-  for (const card of document.querySelectorAll('.os-card')) {
-    const recommended = card.dataset.os === state.os;
-    card.classList.toggle('recommended', recommended);
-    card.querySelector('.badge-reco').hidden = !recommended;
-  }
-
-  const version = document.getElementById('version');
-  const tag = state.release?.tag_name;
-  if (typeof tag === 'string' && /^v?[\w.-]{1,20}$/.test(tag)) {
-    version.textContent = ` · ${text('version').replace('{version}', tag)}`;
-    version.hidden = false;
-  }
-}
-
-async function loadRelease() {
-  try {
-    const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) ?? 'null');
-    if (cached && Date.now() - cached.at < CACHE_MS) return cached.release;
-  } catch {
-    // No cache: ask GitHub.
-  }
-  try {
-    const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-      headers: { Accept: 'application/vnd.github+json' },
-    });
-    if (!response.ok) return null;
-    const release = await response.json();
-    try {
-      sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), release }));
-    } catch {
-      // The cache only saves a request.
-    }
-    return release;
-  } catch {
-    return null;
-  }
-}
-
-function render() {
-  applyTexts();
-  applyDownloads();
-  applyShots();
-}
-
-function setLang(lang) {
-  state.lang = lang;
-  writeStored(LANG_KEY, lang);
-  render();
 }
 
 function setThemeMode(mode) {
@@ -222,24 +509,41 @@ function init() {
   const savedTheme = readStored(THEME_KEY);
   state.themeMode = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'auto';
 
-  for (const button of document.querySelectorAll('[data-lang-set]')) {
-    button.addEventListener('click', () => setLang(button.dataset.langSet));
+  // A language link opens the page of that language; the choice is kept for the next visit.
+  for (const link of $$('[data-lang]')) {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      writeStored(LANG_KEY, link.dataset.lang ?? 'en');
+      const target = new URL(link.href);
+      target.hash = location.hash;
+      location.assign(target);
+    });
   }
-  for (const button of document.querySelectorAll('[data-theme-set]')) {
-    button.addEventListener('click', () => setThemeMode(button.dataset.themeSet));
+  for (const button of $$('[data-theme-mode]')) {
+    button.addEventListener('click', () => setThemeMode(button.dataset.themeMode ?? 'auto'));
   }
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if (state.themeMode === 'auto') applyTheme();
   });
 
+  initOsTabs();
+  initCopy();
+  initCarousel();
   applyTheme();
   render();
-  root.classList.add('ready');
 
-  loadRelease().then((release) => {
-    if (!release) return;
-    state.release = release;
-    applyDownloads();
+  fetchCached(RELEASE_CACHE_KEY, `https://api.github.com/repos/${REPO}/releases/latest`).then(
+    (release) => {
+      if (!release) return;
+      state.release = release;
+      applyDownloads();
+    }
+  );
+  fetchCached(STARS_CACHE_KEY, `https://api.github.com/repos/${REPO}`).then((repo) => {
+    const count = repo?.stargazers_count;
+    if (!Number.isInteger(count)) return;
+    state.stars = count;
+    applyStars();
   });
 }
 

@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { mock } from 'node:test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { PROVIDERS } from '../src/main/providers';
 import { createQuotaTracker, type QuotaTracker, type WindowEnd } from '../src/main/quota';
 import { isAcceptedMessage, responseType, type SentMessageShape } from '../src/main/sent-message';
@@ -13,7 +12,17 @@ import {
   remainingRatio,
   WINDOW_MS,
 } from '../src/shared/quota';
-import { evalIn, expect, type Launched, test, waitForServices } from './fixtures';
+import {
+  addAccount,
+  editState,
+  evalIn,
+  expect,
+  type Launched,
+  publicState,
+  savedState,
+  test,
+  waitForServices,
+} from './fixtures';
 
 // Reading the banner: a pure function, no app needed.
 test.describe('usage banner parsing', () => {
@@ -724,14 +733,33 @@ test('the limit stays when the banner disappears, and the column header shows it
     id as number,
     `document.querySelector('[data-testid="message-warning"]')?.remove()`
   );
-  await sidebar.waitForTimeout(1000);
+  await scanned(app, id as number);
   await expect(sidebar.locator('.account .quota-pill')).toBeVisible();
 
   await sidebar.getByRole('radio', { name: 'Grid' }).click();
   await expect(sidebar.locator('.cell-head .quota-pill')).toContainText('back');
 });
 
-test('in the grid, the line under the focused header gives way to the usage bar', async ({
+test('in the grid, the usage tone washes the headers of the other cells, not the focused one', async ({
+  launch,
+  service,
+}) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'Claude');
+  const ids = await waitForServices(app, service.url, 2);
+  for (const id of ids) {
+    await evalIn(app, id, showBanner(`You are out of free messages until ${clockIn(2)}.`));
+  }
+  await sidebar.getByRole('radio', { name: 'Grid' }).click();
+  await expect(sidebar.locator('.cell-head .quota-bar')).toHaveCount(2);
+
+  // the pill and the bar carry the tone of the focused cell, on its own tint
+  await expect(sidebar.locator('.cell-head.active .quota-pill')).toBeVisible();
+  await expect(sidebar.locator('.cell-head.active .quota-wash')).toHaveCount(0);
+  await expect(sidebar.locator('.cell-head:not(.active) .quota-wash')).toHaveCount(1);
+});
+
+test('in the grid, the usage bar runs along the bottom of the focused header, under its ribbon', async ({
   launch,
   service,
 }) => {
@@ -740,15 +768,15 @@ test('in the grid, the line under the focused header gives way to the usage bar'
   await sidebar.getByRole('radio', { name: 'Grid' }).click();
   const head = sidebar.locator('.cell-head');
 
-  // no bar: the focused cell has its line (an inset shadow)
+  // no bar: the focused cell has its ribbon along the top edge (an inset shadow)
   await expect(head).toHaveCount(1);
-  await expect(head).toHaveCSS('box-shadow', /inset/);
+  await expect(head).toHaveCSS('box-shadow', /0px 3px 0px 0px inset/);
 
-  // a bar: no line, and the bar is back along the bottom edge of the header, 3 px tall
+  // a bar: the ribbon stays, and the bar runs along the bottom edge of the header, 3 px tall
   await evalIn(app, id as number, showBanner(`You are out of free messages until ${clockIn(2)}.`));
   const bar = head.locator('.quota-bar');
   await expect(bar).toBeVisible();
-  await expect(head).toHaveCSS('box-shadow', 'none');
+  await expect(head).toHaveCSS('box-shadow', /0px 3px 0px 0px inset/);
   const geometry = async () => {
     const h = (await head.boundingBox()) as { y: number; height: number };
     const b = (await bar.boundingBox()) as { y: number; height: number };
@@ -768,6 +796,30 @@ test('the French interface says "Plein"', async ({ launch, service }) => {
   );
   await expect(sidebar.locator('.account .quota-pill')).toHaveText('Plein');
 });
+
+let markers = 0;
+
+/**
+ * Resolves once the page's preload has looked at everything the page showed so far, so that what
+ * has not appeared by then will not. A scan reads the banner first, then the replies, and sends in
+ * that order: a marker with no time, which the app ignores, is shown as a banner and awaited. Done
+ * twice: the second one is sent after anything the scan that saw the first one reported.
+ */
+async function scanned(app: ElectronApplication, id: number): Promise<void> {
+  await app.evaluate(({ ipcMain }) => {
+    const store = globalThis as { banners?: string[] };
+    if (store.banners) return;
+    const banners: string[] = [];
+    store.banners = banners;
+    ipcMain.on('account:quota-banner', (_event, text) => banners.push(String(text)));
+  });
+  const banners = () => app.evaluate(() => (globalThis as { banners?: string[] }).banners);
+  for (let i = 0; i < 2; i++) {
+    const marker = `scan marker ${++markers}`;
+    await evalIn(app, id, showBanner(marker));
+    await expect.poll(banners).toContain(marker);
+  }
+}
 
 // The real banner has no marker we can count on: it is recognized by what it says.
 const showMarkup = (html: string) =>
@@ -799,15 +851,18 @@ test('a time in a conversation is not mistaken for a banner', async ({ launch, s
     id as number,
     showMarkup(`<p>See you tomorrow, I am free until ${clockIn(2)}.</p><p>${long}</p>`)
   );
-  await sidebar.waitForTimeout(1200);
-  await expect(sidebar.locator('.quota-pill')).toHaveCount(0);
+  // Then a real banner, with no marker either, further down the page. The page is read from the
+  // top: had one of the texts above been taken for a banner, it would be reported instead of this
+  // warning.
+  await evalIn(
+    app,
+    id as number,
+    showMarkup(
+      `<div><p>You have used over 90% of your usage limit. Resets at ${clockIn(3)}.</p></div>`
+    )
+  );
+  await expect(sidebar.locator('.account .quota-pill')).toHaveText('90%+');
 });
-
-// The clock reading of the minute that starts 30 to 90 seconds from now: a reset that soon.
-const soon = (): string => {
-  const d = new Date(Date.now() + 90_000);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
 
 // What the service's page shows when a message is sent (markup as captured on the real page, see
 // View → Development → Capture conversation DOM): the user's message, then a reply that is
@@ -831,12 +886,27 @@ const reply = (key: string, streaming: boolean) =>
     el.setAttribute('data-is-streaming', ${JSON.stringify(String(streaming))});
   })()`;
 
+// What the computer waking from sleep does, this many hours later: the app's clock is moved ahead
+// for that call only, so that a limit shown by the page ends without being waited for.
+const wakeAfter = (app: ElectronApplication, hours: number) =>
+  app.evaluate(({ powerMonitor }, ahead) => {
+    const real = Date.now;
+    Date.now = () => real() + ahead;
+    try {
+      powerMonitor.emit('resume');
+    } finally {
+      Date.now = real;
+    }
+  }, hours * 3600e3);
+
+// The deduced window's end, to the millisecond: the time shown would not change within a minute.
+const windowEnd = async (sidebar: Page) =>
+  Object.values((await publicState(sidebar)).sessions)[0]?.resetsAt;
+
 test('the first message after a reset opens a window and shows the next reset', async ({
   launch,
   service,
 }) => {
-  // Waits for a real reset: up to 90 s.
-  test.setTimeout(180_000);
   const { app, sidebar } = await launch();
   const [id] = await waitForServices(app, service.url, 1);
   const page = (script: string) => evalIn(app, id as number, script);
@@ -844,24 +914,25 @@ test('the first message after a reset opens a window and shows the next reset', 
   // No reset seen yet: the window may have been opened elsewhere, so nothing is guessed.
   await page(userMessage('a'));
   await page(reply('a', true));
-  await sidebar.waitForTimeout(800);
+  await scanned(app, id as number);
   await expect(sidebar.locator('.session-detail')).toHaveCount(0);
   await page(reply('a', false));
 
   // The limit is reached, then reset.
-  await page(showBanner(`You are out of free messages until ${soon()}.`));
+  await page(showBanner(`You are out of free messages until ${clockIn(2)}.`));
   await expect(sidebar.locator('.account .quota-pill')).toHaveText('Full');
   await page(reply('b', true));
-  await sidebar.waitForTimeout(800);
+  await scanned(app, id as number);
   await expect(sidebar.locator('.session-detail')).toHaveCount(0);
   await page(reply('b', false));
-  await expect(sidebar.locator('.account .quota-pill')).toHaveCount(0, { timeout: 120_000 });
+  await wakeAfter(app, 3);
+  await expect(sidebar.locator('.account .quota-pill')).toHaveCount(0);
 
   // A message the service refuses (the user's message, but no reply that streams) opens nothing,
   // and neither does a reply that is already complete; the first reply that streams opens the window.
   await page(userMessage('c'));
   await page(reply('old', false));
-  await sidebar.waitForTimeout(800);
+  await scanned(app, id as number);
   await expect(sidebar.locator('.session-detail')).toHaveCount(0);
   await page(reply('d', true));
   await expect(sidebar.locator('.account .session-detail')).toBeVisible();
@@ -875,11 +946,12 @@ test('the first message after a reset opens a window and shows the next reset', 
   await expect(sidebar.locator('.account .quota-pill')).toHaveCount(0);
 
   // A second message does not move the end of the window.
-  const end = await sidebar.locator('.account .session-at').textContent();
+  const end = await windowEnd(sidebar);
+  expect(end).toBeGreaterThan(Date.now());
   await page(reply('d', false));
   await page(reply('e', true));
-  await sidebar.waitForTimeout(800);
-  expect(await sidebar.locator('.account .session-at').textContent()).toBe(end);
+  await scanned(app, id as number);
+  expect(await windowEnd(sidebar)).toBe(end);
 
   // The cell header of the grid shows it too.
   await sidebar.getByRole('radio', { name: 'Grid' }).click();
@@ -894,12 +966,11 @@ test('the estimated window and the end of a limit survive a restart of the app',
   // A first launch only creates state.json; its account is the one used below.
   const first = await launch();
   await first.app.close();
-  const file = path.join(userDataDir, 'state.json');
-  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const id = saved.accounts[0].id as string;
+  const { id } = savedState(userDataDir).accounts[0];
   // The app was closed while the account was at its limit, which ended an hour ago.
-  saved.usage = { [id]: { limitEndsAt: Date.now() - 3600e3 } };
-  fs.writeFileSync(file, JSON.stringify(saved));
+  editState(userDataDir, (saved) => {
+    saved.usage = { [id]: { limitEndsAt: Date.now() - 3600e3 } };
+  });
 
   // So the first message sent now opens a window…
   const second = await launch({ lang: 'fr' });
@@ -910,10 +981,7 @@ test('the estimated window and the end of a limit survive a restart of the app',
   const text = await reset.textContent();
   // …which is kept: written to state.json, and shown again after another restart.
   await expect
-    .poll(() => {
-      const usage = JSON.parse(fs.readFileSync(file, 'utf8')).usage?.[id];
-      return typeof usage?.windowStartedAt;
-    })
+    .poll(() => typeof savedState(userDataDir).usage?.[id]?.windowStartedAt)
     .toBe('number');
   await second.app.close();
 
@@ -931,10 +999,9 @@ test.describe('a reply that streams opens the window', () => {
   ): Promise<Launched> => {
     const first = await launch();
     await first.app.close();
-    const file = path.join(userDataDir, 'state.json');
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    saved.usage = { [saved.accounts[0].id]: { reopenable: true } };
-    fs.writeFileSync(file, JSON.stringify(saved));
+    editState(userDataDir, (saved) => {
+      saved.usage = { [saved.accounts[0].id]: { reopenable: true } };
+    });
     return launch();
   };
 
@@ -950,21 +1017,22 @@ test.describe('a reply that streams opens the window', () => {
     // A conversation opened: its replies are complete, and the user's messages are just there.
     await page(userMessage('a'));
     await page(reply('a', false));
-    await sidebar.waitForTimeout(800);
+    await scanned(app, id as number);
     await expect(sidebar.locator('.session-detail')).toHaveCount(0);
 
     // A message is sent: the reply streams.
     await page(userMessage('b'));
     await page(reply('b', true));
     await expect(sidebar.locator('.account .session-detail')).toBeVisible();
-    const end = await sidebar.locator('.account .session-at').textContent();
+    const end = await windowEnd(sidebar);
+    expect(end).toBeGreaterThan(Date.now());
 
     // The reply ends, and is retried (the same reply streams again): the end does not move.
     await page(reply('b', false));
-    await sidebar.waitForTimeout(800);
+    await scanned(app, id as number);
     await page(reply('b', true));
-    await sidebar.waitForTimeout(800);
-    expect(await sidebar.locator('.account .session-at').textContent()).toBe(end);
+    await scanned(app, id as number);
+    expect(await windowEnd(sidebar)).toBe(end);
   });
 
   test('a page that is not a conversation says nothing', async ({
@@ -983,7 +1051,7 @@ test.describe('a reply that streams opens the window', () => {
         el.setAttribute('data-is-streaming', 'true');
         document.body.append(el); })()`
     );
-    await sidebar.waitForTimeout(800);
+    await scanned(app, id as number);
     await expect(sidebar.locator('.session-detail')).toHaveCount(0);
   });
 });

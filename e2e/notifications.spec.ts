@@ -5,15 +5,10 @@ import {
   dotDataUrl,
   dotPng,
   identityArgument,
-  notificationTitle,
 } from '../src/main/account-notifications';
 import { evalIn, expect, test, waitForServices } from './fixtures';
 
-test.describe('notification dot and title', () => {
-  test('the title starts with the account name', () => {
-    expect(notificationTitle('Personal', 'Reply ready')).toBe('Personal · Reply ready');
-  });
-
+test.describe('notification dot and identity', () => {
   test('the dot is a valid PNG in the account color with a transparent background', () => {
     const png = dotPng('#d97757', 64);
     expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

@@ -63,6 +63,49 @@ jobs:
       - name: Build and check the packaging
         run: yarn dist:dir
 
+  # The release workflow builds the macOS app as "Cenacle.app" (see release.yml). Checks that it
+  # packages that way and that the bundle comes out validly signed (ad hoc). It is a job of its
+  # own, next to the tests, so that it does not make the first macOS e2e shard longer than the
+  # other one (the slowest job sets how long the whole run takes).
+  macos-packaging:
+    name: Packaging (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Corepack shims go first in PATH: on Windows runners a global Yarn 1.x
+      # would otherwise shadow the Yarn version named in package.json.
+      - name: Enable Corepack (Yarn version comes from package.json)
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/corepack-bin"
+          corepack enable --install-directory "$RUNNER_TEMP/corepack-bin"
+          echo "$RUNNER_TEMP/corepack-bin" >> "$GITHUB_PATH"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: yarn
+
+      - name: Cache the Electron binary
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Check the macOS packaging (name and ad-hoc signature)
+        env:
+          # electron-builder skips signing on pull requests so that a certificate is never
+          # exposed to them; here the signature is ad hoc, there is no certificate or secret.
+          CSC_FOR_PULL_REQUEST: "true"
+        run: |
+          yarn dist:dir -c.productName=Cenacle
+          codesign --verify --deep --strict --verbose=2 release/mac*/Cenacle.app
+
   # No `needs: quality`: the quality job takes under a minute and the tests do not depend on it,
   # so waiting for it only delays the slowest part of the run.
   e2e:
@@ -113,19 +156,6 @@ jobs:
       - name: Run end-to-end tests (Linux, virtual display)
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum yarn test:e2e --shard=${{ matrix.shard }}
-
-      # The release workflow builds the macOS app as "Cenacle.app" (see release.yml). Checks that
-      # it packages that way and that the bundle comes out validly signed (ad hoc). Once is
-      # enough: only the first shard does it.
-      - name: Check the macOS packaging (name and ad-hoc signature)
-        if: runner.os == 'macOS' && startsWith(matrix.shard, '1/')
-        env:
-          # electron-builder skips signing on pull requests so that a certificate is never
-          # exposed to them; here the signature is ad hoc, there is no certificate or secret.
-          CSC_FOR_PULL_REQUEST: "true"
-        run: |
-          yarn dist:dir -c.productName=Cenacle
-          codesign --verify --deep --strict --verbose=2 release/mac*/Cenacle.app
 
       - name: Upload test results on failure
         if: failure()

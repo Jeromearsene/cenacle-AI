@@ -10,6 +10,9 @@ name: Release
 #   installers are missing or failed to upload.
 # - once the installers are attached, a pull request points the Homebrew cask (Casks/cenacle.rb)
 #   at the new release: merging it is what makes `brew upgrade` offer the new version.
+# - each time the "Version packages" pull request is opened or updated, the screenshots of the
+#   docs and the website are retaken from main and pushed to it when they changed: they are
+#   released together with the version they show.
 on:
   push:
     branches: [main]
@@ -35,6 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       published: ${{ steps.changesets.outputs.published }}
+      hasChangesets: ${{ steps.changesets.outputs.hasChangesets }}
       tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
@@ -64,6 +68,56 @@ jobs:
         id: tag
         if: steps.changesets.outputs.published == 'true'
         run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+  screenshots:
+    name: Screenshots
+    needs: version
+    # Only while the "Version packages" pull request is open or updated, not when it is merged.
+    if: ${{ needs.version.outputs.hasChangesets == 'true' && needs.version.outputs.published != 'true' }}
+    # macOS, like the maintainer's machine: the interface is drawn with the same fonts.
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      # The branch of the "Version packages" pull request: it was just pushed by `version`
+      # (changesets/action resets it to main plus the version commit on every run).
+      - uses: actions/checkout@v7
+        with:
+          ref: changeset-release/main
+      - name: Enable Corepack (Yarn version comes from package.json)
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/corepack-bin"
+          corepack enable --install-directory "$RUNNER_TEMP/corepack-bin"
+          echo "$RUNNER_TEMP/corepack-bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --immutable
+      - name: Retake the screenshots
+        run: yarn screenshots
+      # The WebP copies are only made when a PNG changed: another ImageMagick version would
+      # encode the same picture differently and show up as a change.
+      - name: Make the website copies
+        shell: bash
+        run: |
+          if git diff --quiet -- docs/images && [ -z "$(git ls-files --others --exclude-standard docs/images)" ]; then
+            echo "The screenshots did not change."
+            exit 0
+          fi
+          brew install imagemagick
+          yarn site:images
+      - name: Push the new screenshots to the pull request
+        shell: bash
+        run: |
+          git add docs/images site/assets
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: update the screenshots"
+          git push origin HEAD:changeset-release/main
 
   build:
     name: Installers (${{ matrix.os }})

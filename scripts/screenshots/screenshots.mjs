@@ -445,10 +445,9 @@ async function captureWindow(session, file) {
 
 // ------------------------------------------------------------------ scenes
 
-/** `time` as shown by a banner: HH:MM, 2 h 24 from now. */
+/** The time shown by a banner. Fixed, so that running the script twice gives the same images. */
 function resetTime() {
-  const d = new Date(Date.now() + (2 * 60 + 24) * 60_000);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return '14:24';
 }
 
 const SCENES = {

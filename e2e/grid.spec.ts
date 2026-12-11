@@ -1,5 +1,6 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { parseState } from '../src/main/state';
+import { focusRing } from '../src/shared/focus-ring';
 import {
   appendFitting,
   appendLeaf,
@@ -970,7 +971,20 @@ test('the focused cell is framed in the color of its account, and the frame foll
       .nth(n)
       .locator('.dot')
       .evaluate((el) => getComputedStyle(el).backgroundColor);
-  const frameColor = () => frame.evaluate((el) => getComputedStyle(el).outlineColor);
+  // The frame is the account color, darkened where it would not stand out from the gutters
+  // (src/shared/focus-ring.ts), so it is not always the dot's own color: the dot says which
+  // color to expect, the theme which of the two variants.
+  const frameColor = () =>
+    frame.evaluate((el) => {
+      const [r, g, b] = getComputedStyle(el).outlineColor.match(/\d+/g) ?? [];
+      return `#${[r, g, b].map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`;
+    });
+  const expectedFrameColor = async (n: number) => {
+    const [r, g, b] = (await dotColor(n)).match(/\d+/g) ?? [];
+    const hex = `#${[r, g, b].map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`;
+    const dark = await sidebar.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
+    return focusRing(hex)[dark ? 'dark' : 'light'];
+  };
 
   // The account added last is focused. Wait for its initial focus transition to finish before
   // starting another one: otherwise the next assertion could mistake the first transition's
@@ -978,7 +992,7 @@ test('the focused cell is framed in the color of its account, and the frame foll
   const accounts = sidebar.locator('#accounts .account');
   await expect(accounts.nth(1)).toHaveAttribute('aria-current', 'true');
   await expect.poll(() => around(1)).toBe(true);
-  await expect.poll(frameColor).toBe(await dotColor(1));
+  await expect.poll(frameColor).toBe(await expectedFrameColor(1));
   await expect(frame).toHaveCSS('outline-width', `${FOCUS_FRAME}px`);
   await expect(frame).toHaveAttribute('data-switching', 'false', { timeout: 2000 });
 
@@ -988,7 +1002,7 @@ test('the focused cell is framed in the color of its account, and the frame foll
   await expect(accounts.nth(1)).toHaveAttribute('aria-current', 'false');
   await expect(frame).toHaveAttribute('data-switching', 'true');
   await expect.poll(() => around(0)).toBe(true);
-  await expect.poll(frameColor).toBe(await dotColor(0));
+  await expect.poll(frameColor).toBe(await expectedFrameColor(0));
   // Once the focus is settled, the frame has no transition left: it would lag behind a resize.
   await expect(frame).toHaveAttribute('data-switching', 'false', { timeout: 2000 });
 });

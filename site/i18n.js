@@ -5,6 +5,8 @@ export const messages = {
     titleTag: 'Cénacle: all your AI assistants in a single window',
     metaDesc:
       'Use several Claude, ChatGPT, Gemini and Perplexity accounts in a single window, each with its own isolated session. Free, unofficial, for macOS, Windows and Linux.',
+    ogDesc: 'All your AI assistants, side by side, in a single window.',
+    ogAlt: 'Cénacle: several AI accounts, one single window, with the grid of accounts on screen',
     skip: 'Skip to content',
     navLabel: 'Main navigation',
     navFeatures: 'Features',
@@ -195,6 +197,8 @@ export const messages = {
     titleTag: 'Cénacle : tous vos assistants IA dans une seule fenêtre',
     metaDesc:
       'Utilisez plusieurs comptes Claude, ChatGPT, Gemini et Perplexity dans une seule fenêtre, chacun avec sa session isolée. Gratuit, non officiel, pour macOS, Windows et Linux.',
+    ogDesc: 'Tous vos assistants IA, côte à côte, dans une seule fenêtre.',
+    ogAlt: 'Cénacle : plusieurs comptes IA, une seule fenêtre, avec la grille de comptes à l’écran',
     skip: 'Aller au contenu',
     navLabel: 'Navigation principale',
     navFeatures: 'Fonctionnalités',

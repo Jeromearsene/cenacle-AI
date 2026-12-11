@@ -73,7 +73,7 @@ export function createQuotaTracker({
   onChange,
   onReset,
   onWindowEnded,
-  now = Date.now,
+  now = () => Date.now(),
 }: Options): QuotaTracker {
   const entries = new Map<string, { info: QuotaInfo; timer: NodeJS.Timeout }>();
   const deduced = new Map<string, { session: QuotaSession; timer: NodeJS.Timeout }>();

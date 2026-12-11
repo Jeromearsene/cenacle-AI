@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { test as base, _electron as electron, expect } from '@playwright/test';
+import { parseState } from '../src/main/state';
+import type { SavedUsage } from '../src/shared/quota';
+import type { PublicState } from '../src/shared/types';
 
 const APP_ROOT = path.resolve(__dirname, '..');
 
@@ -282,3 +285,86 @@ export async function addAccount(sidebar: Page, label: string): Promise<void> {
 
 export const accountNames = (sidebar: Page): Promise<string[]> =>
   sidebar.locator('#accounts .account .name').allTextContents();
+
+/** Opens the settings panel. Found by its id, not by its name: tests change the language. */
+export async function openSettings(sidebar: Page) {
+  await sidebar.locator('#settings > button').click();
+  return sidebar.locator('[role="dialog"]');
+}
+
+/** The state the main process gives to the interface. */
+export const publicState = (sidebar: Page): Promise<PublicState> =>
+  sidebar.evaluate(() =>
+    (window as unknown as { multi: { getState(): Promise<PublicState> } }).multi.getState()
+  );
+
+/** The parts of state.json that tests read or change between two launches. */
+export interface SavedState {
+  accounts: { id: string; autoGreeting?: boolean }[];
+  usage?: Record<string, SavedUsage>;
+  scheduled?: Record<string, { text: string; url: string | null }>;
+  providerIcons?: Record<string, string>;
+}
+
+const stateFile = (userDataDir: string): string => path.join(userDataDir, 'state.json');
+
+/** state.json as it is written. */
+export const savedState = (userDataDir: string): SavedState =>
+  JSON.parse(fs.readFileSync(stateFile(userDataDir), 'utf8'));
+
+/** state.json as the app reads it. */
+export const readState = (userDataDir: string) => parseState(savedState(userDataDir));
+
+/** Rewrites state.json, between two launches. */
+export function editState(userDataDir: string, edit: (saved: SavedState) => void): void {
+  const saved = savedState(userDataDir);
+  edit(saved);
+  fs.writeFileSync(stateFile(userDataDir), JSON.stringify(saved));
+}
+
+/** A view of the window: the service pages are separate views placed by the main process. */
+export interface NativeView {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  visible: boolean;
+}
+
+export const nativeViews = (app: ElectronApplication): Promise<NativeView[]> =>
+  app.evaluate(({ BrowserWindow }) =>
+    (BrowserWindow.getAllWindows()[0]?.contentView.children ?? []).map((v) => ({
+      ...(v as unknown as { getBounds(): Electron.Rectangle }).getBounds(),
+      visible: (v as unknown as { getVisible(): boolean }).getVisible(),
+    }))
+  );
+
+export const nativeViewsVisible = async (app: ElectronApplication): Promise<boolean[]> =>
+  (await nativeViews(app)).map((v) => v.visible);
+
+export const visibleViewX = async (app: ElectronApplication): Promise<number[]> =>
+  (await nativeViews(app)).filter((v) => v.visible).map((v) => v.x);
+
+/** Answers every dialog of the app with the button `response`, and records what each one says. */
+export const answerDialogs = (app: ElectronApplication, response = 0) =>
+  app.evaluate(({ dialog }, response) => {
+    const g = globalThis as Record<string, unknown>;
+    const shown = (g.__shown as string[] | undefined) ?? [];
+    g.__shown = shown;
+    dialog.showMessageBox = (async (...args: unknown[]) => {
+      shown.push((args[args.length - 1] as { detail?: string }).detail ?? '');
+      return { response, checkboxChecked: false };
+    }) as typeof dialog.showMessageBox;
+  }, response);
+
+/** The details of the dialogs recorded since `answerDialogs`. */
+export const shownDialogs = (app: ElectronApplication): Promise<string[]> =>
+  app.evaluate(() => ((globalThis as Record<string, unknown>).__shown ?? []) as string[]);
+
+/** Chooses an entry of View → Development, by its id. */
+export const chooseDevelopmentEntry = (app: ElectronApplication, id: string) =>
+  app.evaluate(({ Menu }, id) => {
+    const view = Menu.getApplicationMenu()?.items.find((item) => item.label === 'View');
+    const development = view?.submenu?.items.find((item) => item.label === 'Development');
+    development?.submenu?.items.find((item) => item.id === id)?.click();
+  }, id);

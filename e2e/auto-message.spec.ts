@@ -1,12 +1,10 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import type { ElectronApplication } from '@playwright/test';
 import { type AutoMessageDeps, createAutoMessage, type Job } from '../src/main/auto-message';
 import type { SendFailure, SendResult } from '../src/main/auto-send';
 import { MAX_URL_LENGTH } from '../src/main/last-url';
 import { parseState } from '../src/main/state';
 import { MAX_SCHEDULED_LENGTH } from '../src/shared/types';
-import { addAccount, expect, test } from './fixtures';
+import { addAccount, editState, expect, readState, savedState, test } from './fixtures';
 
 const ok = (conversationUrl = 'https://service.test/chat/abc'): SendResult => ({
   ok: true,
@@ -377,30 +375,15 @@ test.describe('in the app', () => {
       })
       .toBe(1);
 
-  /** What these tests change in the state saved by a launch with two accounts. */
-  interface Saved {
-    accounts: [{ id: string; autoGreeting?: boolean }, { id: string; autoGreeting?: boolean }];
-    usage?: Record<string, { limitEndsAt: number }>;
-    scheduled?: Record<string, { text: string; url: string | null }>;
-  }
-
-  /** Rewrites state.json, between two launches. */
-  function editState(userDataDir: string, edit: (saved: Saved) => void): void {
-    const file = path.join(userDataDir, 'state.json');
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    edit(saved);
-    fs.writeFileSync(file, JSON.stringify(saved));
-  }
-
   /** Ticks the account's box and gives it a usage limit that ends `inMs` from now, as a past launch left it. */
   async function leaveLimit(userDataDir: string, inMs: number) {
-    const file = path.join(userDataDir, 'state.json');
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const [account] = saved.accounts;
-    account.autoGreeting = true;
-    saved.usage = { [account.id]: { limitEndsAt: Date.now() + inMs } };
-    fs.writeFileSync(file, JSON.stringify(saved));
-    return account.id as string;
+    const { id } = savedState(userDataDir).accounts[0];
+    editState(userDataDir, (saved) => {
+      const [account] = saved.accounts;
+      account.autoGreeting = true;
+      saved.usage = { [account.id]: { limitEndsAt: Date.now() + inMs } };
+    });
+    return id;
   }
 
   test('says hello when the window ends, and uses the same conversation after', async ({
@@ -415,8 +398,7 @@ test.describe('in the app', () => {
     const { app } = await launch();
     await expect.poll(() => service.messages, { timeout: 30_000 }).toEqual(['Hello']);
     // The state is saved a moment after the reply has been seen.
-    const read = () =>
-      parseState(JSON.parse(fs.readFileSync(path.join(userDataDir, 'state.json'), 'utf8')));
+    const read = () => readState(userDataDir);
     await expect.poll(() => read().greetingChats[id], { timeout: 15_000 }).toMatch(/\/chat\/abc$/);
     await app.close();
 
@@ -471,9 +453,6 @@ test.describe('in the app', () => {
   });
 
   test.describe('a scheduled message', () => {
-    const readState = (userDataDir: string) =>
-      parseState(JSON.parse(fs.readFileSync(path.join(userDataDir, 'state.json'), 'utf8')));
-
     /** An account with a scheduled message, a greeting ticked, and a window that ends in `inMs`. */
     async function schedule(
       userDataDir: string,
@@ -481,19 +460,19 @@ test.describe('in the app', () => {
       inMs: number,
       url: string | null
     ) {
-      const file = path.join(userDataDir, 'state.json');
-      const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-      const [account] = saved.accounts;
-      account.autoGreeting = true;
-      saved.usage = { [account.id]: { limitEndsAt: Date.now() + inMs } };
-      saved.scheduled = {
-        [account.id]: {
-          text: 'Continue the plan',
-          url: url && new URL(url, serviceUrl).toString(),
-        },
-      };
-      fs.writeFileSync(file, JSON.stringify(saved));
-      return account.id as string;
+      const { id } = savedState(userDataDir).accounts[0];
+      editState(userDataDir, (saved) => {
+        const [account] = saved.accounts;
+        account.autoGreeting = true;
+        saved.usage = { [account.id]: { limitEndsAt: Date.now() + inMs } };
+        saved.scheduled = {
+          [account.id]: {
+            text: 'Continue the plan',
+            url: url && new URL(url, serviceUrl).toString(),
+          },
+        };
+      });
+      return id;
     }
 
     test('is sent in its conversation when the window ends, and goes before the greeting', async ({

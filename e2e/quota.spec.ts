@@ -1,7 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { mock } from 'node:test';
-import type { ElectronApplication } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { PROVIDERS } from '../src/main/providers';
 import { createQuotaTracker, type QuotaTracker, type WindowEnd } from '../src/main/quota';
 import { isAcceptedMessage, responseType, type SentMessageShape } from '../src/main/sent-message';
@@ -14,7 +12,17 @@ import {
   remainingRatio,
   WINDOW_MS,
 } from '../src/shared/quota';
-import { addAccount, evalIn, expect, type Launched, test, waitForServices } from './fixtures';
+import {
+  addAccount,
+  editState,
+  evalIn,
+  expect,
+  type Launched,
+  publicState,
+  savedState,
+  test,
+  waitForServices,
+} from './fixtures';
 
 // Reading the banner: a pure function, no app needed.
 test.describe('usage banner parsing', () => {
@@ -856,12 +864,6 @@ test('a time in a conversation is not mistaken for a banner', async ({ launch, s
   await expect(sidebar.locator('.account .quota-pill')).toHaveText('90%+');
 });
 
-// The clock reading of the minute that starts 30 to 90 seconds from now: a reset that soon.
-const soon = (): string => {
-  const d = new Date(Date.now() + 90_000);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
-
 // What the service's page shows when a message is sent (markup as captured on the real page, see
 // View → Development → Capture conversation DOM): the user's message, then a reply that is
 // `data-is-streaming="true"` while it is written.
@@ -884,12 +886,27 @@ const reply = (key: string, streaming: boolean) =>
     el.setAttribute('data-is-streaming', ${JSON.stringify(String(streaming))});
   })()`;
 
+// What the computer waking from sleep does, this many hours later: the app's clock is moved ahead
+// for that call only, so that a limit shown by the page ends without being waited for.
+const wakeAfter = (app: ElectronApplication, hours: number) =>
+  app.evaluate(({ powerMonitor }, ahead) => {
+    const real = Date.now;
+    Date.now = () => real() + ahead;
+    try {
+      powerMonitor.emit('resume');
+    } finally {
+      Date.now = real;
+    }
+  }, hours * 3600e3);
+
+// The deduced window's end, to the millisecond: the time shown would not change within a minute.
+const windowEnd = async (sidebar: Page) =>
+  Object.values((await publicState(sidebar)).sessions)[0]?.resetsAt;
+
 test('the first message after a reset opens a window and shows the next reset', async ({
   launch,
   service,
 }) => {
-  // Waits for a real reset: up to 90 s.
-  test.setTimeout(180_000);
   const { app, sidebar } = await launch();
   const [id] = await waitForServices(app, service.url, 1);
   const page = (script: string) => evalIn(app, id as number, script);
@@ -897,24 +914,25 @@ test('the first message after a reset opens a window and shows the next reset', 
   // No reset seen yet: the window may have been opened elsewhere, so nothing is guessed.
   await page(userMessage('a'));
   await page(reply('a', true));
-  await sidebar.waitForTimeout(800);
+  await scanned(app, id as number);
   await expect(sidebar.locator('.session-detail')).toHaveCount(0);
   await page(reply('a', false));
 
   // The limit is reached, then reset.
-  await page(showBanner(`You are out of free messages until ${soon()}.`));
+  await page(showBanner(`You are out of free messages until ${clockIn(2)}.`));
   await expect(sidebar.locator('.account .quota-pill')).toHaveText('Full');
   await page(reply('b', true));
-  await sidebar.waitForTimeout(800);
+  await scanned(app, id as number);
   await expect(sidebar.locator('.session-detail')).toHaveCount(0);
   await page(reply('b', false));
-  await expect(sidebar.locator('.account .quota-pill')).toHaveCount(0, { timeout: 120_000 });
+  await wakeAfter(app, 3);
+  await expect(sidebar.locator('.account .quota-pill')).toHaveCount(0);
 
   // A message the service refuses (the user's message, but no reply that streams) opens nothing,
   // and neither does a reply that is already complete; the first reply that streams opens the window.
   await page(userMessage('c'));
   await page(reply('old', false));
-  await sidebar.waitForTimeout(800);
+  await scanned(app, id as number);
   await expect(sidebar.locator('.session-detail')).toHaveCount(0);
   await page(reply('d', true));
   await expect(sidebar.locator('.account .session-detail')).toBeVisible();
@@ -928,11 +946,12 @@ test('the first message after a reset opens a window and shows the next reset', 
   await expect(sidebar.locator('.account .quota-pill')).toHaveCount(0);
 
   // A second message does not move the end of the window.
-  const end = await sidebar.locator('.account .session-at').textContent();
+  const end = await windowEnd(sidebar);
+  expect(end).toBeGreaterThan(Date.now());
   await page(reply('d', false));
   await page(reply('e', true));
-  await sidebar.waitForTimeout(800);
-  expect(await sidebar.locator('.account .session-at').textContent()).toBe(end);
+  await scanned(app, id as number);
+  expect(await windowEnd(sidebar)).toBe(end);
 
   // The cell header of the grid shows it too.
   await sidebar.getByRole('radio', { name: 'Grid' }).click();
@@ -947,12 +966,11 @@ test('the estimated window and the end of a limit survive a restart of the app',
   // A first launch only creates state.json; its account is the one used below.
   const first = await launch();
   await first.app.close();
-  const file = path.join(userDataDir, 'state.json');
-  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const id = saved.accounts[0].id as string;
+  const { id } = savedState(userDataDir).accounts[0];
   // The app was closed while the account was at its limit, which ended an hour ago.
-  saved.usage = { [id]: { limitEndsAt: Date.now() - 3600e3 } };
-  fs.writeFileSync(file, JSON.stringify(saved));
+  editState(userDataDir, (saved) => {
+    saved.usage = { [id]: { limitEndsAt: Date.now() - 3600e3 } };
+  });
 
   // So the first message sent now opens a window…
   const second = await launch({ lang: 'fr' });
@@ -963,10 +981,7 @@ test('the estimated window and the end of a limit survive a restart of the app',
   const text = await reset.textContent();
   // …which is kept: written to state.json, and shown again after another restart.
   await expect
-    .poll(() => {
-      const usage = JSON.parse(fs.readFileSync(file, 'utf8')).usage?.[id];
-      return typeof usage?.windowStartedAt;
-    })
+    .poll(() => typeof savedState(userDataDir).usage?.[id]?.windowStartedAt)
     .toBe('number');
   await second.app.close();
 
@@ -984,10 +999,9 @@ test.describe('a reply that streams opens the window', () => {
   ): Promise<Launched> => {
     const first = await launch();
     await first.app.close();
-    const file = path.join(userDataDir, 'state.json');
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    saved.usage = { [saved.accounts[0].id]: { reopenable: true } };
-    fs.writeFileSync(file, JSON.stringify(saved));
+    editState(userDataDir, (saved) => {
+      saved.usage = { [saved.accounts[0].id]: { reopenable: true } };
+    });
     return launch();
   };
 
@@ -1010,15 +1024,7 @@ test.describe('a reply that streams opens the window', () => {
     await page(userMessage('b'));
     await page(reply('b', true));
     await expect(sidebar.locator('.account .session-detail')).toBeVisible();
-    // The end itself, to the millisecond: the time shown would not change within a minute.
-    const windowEnd = () =>
-      sidebar.evaluate(async () => {
-        const { multi } = window as unknown as {
-          multi: { getState(): Promise<{ sessions: Record<string, { resetsAt: number }> }> };
-        };
-        return Object.values((await multi.getState()).sessions)[0]?.resetsAt;
-      });
-    const end = await windowEnd();
+    const end = await windowEnd(sidebar);
     expect(end).toBeGreaterThan(Date.now());
 
     // The reply ends, and is retried (the same reply streams again): the end does not move.
@@ -1026,7 +1032,7 @@ test.describe('a reply that streams opens the window', () => {
     await scanned(app, id as number);
     await page(reply('b', true));
     await scanned(app, id as number);
-    expect(await windowEnd()).toBe(end);
+    expect(await windowEnd(sidebar)).toBe(end);
   });
 
   test('a page that is not a conversation says nothing', async ({

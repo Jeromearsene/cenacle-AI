@@ -1,8 +1,13 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import type { ElectronApplication, Page } from '@playwright/test';
-import { parseState } from '../src/main/state';
-import { addAccount, evalIn, expect, test, waitForServices } from './fixtures';
+import type { Page } from '@playwright/test';
+import {
+  addAccount,
+  evalIn,
+  expect,
+  nativeViewsVisible,
+  readState,
+  test,
+  waitForServices,
+} from './fixtures';
 
 const header = (sidebar: Page) => sidebar.locator('.cell-head').first();
 // Opens the dialog of the first account: from its "Schedule" button, or, once a message is
@@ -17,14 +22,6 @@ const openDialog = async (sidebar: Page, { scheduled = false } = {}) => {
   }
   return sidebar.getByRole('dialog');
 };
-const nativeViewsVisible = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) =>
-    (BrowserWindow.getAllWindows()[0]?.contentView.children ?? []).map((v) =>
-      (v as unknown as { getVisible(): boolean }).getVisible()
-    )
-  );
-const readState = (userDataDir: string) =>
-  parseState(JSON.parse(fs.readFileSync(path.join(userDataDir, 'state.json'), 'utf8')));
 
 test('a message is scheduled from the cell header, and shown in the header and the sidebar', async ({
   launch,

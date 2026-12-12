@@ -4,7 +4,7 @@ import type { SendFailure, SendResult } from '../src/main/auto-send';
 import { MAX_URL_LENGTH } from '../src/main/last-url';
 import { parseState } from '../src/main/state';
 import { MAX_SCHEDULED_LENGTH } from '../src/shared/types';
-import { addAccount, editState, expect, readState, savedState, test } from './fixtures';
+import { addAccount, editState, expect, readState, savedState, test, wakeAfter } from './fixtures';
 
 const ok = (conversationUrl = 'https://service.test/chat/abc'): SendResult => ({
   ok: true,
@@ -369,6 +369,16 @@ test.describe('what state.json keeps', () => {
 });
 
 test.describe('in the app', () => {
+  const HOUR = 3600e3;
+
+  /**
+   * The window of an account ends as if this many hours had passed: the app's clock is moved
+   * ahead for one wake from sleep, which tells what ended meanwhile (the limit the last launch
+   * left is put back before the window shows). Waiting for the real end made these tests last 8
+   * to 10 s, and fail whenever the launch took longer than the margin given.
+   */
+  const endsAfter = (hours: number, app: ElectronApplication) => wakeAfter(app, hours);
+
   /** Resolves once no hidden window is left: every send that was started is over. */
   const sendsOver = (app: ElectronApplication) =>
     expect
@@ -395,9 +405,10 @@ test.describe('in the app', () => {
   }) => {
     const first = await launch();
     await first.app.close();
-    const id = await leaveLimit(userDataDir, 4000);
+    const id = await leaveLimit(userDataDir, HOUR);
 
     const { app } = await launch();
+    await endsAfter(2, app);
     await expect.poll(() => service.messages, { timeout: 30_000 }).toEqual(['Hello']);
     // The state is saved a moment after the reply has been seen.
     const read = () => readState(userDataDir);
@@ -443,12 +454,14 @@ test.describe('in the app', () => {
       // The unticked one ends first: had it something to send, it would be on its way by the
       // time the other one has said hello.
       saved.usage = {
-        [unticked.id]: { limitEndsAt: Date.now() + 4000 },
-        [ticked.id]: { limitEndsAt: Date.now() + 5000 },
+        [unticked.id]: { limitEndsAt: Date.now() + HOUR },
+        [ticked.id]: { limitEndsAt: Date.now() + 2 * HOUR },
       };
     });
 
     const { app } = await launch();
+    await endsAfter(1.5, app);
+    await endsAfter(2.5, app);
     await expect.poll(() => service.messages, { timeout: 30_000 }).toContain('Hello');
     await sendsOver(app);
     expect(service.messages).toEqual(['Hello']);
@@ -484,9 +497,10 @@ test.describe('in the app', () => {
     }) => {
       const first = await launch();
       await first.app.close();
-      const id = await schedule(userDataDir, service.url, 4000, '/chat/abc');
+      const id = await schedule(userDataDir, service.url, HOUR, '/chat/abc');
 
       const { app } = await launch();
+      await endsAfter(2, app);
       await expect.poll(() => service.messages, { timeout: 30_000 }).toEqual(['Continue the plan']);
       await expect
         .poll(() => readState(userDataDir).scheduled[id], { timeout: 15_000 })

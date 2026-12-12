@@ -271,6 +271,22 @@ export async function waitForServices(
   return serviceIds(app, origin);
 }
 
+/**
+ * What the computer waking from sleep does, this many hours later: the app's clock is moved ahead
+ * for that call only, so that a limit or a window that ends in less than that is told ended
+ * without being waited for.
+ */
+export const wakeAfter = (app: ElectronApplication, hours: number) =>
+  app.evaluate(({ powerMonitor }, ahead) => {
+    const real = Date.now;
+    Date.now = () => real() + ahead;
+    try {
+      powerMonitor.emit('resume');
+    } finally {
+      Date.now = real;
+    }
+  }, hours * 3600e3);
+
 /** Runs JavaScript in a service page. */
 export async function evalIn<T>(app: ElectronApplication, id: number, code: string): Promise<T> {
   return app.evaluate(

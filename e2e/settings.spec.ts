@@ -15,6 +15,13 @@ test('the panel: defaults, icons, closing, arrow keys, Tab and the menu item', a
   launch,
 }) => {
   const { app, sidebar } = await launch();
+  // Escape only works once the focus has moved into the panel (the listener is attached then), and
+  // a runner can be slow to do it: it is waited for.
+  const closePanel = async (panel: Locator) => {
+    await expect(panel.locator(':focus')).toHaveCount(1);
+    await sidebar.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+  };
   await test.step('System is selected by default for both language and theme', async () => {
     const panel = await openSettings(sidebar);
     const language = panel.getByRole('radiogroup', { name: 'Language' });
@@ -27,16 +34,14 @@ test('the panel: defaults, icons, closing, arrow keys, Tab and the menu item', a
       'aria-checked',
       'true'
     );
-    await sidebar.keyboard.press('Escape');
-    await expect(panel).toBeHidden();
+    await closePanel(panel);
   });
   await test.step('each sidebar mode has an icon, like the language and theme options', async () => {
     const panel = await openSettings(sidebar);
     const modes = panel.getByRole('radiogroup', { name: 'Sidebar' }).getByRole('radio');
     await expect(modes).toHaveCount(3);
     for (const mode of await modes.all()) await expect(mode.locator('svg')).toHaveCount(1);
-    await sidebar.keyboard.press('Escape');
-    await expect(panel).toBeHidden();
+    await closePanel(panel);
   });
   await test.step('closes on Escape and on an outside click', async () => {
     const panel = await openSettings(sidebar);
@@ -76,8 +81,7 @@ test('the panel: defaults, icons, closing, arrow keys, Tab and the menu item', a
     const system = theme.getByRole('radio', { name: 'System' });
     await expect(system).toHaveAttribute('aria-checked', 'true');
     await expect(system).toBeFocused();
-    await sidebar.keyboard.press('Escape');
-    await expect(panel).toBeHidden();
+    await closePanel(panel);
   });
   await test.step('Tab stays inside the open panel', async () => {
     // Only the selected radio of each group is in the Tab order (roving tabindex), so with the
@@ -177,8 +181,7 @@ test('the panel: defaults, icons, closing, arrow keys, Tab and the menu item', a
     await expect(sidebarFull).toBeFocused();
     await sidebar.keyboard.press('Shift+Tab');
     await expect(accountColor).toBeFocused();
-    await sidebar.keyboard.press('Escape');
-    await expect(panel).toBeHidden();
+    await closePanel(panel);
   });
   await test.step('reachable from the application menu, under ⌘, / Ctrl,', async () => {
     // The OS-level key binding itself can't be exercised from here (simulating a real ⌘/Ctrl
@@ -361,6 +364,8 @@ test.describe('automatic relaunch', () => {
     const switches = (panel: Locator) =>
       panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
     const closePanel = async (panel: Locator) => {
+      // Escape only works once the focus has moved into the panel
+      await expect(panel.locator(':focus')).toHaveCount(1);
       await sidebar.keyboard.press('Escape');
       await expect(panel).toBeHidden();
     };

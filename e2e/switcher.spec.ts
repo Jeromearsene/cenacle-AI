@@ -7,7 +7,7 @@ import {
   stepAccount,
   touchRecent,
 } from '../src/shared/switcher';
-import { addAccount, expect, test } from './fixtures';
+import { addAccount, expect, openSettings, test } from './fixtures';
 
 test.describe('the order of the shortcut to the next account (pure logic)', () => {
   test('an account that was just used goes first, wherever it was, once', () => {
@@ -163,8 +163,7 @@ test('in list order, the shortcut goes round the sidebar', async ({ launch }) =>
   const active = sidebar.locator('.account.active .name');
   await expect(active).toHaveText('Gemini 1');
 
-  await sidebar.getByRole('button', { name: 'Settings' }).click();
-  const dialog = sidebar.getByRole('dialog');
+  const dialog = await openSettings(sidebar, 'display');
   const order = dialog.getByRole('radiogroup', { name: 'Order when switching accounts' });
   await expect(order.getByRole('radio', { name: 'Most recent first' })).toBeChecked();
   await order.getByRole('radio', { name: 'List and grid order' }).click();

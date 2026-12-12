@@ -2034,6 +2034,7 @@ handle('settings:resetShortcut', (target) => {
   if (isShortcutTarget(target)) resetShortcut(target);
 });
 handle('account:reload', (id) => isId(id) && reloadAccount(id));
+handle('notifications:test', () => testNotifications());
 handle('resource-usage:get', () => resourceUsage());
 
 // ------------------------------------------------------------------ menu

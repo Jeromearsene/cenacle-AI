@@ -238,7 +238,7 @@ test.describe('in the app', () => {
   test('the setting is not there on a computer that is not a Mac', async ({ launch }) => {
     test.skip(process.platform === 'darwin', 'a Mac has it');
     const { sidebar } = await launch();
-    const panel = await openSettings(sidebar);
+    const panel = await openSettings(sidebar, 'automation');
     await expect(panel.getByRole('switch', { name: /Wake the Mac/ })).toHaveCount(0);
   });
 
@@ -259,7 +259,7 @@ test.describe('in the app', () => {
     });
 
     const { app, sidebar } = await launch({ env: { CENACLE_TEST_WAKE_LOG: log } });
-    const panel = await openSettings(sidebar);
+    const panel = await openSettings(sidebar, 'automation');
     const wake = panel.getByTestId('wake-mac');
     await expect(wake).toHaveAttribute('aria-checked', 'false');
     // Nothing is asked of the Mac before the user turns it on.
@@ -269,7 +269,6 @@ test.describe('in the app', () => {
     await wake.click();
     await expect(wake).toHaveAttribute('aria-checked', 'true');
     const expected = pmsetDate(wholeSecond(openSession(startedAt).resetsAt + WAKE_AFTER_END_MS));
-    await expect(panel.getByTestId('wake-status')).toContainText('Next wake');
     await expect.poll(() => readLog(log)).toContain(`schedule wake ${expected} Cenacle`);
 
     const lines = readLog(log).trim().split('\n');
@@ -299,9 +298,9 @@ test.describe('in the app', () => {
     });
 
     const { app, sidebar } = await launch({ env: { CENACLE_TEST_WAKE_LOG: log } });
-    const panel = await openSettings(sidebar);
+    const panel = await openSettings(sidebar, 'automation');
     await panel.getByTestId('wake-mac').click();
-    await expect(panel.getByTestId('wake-status')).toContainText('No wake planned');
+    await expect(panel.getByTestId('wake-mac')).toHaveAttribute('aria-checked', 'true');
     await new Promise((resolve) => setTimeout(resolve, 1500));
     expect(readLog(log)).not.toContain('sudo -n /usr/bin/pmset schedule wake');
     await app.close();
@@ -320,7 +319,7 @@ test.describe('in the app', () => {
     const expected = pmsetDate(wholeSecond(openSession(startedAt).resetsAt + WAKE_AFTER_END_MS));
 
     const { app, sidebar } = await launch({ env: { CENACLE_TEST_WAKE_LOG: log } });
-    const panel = await openSettings(sidebar);
+    const panel = await openSettings(sidebar, 'automation');
     await panel.getByTestId('wake-mac').click();
     await expect
       .poll(() => readLog(log))
@@ -348,7 +347,7 @@ test.describe('in the app', () => {
     const expected = pmsetDate(wholeSecond(openSession(startedAt).resetsAt + WAKE_AFTER_END_MS));
 
     const { app, sidebar } = await launch({ env: { CENACLE_TEST_WAKE_LOG: log } });
-    const panel = await openSettings(sidebar);
+    const panel = await openSettings(sidebar, 'automation');
     await panel.getByTestId('wake-mac').click();
     await expect.poll(() => readLog(log)).toContain(`schedule wake ${expected} Cenacle`);
 

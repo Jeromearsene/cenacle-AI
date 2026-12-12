@@ -3,7 +3,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { test as base, _electron as electron, expect } from '@playwright/test';
 import { parseState } from '../src/main/state';
 import type { SavedUsage } from '../src/shared/quota';
@@ -305,10 +305,31 @@ export async function addAccount(sidebar: Page, label: string): Promise<void> {
 export const accountNames = (sidebar: Page): Promise<string[]> =>
   sidebar.locator('#accounts .account .name').allTextContents();
 
-/** Opens the settings panel. Found by its id, not by its name: tests change the language. */
-export async function openSettings(sidebar: Page) {
+export type SettingsPage =
+  | 'general'
+  | 'display'
+  | 'accounts'
+  | 'automation'
+  | 'shortcuts'
+  | 'diagnostics';
+
+/**
+ * Opens the settings panel, on the given page or on the one it was left on. Everything is found by
+ * id, not by name: tests change the language.
+ */
+export async function openSettings(sidebar: Page, page?: SettingsPage) {
   await sidebar.locator('#settings > button').click();
-  return sidebar.locator('[role="dialog"]');
+  const panel = sidebar.locator('[role="dialog"]');
+  // Opening moves focus to the selected category; also a sign the Escape listener is attached.
+  await expect(panel.locator('[role="tab"][aria-selected="true"]')).toBeFocused();
+  if (page) await showSettingsPage(panel, page);
+  return panel;
+}
+
+/** Goes to a page of the settings that are already open. */
+export async function showSettingsPage(panel: Locator, page: SettingsPage): Promise<void> {
+  await panel.locator(`#settings-tab-${page}`).click();
+  await expect(panel.locator(`#settings-tab-${page}`)).toHaveAttribute('aria-selected', 'true');
 }
 
 /** The state the main process gives to the interface. */

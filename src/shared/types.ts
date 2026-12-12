@@ -218,6 +218,8 @@ export interface MultiApi {
   setWakeMac(enabled: boolean): Promise<WakeOutcome>;
   /** Takes the administrator rule away again (asks for the password). */
   removeWakePermission(): Promise<boolean>;
+  /** Tries a system and a web notification, and says in a dialog what happened to each. */
+  testNotifications(): Promise<void>;
   /**
    * Saves the diagnostics journal of the last seven days as a text file in the Downloads folder and
    * copies it. Returns the file's path, or null when it could not be saved (it is still copied).

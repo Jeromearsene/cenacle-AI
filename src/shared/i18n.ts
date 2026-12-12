@@ -126,6 +126,94 @@ const en = {
   'usage.note': 'Approximate. Shared: interface, graphics, network and frames from other sites.',
 
   // settings panel
+  'settings.categories': 'Categories',
+  'settings.general': 'General',
+  'settings.display': 'Display',
+  'settings.automation': 'Automation',
+  'settings.shortcuts': 'Shortcuts',
+  'settings.themeHint': 'System follows the light or dark mode of the computer.',
+  'settings.languageHint': 'System follows the language of the computer.',
+  'settings.sidebarHint': 'The room the list of accounts takes.',
+  'settings.nextMode': 'Next mode',
+  'settings.layout': 'Layout: one account or the grid',
+  'settings.layoutHint': 'One account at a time, or several side by side.',
+  'settings.switching': 'Switching accounts',
+  'settings.switchingHold': 'Hold {held}, press {key} to move on, let go to switch.',
+  'settings.switchingPress': 'Each press of {key} goes to the next account.',
+  'settings.editShortcut': 'Change the shortcut',
+  'settings.editShortcutOf': 'Change the shortcut: {name}',
+  'settings.accountsHint': 'Name, color and what belongs to each account. Changes apply at once.',
+  'settings.relaunchOnly': 'Only {services} accounts can relaunch by themselves.',
+  'settings.relaunchNoAccount': 'Add a {services} account to use it.',
+  'settings.relaunchHow': 'See how it works',
+  'settings.relaunchOff': 'Off: the next window starts with your next message.',
+  'settings.relaunchAt': 'Next relaunch around {time}, when the current window ends.',
+  'settings.relaunchWaiting':
+    'Waiting: the end of the window will be known after your next message.',
+  'settings.relaunchWoken': 'The Mac is woken if it sleeps.',
+  'settings.relaunchOnResume': 'If the computer sleeps, it goes out when it wakes.',
+  'settings.relaunchScheduled': 'A scheduled message is waiting: it goes out first.',
+  'settings.relaunchIntro':
+    'With Claude, the 5-hour window starts with your first message. If you only come back at 5 p.m., it only starts at 5 p.m. The relaunch sends a short “Hello” as soon as the previous one ends, so the count starts again without you.',
+  'settings.onYourAccount': 'What happens on your account',
+  'settings.onYourMac': 'What happens on your Mac',
+  'settings.goodToKnow': 'Good to know',
+  'settings.relaunchStep1': 'The window ends',
+  'settings.relaunchStep1Text':
+    'Cénacle knows when from Claude’s limit banner, or from your first message.',
+  'settings.relaunchStep2': 'It writes “Hello”',
+  'settings.relaunchStep2Text':
+    'From a hidden page, with the account’s session, as if you typed it. No API.',
+  'settings.relaunchStep3': '5 hours start again',
+  'settings.relaunchStep3Text': 'The new window is counted from that message.',
+  'settings.relaunchStep4': 'You are told',
+  'settings.relaunchStep4Text': 'A notification gives the time the new window ends.',
+  'settings.factHistory': 'In your history',
+  'settings.factHistoryText':
+    'Always the same conversation. A new one is only made if it was deleted or takes no more messages.',
+  'settings.factQuota': 'On your quota',
+  'settings.factQuotaText': 'The “Hello” and its reply count like an exchange sent by hand.',
+  'settings.factNothing': 'Nothing is sent',
+  'settings.factNothingText':
+    'If you already opened a window yourself, or if Cénacle has never seen a window on this account.',
+  'settings.factFailure': 'If it fails',
+  'settings.factFailureText':
+    'It tries again for about 15 minutes, then a notification says why. If you are signed out, it comes at once.',
+  'settings.factAsleep': 'Asleep or closed',
+  'settings.factAsleepText':
+    'Computer asleep: it goes out when it wakes. Cénacle closed when the window ends: it is not caught up.',
+  'settings.scheduledTitle': 'What about scheduled messages?',
+  'settings.scheduledText':
+    'The ◷ button at the top of a Claude account prepares a message ahead of time. It goes out once, at the end of the window, in the conversation shown when you scheduled it. It goes before the relaunch and, unlike it, is caught up when Cénacle opens if it was closed.',
+  'settings.wakeStep1': 'A permission',
+  'settings.wakeStep1Text': 'The first time, macOS asks for your administrator password.',
+  'settings.wakeStep2': 'A planned wake',
+  'settings.wakeStep2Text':
+    'For the earliest window end among the accounts that have something to send.',
+  'settings.wakeStep3': 'The message',
+  'settings.wakeStep3Text': 'The Mac stays awake until the message is out.',
+  'settings.wakeStep4': 'What next',
+  'settings.wakeStep4Text': 'Cénacle then plans the next wake, if there is one.',
+  'settings.factPermission': 'The permission',
+  'settings.factPermissionText':
+    'It only allows planning or cancelling a wake, with no other administrator right.',
+  'settings.factQuit': 'App closed',
+  'settings.factQuitText': 'Quitting Cénacle cancels the planned wake.',
+  'settings.factLimits': 'Limits',
+  'settings.factLimitsText':
+    'With the lid closed on battery, the Mac may not wake: the message goes out the next time it does.',
+  'settings.keysChangeable': 'Can be changed',
+  'settings.keysFixed': 'Fixed',
+  'settings.keysAccount': 'Go to account n',
+  'settings.keysSettings': 'Open the settings',
+  'settings.keysReload': 'Reload the active account',
+  'settings.keysZoom': 'Zoom of the active account',
+  'settings.keysFullscreen': 'Full screen',
+  'settings.keysDevTools': 'Developer tools',
+  'settings.notifications': 'Notifications',
+  'settings.notificationsHint':
+    'Checks that your system shows Cénacle’s notifications. A dialog tells the result.',
+  'settings.notificationsTest': 'Send a test notification',
   'settings.title': 'Settings',
   'settings.language': 'Language',
   'settings.theme': 'Theme',
@@ -155,8 +243,6 @@ const en = {
   'settings.wakeLabel': 'Wake the Mac from sleep at the end of a usage window',
   'settings.wakeHint':
     'So that a scheduled message or a greeting goes out even while the Mac sleeps. The first time, macOS asks for your administrator password to allow it; nothing else is asked afterwards.',
-  'settings.wakeAt': 'Next wake: {time}',
-  'settings.wakeNone': 'No wake planned: no account has a window to wait for.',
   'settings.wakeMissing':
     'The permission is no longer in place. Turn the setting off and on again.',
   'settings.wakeCancelled': 'The password prompt was closed: the Mac will not be woken.',
@@ -175,8 +261,6 @@ const en = {
   'relaunch.mark': 'Automatic relaunch is on',
   'settings.autoGreeting': 'Automatic relaunch',
   'settings.autoGreetingLabel': 'Relaunch when the quota resets',
-  'settings.autoGreetingHint':
-    'As soon as the quota resets, sends a short message (“Hello”) to start the count again. Always the same conversation, written from a hidden page.',
   'settings.shortcutChange': 'Change',
   'settings.shortcutReset': 'Restore the default shortcut',
   'settings.shortcutRecording': 'Press the new shortcut… (Esc to cancel)',
@@ -417,6 +501,97 @@ const fr: Record<MessageKey, string> = {
   'usage.note':
     'Approximatif. Commun : interface, graphismes, réseau et cadres issus d’autres sites.',
 
+  'settings.categories': 'Catégories',
+  'settings.general': 'Général',
+  'settings.display': 'Affichage',
+  'settings.automation': 'Automatisation',
+  'settings.shortcuts': 'Raccourcis',
+  'settings.themeHint': 'Système suit le mode clair ou sombre de l’ordinateur.',
+  'settings.languageHint': 'Système suit la langue de l’ordinateur.',
+  'settings.sidebarHint': 'La place que prend la liste des comptes.',
+  'settings.nextMode': 'Mode suivant',
+  'settings.layout': 'Disposition : un seul compte ou la grille',
+  'settings.layoutHint': 'Un compte à la fois, ou plusieurs côte à côte.',
+  'settings.switching': 'Changement de compte',
+  'settings.switchingHold':
+    'Maintiens {held}, appuie sur {key} pour avancer, relâche pour changer.',
+  'settings.switchingPress': 'Chaque appui sur {key} passe au compte suivant.',
+  'settings.editShortcut': 'Modifier le raccourci',
+  'settings.editShortcutOf': 'Modifier le raccourci : {name}',
+  'settings.accountsHint':
+    'Nom, couleur et réglages propres à chaque compte. Les changements sont immédiats.',
+  'settings.relaunchOnly': 'Seuls les comptes {services} peuvent se relancer seuls.',
+  'settings.relaunchNoAccount': 'Ajoute un compte {services} pour l’utiliser.',
+  'settings.relaunchHow': 'Voir comment ça marche',
+  'settings.relaunchOff': 'Désactivée : la prochaine fenêtre commencera à ton prochain message.',
+  'settings.relaunchAt': 'Prochaine relance vers {time}, à la fin de la fenêtre en cours.',
+  'settings.relaunchWaiting':
+    'En attente : la fin de la fenêtre sera connue après ton prochain message.',
+  'settings.relaunchWoken': 'Le Mac sera réveillé s’il dort.',
+  'settings.relaunchOnResume': 'Si l’ordinateur dort, elle partira à son réveil.',
+  'settings.relaunchScheduled': 'Un message est programmé : il partira en premier.',
+  'settings.relaunchIntro':
+    'Chez Claude, la fenêtre de 5 heures démarre à ton premier message. Si tu ne reviens qu’à 17 h, elle ne commence qu’à 17 h. La relance envoie un court «\u00a0Bonjour\u00a0» dès que la précédente se termine, pour que le décompte reparte sans t’attendre.',
+  'settings.onYourAccount': 'Comment ça se passe sur ton compte',
+  'settings.onYourMac': 'Comment ça se passe sur ton Mac',
+  'settings.goodToKnow': 'Bon à savoir',
+  'settings.relaunchStep1': 'La fenêtre finit',
+  'settings.relaunchStep1Text':
+    'Cénacle en connaît l’heure par le bandeau de limite de Claude, ou par ton premier message.',
+  'settings.relaunchStep2': 'Il écrit «\u00a0Bonjour\u00a0»',
+  'settings.relaunchStep2Text':
+    'Depuis une page cachée, avec la session du compte, comme si tu le tapais. Sans API.',
+  'settings.relaunchStep3': '5 h redémarrent',
+  'settings.relaunchStep3Text': 'La nouvelle fenêtre est décomptée à partir de cet envoi.',
+  'settings.relaunchStep4': 'Tu es prévenu',
+  'settings.relaunchStep4Text': 'Une notification indique l’heure de fin de la nouvelle fenêtre.',
+  'settings.factHistory': 'Dans ton historique',
+  'settings.factHistoryText':
+    'C’est toujours la même conversation. Une nouvelle n’est créée que si elle a été supprimée ou n’accepte plus de messages.',
+  'settings.factQuota': 'Sur ton quota',
+  'settings.factQuotaText':
+    'Le «\u00a0Bonjour\u00a0» et sa réponse comptent comme un échange envoyé à la main.',
+  'settings.factNothing': 'Rien n’est envoyé',
+  'settings.factNothingText':
+    'Si tu as déjà ouvert une fenêtre toi-même, ou si Cénacle n’a encore jamais vu de fenêtre sur ce compte.',
+  'settings.factFailure': 'En cas d’échec',
+  'settings.factFailureText':
+    'Nouvelles tentatives pendant environ 15 minutes, puis une notification donne la raison. Si tu es déconnecté, elle arrive tout de suite.',
+  'settings.factAsleep': 'Mac ou app éteints',
+  'settings.factAsleepText':
+    'Ordinateur en veille : l’envoi part à son réveil. Cénacle fermé à la fin de la fenêtre : pas de rattrapage.',
+  'settings.scheduledTitle': 'Et les messages programmés ?',
+  'settings.scheduledText':
+    'Le bouton ◷ en haut d’un compte Claude prépare un message à l’avance. Il part une seule fois, à la fin de la fenêtre, dans la discussion affichée au moment où tu le programmes. Il passe avant la relance et, lui, est rattrapé à l’ouverture si Cénacle était fermé.',
+  'settings.wakeStep1': 'Une autorisation',
+  'settings.wakeStep1Text': 'La première fois, macOS demande ton mot de passe administrateur.',
+  'settings.wakeStep2': 'Un réveil prévu',
+  'settings.wakeStep2Text':
+    'Pour la fin de fenêtre la plus proche, parmi les comptes qui ont quelque chose à envoyer.',
+  'settings.wakeStep3': 'L’envoi',
+  'settings.wakeStep3Text': 'Le Mac reste éveillé jusqu’à ce que le message soit parti.',
+  'settings.wakeStep4': 'La suite',
+  'settings.wakeStep4Text': 'Cénacle programme alors le réveil suivant, s’il y en a un.',
+  'settings.factPermission': 'L’autorisation',
+  'settings.factPermissionText':
+    'Elle permet seulement de programmer ou d’annuler un réveil, sans autre droit administrateur.',
+  'settings.factQuit': 'App fermée',
+  'settings.factQuitText': 'Quitter Cénacle annule le réveil prévu.',
+  'settings.factLimits': 'Limites',
+  'settings.factLimitsText':
+    'Capot fermé sur batterie, le Mac peut ne pas se réveiller : l’envoi part à son prochain réveil.',
+  'settings.keysChangeable': 'Modifiables',
+  'settings.keysFixed': 'Fixes',
+  'settings.keysAccount': 'Aller au compte n',
+  'settings.keysSettings': 'Ouvrir les paramètres',
+  'settings.keysReload': 'Recharger le compte actif',
+  'settings.keysZoom': 'Zoom du compte actif',
+  'settings.keysFullscreen': 'Plein écran',
+  'settings.keysDevTools': 'Outils de développement',
+  'settings.notifications': 'Notifications',
+  'settings.notificationsHint':
+    'Vérifie que ton système affiche bien les notifications de Cénacle. Une fenêtre donne le résultat.',
+  'settings.notificationsTest': 'Envoyer une notification d’essai',
   'settings.title': 'Paramètres',
   'settings.language': 'Langue',
   'settings.theme': 'Thème',
@@ -446,8 +621,6 @@ const fr: Record<MessageKey, string> = {
   'settings.wakeLabel': 'Réveiller le Mac de veille à la fin d’une fenêtre d’utilisation',
   'settings.wakeHint':
     'Pour qu’un message programmé ou un bonjour parte même quand le Mac dort. La première fois, macOS demande ton mot de passe administrateur pour l’autoriser ; plus rien ensuite.',
-  'settings.wakeAt': 'Prochain réveil : {time}',
-  'settings.wakeNone': 'Aucun réveil prévu : aucun compte n’a de fenêtre à attendre.',
   'settings.wakeMissing': 'L’autorisation n’est plus en place. Désactive puis réactive le réglage.',
   'settings.wakeCancelled':
     'La demande de mot de passe a été fermée : le Mac ne sera pas réveillé.',
@@ -467,8 +640,6 @@ const fr: Record<MessageKey, string> = {
   'relaunch.mark': 'Relance automatique activée',
   'settings.autoGreeting': 'Relance automatique',
   'settings.autoGreetingLabel': 'Relancer à la réinitialisation du quota',
-  'settings.autoGreetingHint':
-    'Dès que le quota est réinitialisé, envoie un court message (« Bonjour ») pour relancer le décompte. Toujours la même conversation, écrite depuis une page cachée.',
   'settings.shortcutChange': 'Modifier',
   'settings.shortcutReset': 'Rétablir le raccourci par défaut',
   'settings.shortcutRecording': 'Appuyez sur le nouveau raccourci… (Échap pour annuler)',

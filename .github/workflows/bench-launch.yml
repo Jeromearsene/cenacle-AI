@@ -1,0 +1,35 @@
+name: Bench launch (temporary)
+
+on:
+  push:
+    branches: [test/e2e-launch-flags]
+
+jobs:
+  bench:
+    name: Bench (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enable Corepack
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/corepack-bin"
+          corepack enable --install-directory "$RUNNER_TEMP/corepack-bin"
+          echo "$RUNNER_TEMP/corepack-bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: yarn
+      - run: yarn install --immutable
+      - run: yarn build
+      - name: Bench (macOS, Windows)
+        if: runner.os != 'Linux'
+        run: node scripts/bench-launch.cjs 10
+      - name: Bench (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum node scripts/bench-launch.cjs 10

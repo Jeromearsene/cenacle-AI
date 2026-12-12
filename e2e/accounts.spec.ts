@@ -128,6 +128,10 @@ test.describe('account color', () => {
   test('Enter on a color confirms the whole edit', async ({ launch }) => {
     const { sidebar } = await launch();
     await sidebar.locator('.account .name').dblclick();
+    // The editor puts the focus on the name from an effect, after it is drawn: a key pressed
+    // before that goes to whatever else has the focus (it failed on a Windows runner, where the
+    // edit ended with the color unchanged).
+    await expect(sidebar.locator('input.rename')).toBeFocused();
     await sidebar.keyboard.press('Tab');
     await sidebar.keyboard.press('ArrowRight');
     const second = await sidebar

@@ -21,6 +21,7 @@ const api: MultiApi = {
   restoreScheduledMessage: (id: string) => ipcRenderer.invoke('accounts:restoreScheduled', id),
   setWakeMac: (enabled: boolean) => ipcRenderer.invoke('wake:set', enabled),
   removeWakePermission: () => ipcRenderer.invoke('wake:removePermission'),
+  exportDiagnostics: () => ipcRenderer.invoke('diagnostics:export'),
   removeAccount: (id: string) => ipcRenderer.invoke('accounts:remove', id),
   moveAccount: (id, targetId, after) => ipcRenderer.invoke('accounts:move', id, targetId, after),
   setLayout: (mode: Layout) => ipcRenderer.invoke('layout:set', mode),

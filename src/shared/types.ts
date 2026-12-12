@@ -218,6 +218,12 @@ export interface MultiApi {
   setWakeMac(enabled: boolean): Promise<WakeOutcome>;
   /** Takes the administrator rule away again (asks for the password). */
   removeWakePermission(): Promise<boolean>;
+  /**
+   * Saves the diagnostics journal of the last seven days as a text file in the Downloads folder and
+   * copies it. Returns the file's path, or null when it could not be saved (it is still copied).
+   * It holds what was decided about usage windows and scheduled messages, never their text.
+   */
+  exportDiagnostics(): Promise<string | null>;
   removeAccount(id: string): Promise<boolean>;
   /** Moves an account just before (or, with `after`, just after) another one in the list. */
   moveAccount(id: string, targetId: string, after: boolean): Promise<boolean>;

@@ -60,7 +60,7 @@ import {
 import { isId } from '../shared/id';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
 import { activeFilter } from '../shared/provider-view';
-import { formatTime, type QuotaInfo } from '../shared/quota';
+import { formatTime, parseBanner, type QuotaInfo } from '../shared/quota';
 import {
   acceleratorFromChord,
   acceleratorTaken,
@@ -94,9 +94,10 @@ import {
 } from '../shared/types';
 import { dotDataUrl, identityArgument } from './account-notifications';
 import { dockIconFile, windowIconFile } from './app-icon';
-import { createAutoMessage } from './auto-message';
+import { type AutoMessageTrace, createAutoMessage } from './auto-message';
 import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
 import { attachContextMenu } from './context-menu';
+import { createDiagnosticsLog, momentDetail } from './diagnostics-log';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
 import { closeHiddenPages, createHiddenPage } from './hidden-window';
 import type { KeyInput } from './key-input';
@@ -252,6 +253,140 @@ const partitionOf = (id: string) => `persist:claude-${id}`;
 const findAccount = (id: string) => state.accounts.find((a) => a.id === id);
 const stateFile = () => path.join(app.getPath('userData'), 'state.json');
 
+// ------------------------------------------------------------------ diagnostics journal
+
+// What was decided about usage windows, scheduled messages and waking the Mac, kept for a week in
+// its own file and exported from the settings (see diagnostics-log.ts). Never the text of a message.
+const journalFile = () => path.join(app.getPath('userData'), 'diagnostics.json');
+let journalTimer: NodeJS.Timeout | null = null;
+
+function writeJournal(): void {
+  if (journalTimer) clearTimeout(journalTimer);
+  journalTimer = null;
+  try {
+    const file = journalFile();
+    const temporary = `${file}.tmp`;
+    fs.writeFileSync(temporary, journal.serialize(), 'utf8');
+    fs.renameSync(temporary, file);
+  } catch (err) {
+    console.error('Could not save the diagnostics journal:', err);
+  }
+}
+
+// Entries come in bursts (a window ends for three accounts at once): written once, a little later.
+const journal = createDiagnosticsLog({
+  onChange: () => {
+    if (!journalTimer) journalTimer = setTimeout(writeJournal, 2000);
+  },
+});
+
+/** How an account is named in the journal: the name it has, its service and its id. */
+function who(id: string): string {
+  const acc = state?.accounts.find((a) => a.id === id);
+  return acc ? `${acc.name} (${acc.provider}) #${id}` : `#${id}`;
+}
+
+/** What is known of the end of an account's usage window, and from where. */
+function noteWindow(id: string, why: string): void {
+  const banner = quota.snapshot()[id];
+  const deduced = quota.sessions()[id];
+  journal.record('window-known', who(id), {
+    why,
+    source: banner ? 'banner' : deduced ? 'deduced' : 'none',
+    level: banner?.level ?? null,
+    endsAt: momentDetail(banner?.resetsAt ?? deduced?.resetsAt),
+  });
+}
+
+/** A message went out of an account, from its page or from the hidden one. */
+function noteMessageSent(id: string, from: 'page' | 'auto'): void {
+  const opened = quota.messageSent(id);
+  const known = id in quota.snapshot() || id in quota.sessions();
+  journal.record('message-sent', who(id), {
+    from,
+    windowOpened: opened,
+    // Why no window was deduced: one is known already, or the last one was never seen ending.
+    ...(opened ? {} : { reason: known ? 'window-already-known' : 'window-end-unknown' }),
+  });
+  if (opened) noteWindow(id, 'message-sent');
+}
+
+function traceAutoMessage(event: AutoMessageTrace): void {
+  const account = who(event.id);
+  switch (event.type) {
+    case 'ignored':
+      journal.record('send-ignored', account, { reason: event.reason, atLaunch: event.atLaunch });
+      break;
+    case 'attempt':
+      journal.record('send-attempt', account, {
+        attempt: event.attempt + 1,
+        kind: event.kind,
+        newConversation: event.newChat,
+      });
+      break;
+    case 'result':
+      journal.record(
+        'send-result',
+        account,
+        event.ok
+          ? { attempt: event.attempt + 1, ok: true, ms: event.ms }
+          : { attempt: event.attempt + 1, ok: false, reason: event.reason, ms: event.ms }
+      );
+      break;
+    case 'stopped':
+      journal.record('send-stopped', account, {
+        attempt: event.attempt + 1,
+        reason: event.reason,
+      });
+      break;
+    case 'sent':
+      journal.record('send-done', account, { kind: event.kind, attempt: event.attempt + 1 });
+      break;
+    case 'gave-up':
+      journal.record('send-gave-up', account, { kind: event.kind, reason: event.reason });
+      break;
+  }
+}
+
+/** Where every account stands, to read the rest of the journal against. */
+function noteAccounts(why: string): void {
+  const limits = quota.snapshot();
+  const sessions = quota.sessions();
+  for (const acc of state.accounts) {
+    if (!providerOf(acc.provider).autoSend) continue;
+    const limit = limits[acc.id];
+    const session = sessions[acc.id];
+    journal.record('account-status', who(acc.id), {
+      why,
+      scheduled: acc.id in state.scheduled,
+      greeting: acc.autoGreeting === true,
+      windowSource: limit ? 'banner' : session ? 'deduced' : 'none',
+      windowEndsAt: momentDetail(limit?.resetsAt ?? session?.resetsAt),
+    });
+  }
+}
+
+/** The journal as text, saved in the Downloads folder and copied. Returns where, or null. */
+function exportJournal(): string | null {
+  const text = journal.format({
+    app: `${app.getName()} ${app.getVersion()}`,
+    system: `${process.platform} ${process.arch} (electron ${process.versions.electron})`,
+    wake: !WAKE_SUPPORTED
+      ? 'unsupported'
+      : `${state.wakeMac ? 'on' : 'off'}, allowed=${wakeAllowed}`,
+  });
+  clipboard.writeText(text);
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    const file = path.join(app.getPath('downloads'), `cenacle-diagnostics-${day}.txt`);
+    fs.writeFileSync(file, text, 'utf8');
+    return file;
+  } catch (err) {
+    console.error('Could not export the diagnostics journal:', err);
+    return null;
+  }
+}
+
 // First launch: the window fills the usable area of the screen (below the menu bar and the
 // Dock). Later launches: last known size, as long as it is still visible on a connected
 // screen (an unplugged external display, for example).
@@ -295,10 +430,23 @@ const quota = createQuotaTracker({
     scheduleSave();
     updateWake();
   },
-  onReset: (id, previous) => notifyQuotaBack(id, previous),
+  onReset: (id, previous) => {
+    journal.record('limit-reset', who(id), {
+      level: previous.level,
+      resetsAt: momentDetail(previous.resetsAt),
+    });
+    notifyQuotaBack(id, previous);
+  },
   // What ended while the computer slept is told when it wakes (see `powerMonitor` below), what
   // ended while the app was closed when the state is put back (`launching`).
-  onWindowEnded: (id) => {
+  onWindowEnded: (id, end) => {
+    journal.record('window-ended', who(id), {
+      endedAt: momentDetail(end.endedAt),
+      exact: end.exact,
+      // How late it is told: a long delay means the computer slept or the app was closed.
+      lateMs: Date.now() - end.endedAt,
+      atLaunch: launching,
+    });
     // A Mac woken for this must not fall asleep again before the message is out (retries wait).
     const blocker = powerSaveBlocker.start('prevent-app-suspension');
     void autoMessage.windowEnded(id, { atLaunch: launching }).finally(() => {
@@ -344,6 +492,7 @@ function notifyAccount(acc: Account, title: string, body: string): void {
 // Either one starts the next window (see auto-message.ts). A greeting always goes to the same
 // conversation, a new one when it is gone; a scheduled message goes to the one it was written for.
 const autoMessage = createAutoMessage({
+  trace: traceAutoMessage,
   job: (id, atLaunch) => {
     const acc = findAccount(id);
     if (!acc || !providerOf(acc.provider).autoSend) return null;
@@ -386,7 +535,7 @@ const autoMessage = createAutoMessage({
     const shape = acc && providerOf(acc.provider).autoSend;
     if (!acc || !shape) return;
     // The hidden page has no link with the tracker: it is told here that a message went out.
-    quota.messageSent(id);
+    noteMessageSent(id, 'auto');
     if (job.kind === 'greeting') {
       // A conversation address, not the page that starts one (the service did not move it yet).
       const saved = restorableUrl(conversationUrl, urlOf(acc));
@@ -441,8 +590,15 @@ const wakePlanner = createWakePlanner(runWake);
 let wakeAllowed = false;
 let wakeTimer: NodeJS.Timeout | undefined;
 
+let wakeProbed = false;
 async function probeWake(): Promise<void> {
+  const before = wakeAllowed;
   wakeAllowed = WAKE_SUPPORTED && (await runWake(probeCommand())).ok;
+  // Told the first time and whenever the answer changes.
+  if (WAKE_SUPPORTED && (!wakeProbed || wakeAllowed !== before)) {
+    journal.record('wake-probe', undefined, { allowed: wakeAllowed });
+  }
+  wakeProbed = true;
 }
 
 /** The moment to wake the Mac for, if any (see `wakeTarget`). */
@@ -466,7 +622,16 @@ function updateWake(): void {
   if (!state || !WAKE_SUPPORTED) return;
   clearTimeout(wakeTimer);
   wakeTimer = setTimeout(async () => {
-    const ok = await wakePlanner.plan(wantedWake());
+    const wanted = wantedWake();
+    const before = wakePlanner.current();
+    const ok = await wakePlanner.plan(wanted);
+    if (!ok || wakePlanner.current() !== before) {
+      journal.record('wake-plan', undefined, {
+        wakeAt: momentDetail(wanted ?? undefined),
+        ok,
+        setting: state.wakeMac === true,
+      });
+    }
     // Refused: the rule was probably taken away since. The setting then says so.
     if (!ok) await probeWake();
     notify();
@@ -537,6 +702,11 @@ function setScheduledMessage(id: string, text: unknown): boolean {
     if (!clean || clean.length > MAX_SCHEDULED_LENGTH) return false;
     state.scheduled[id] = { text: clean, url: conversationOf(acc) };
   }
+  journal.record(text === null ? 'schedule-removed' : 'schedule-set', who(id), {
+    ...(text === null ? {} : { textLength: state.scheduled[id]?.text.length ?? 0 }),
+    ...(text === null ? {} : { conversation: state.scheduled[id]?.url ? 'existing' : 'new' }),
+  });
+  noteWindow(id, 'schedule');
   scheduleSave();
   updateWake();
   notify();
@@ -552,6 +722,7 @@ function cancelScheduledMessage(id: string): boolean {
   if (!current) return false;
   cancelledSchedules.set(id, current);
   delete state.scheduled[id];
+  journal.record('schedule-cancelled', who(id));
   scheduleSave();
   updateWake();
   notify();
@@ -564,6 +735,7 @@ function restoreScheduledMessage(id: string): boolean {
   // Something was scheduled since, or the account is gone: that one wins.
   if (!previous || state.scheduled[id] || !findAccount(id)) return false;
   state.scheduled[id] = previous;
+  journal.record('schedule-restored', who(id));
   scheduleSave();
   updateWake();
   notify();
@@ -1751,7 +1923,21 @@ ipcMain.on('account:quota-banner', (event, text: unknown) => {
   const acc = accountOfPage(event);
   if (!acc || !providerOf(acc.provider).usageBanner) return;
   if (typeof text !== 'string' || text.length === 0 || text.length > 500) return;
-  quota.report(acc.id, text);
+  const read = parseBanner(text, Date.now());
+  const changed = quota.report(acc.id, text);
+  if (!read) {
+    // The text is the service's notice, not the user's: its start helps to see what was not understood.
+    journal.record('banner-unreadable', who(acc.id), {
+      length: text.length,
+      start: text.slice(0, 80),
+    });
+  } else if (changed) {
+    journal.record('banner-read', who(acc.id), {
+      level: read.level,
+      resetsAt: momentDetail(read.resetsAt),
+    });
+    noteWindow(acc.id, 'banner');
+  }
 });
 
 // A reply started to stream in a service page: the service accepted a message, which opens a usage
@@ -1759,7 +1945,7 @@ ipcMain.on('account:quota-banner', (event, text: unknown) => {
 ipcMain.on('account:message-sent', (event) => {
   const acc = accountOfPage(event);
   if (!acc || !providerOf(acc.provider).sentMessageInPage) return;
-  quota.messageSent(acc.id);
+  noteMessageSent(acc.id, 'page');
 });
 
 function handle(channel: string, fn: (...args: unknown[]) => unknown): void {
@@ -1785,6 +1971,7 @@ handle('accounts:rename', (id, name) => isId(id) && renameAccount(id, name));
 handle('accounts:setColor', (id, color) => isId(id) && setAccountColor(id, color));
 handle('wake:set', (enabled) => (typeof enabled === 'boolean' ? setWake(enabled) : 'failed'));
 handle('wake:removePermission', () => removeWakePermission());
+handle('diagnostics:export', () => exportJournal());
 handle('accounts:setScheduledMessage', (id, text) => {
   if (!isId(id) || (text !== null && typeof text !== 'string')) return false;
   return setScheduledMessage(id, text);
@@ -2166,10 +2353,25 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     state = readState(stateFile());
+    try {
+      journal.restore(fs.readFileSync(journalFile(), 'utf8'));
+    } catch {
+      // No journal yet.
+    }
+    journal.record('app-start', undefined, {
+      version: app.getVersion(),
+      platform: process.platform,
+      wakeSupported: WAKE_SUPPORTED,
+    });
     quota.restore(state.usage);
     launching = false;
+    noteAccounts('launch');
     // A computer that sleeps leaves the usage timers late: check them as soon as it wakes.
-    powerMonitor.on('resume', () => quota.resume());
+    powerMonitor.on('suspend', () => journal.record('power-suspend'));
+    powerMonitor.on('resume', () => {
+      journal.record('power-resume');
+      quota.resume();
+    });
     // A Mac woken for a window may not say it woke (the screen can stay off): while one is
     // planned, the timers are checked against the clock now and then too.
     setInterval(() => {
@@ -2189,6 +2391,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('before-quit', () => {
+    journal.record('app-quit');
+    writeJournal();
     if (state) writeState();
     quota.dispose();
     autoMessage.dispose();

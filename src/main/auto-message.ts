@@ -39,7 +39,23 @@ export interface AutoMessageDeps {
   /** Waits before each new attempt, in milliseconds. */
   retryDelays?: readonly number[];
   sleep?: (ms: number) => Promise<void>;
+  /** Told what is decided and why, for the diagnostics journal. Never receives message text. */
+  trace?: (event: AutoMessageTrace) => void;
+  now?: () => number;
 }
+
+/** Why nothing (more) is sent to an account. */
+export type StopReason = 'already-running' | 'no-job' | 'window-open' | 'cancelled';
+
+/** A step of the decision path of one account, in the order it happens. */
+export type AutoMessageTrace =
+  | { type: 'ignored'; id: string; reason: StopReason; atLaunch: boolean }
+  | { type: 'attempt'; id: string; attempt: number; kind: Job['kind']; newChat: boolean }
+  | { type: 'result'; id: string; attempt: number; ok: true; ms: number }
+  | { type: 'result'; id: string; attempt: number; ok: false; reason: SendFailure; ms: number }
+  | { type: 'stopped'; id: string; attempt: number; reason: StopReason }
+  | { type: 'sent'; id: string; kind: Job['kind']; attempt: number }
+  | { type: 'gave-up'; id: string; kind: Job['kind']; reason: SendFailure };
 
 export interface AutoMessage {
   /**
@@ -66,6 +82,14 @@ const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(reso
 export function createAutoMessage(deps: AutoMessageDeps): AutoMessage {
   const delays = deps.retryDelays ?? DEFAULT_RETRY_DELAYS;
   const sleep = deps.sleep ?? realSleep;
+  const now = deps.now ?? Date.now;
+  const trace = (event: AutoMessageTrace) => {
+    try {
+      deps.trace?.(event);
+    } catch {
+      // A journal that fails must not change what is sent.
+    }
+  };
   // Who is being served, with a number that changes when the work is cancelled and started again.
   const running = new Map<string, number>();
   let generation = 0;
@@ -82,9 +106,19 @@ export function createAutoMessage(deps: AutoMessageDeps): AutoMessage {
     let last: Job | undefined;
     for (let attempt = 0; attempt <= delays.length; attempt++) {
       if (attempt > 0) await sleep(delays[attempt - 1] as number);
-      if (!stillRunning(id, mine) || deps.isWindowOpen(id)) return;
+      if (!stillRunning(id, mine)) {
+        trace({ type: 'stopped', id, attempt, reason: 'cancelled' });
+        return;
+      }
+      if (deps.isWindowOpen(id)) {
+        trace({ type: 'stopped', id, attempt, reason: 'window-open' });
+        return;
+      }
       const job = deps.job(id, atLaunch);
-      if (!job) return;
+      if (!job) {
+        trace({ type: 'stopped', id, attempt, reason: 'no-job' });
+        return;
+      }
       last = job;
       if (job.kind !== kind || job.url !== source) {
         kind = job.kind;
@@ -93,12 +127,21 @@ export function createAutoMessage(deps: AutoMessageDeps): AutoMessage {
         refusals = 0;
       }
 
+      trace({ type: 'attempt', id, attempt, kind: job.kind, newChat: url === null });
+      const started = now();
       const result = await deps.send(id, job, url).catch((): SendResult => ({ ok: false, reason }));
-      if (!stillRunning(id, mine)) return;
-      if (result.ok) {
-        deps.onSent(id, job, result.conversationUrl);
+      const ms = now() - started;
+      if (!stillRunning(id, mine)) {
+        trace({ type: 'stopped', id, attempt, reason: 'cancelled' });
         return;
       }
+      if (result.ok) {
+        trace({ type: 'result', id, attempt, ok: true, ms });
+        deps.onSent(id, job, result.conversationUrl);
+        trace({ type: 'sent', id, kind: job.kind, attempt });
+        return;
+      }
+      trace({ type: 'result', id, attempt, ok: false, reason: result.reason, ms });
       reason = result.reason;
       // Nothing will change by trying again: the user has to sign in.
       if (reason === 'signed-out') break;
@@ -113,14 +156,33 @@ export function createAutoMessage(deps: AutoMessageDeps): AutoMessage {
       }
     }
     if (last && stillRunning(id, mine) && !deps.isWindowOpen(id) && deps.job(id, atLaunch)) {
+      trace({ type: 'gave-up', id, kind: last.kind, reason });
       deps.onGaveUp(id, last, reason);
+    } else if (last) {
+      const why: StopReason = !stillRunning(id, mine)
+        ? 'cancelled'
+        : deps.isWindowOpen(id)
+          ? 'window-open'
+          : 'no-job';
+      trace({ type: 'stopped', id, attempt: delays.length + 1, reason: why });
     }
   }
 
   return {
     async windowEnded(id, { atLaunch = false } = {}) {
-      if (disposed || running.has(id)) return;
-      if (!deps.job(id, atLaunch) || deps.isWindowOpen(id)) return;
+      if (disposed) return;
+      if (running.has(id)) {
+        trace({ type: 'ignored', id, reason: 'already-running', atLaunch });
+        return;
+      }
+      if (!deps.job(id, atLaunch)) {
+        trace({ type: 'ignored', id, reason: 'no-job', atLaunch });
+        return;
+      }
+      if (deps.isWindowOpen(id)) {
+        trace({ type: 'ignored', id, reason: 'window-open', atLaunch });
+        return;
+      }
       const mine = ++generation;
       running.set(id, mine);
       try {

@@ -77,6 +77,7 @@ src/shared/grid.ts                grid layout tree: drops, resizing, geometry (p
 src/shared/quota.ts               reading the usage-limit banner, hourglass maths (pure, tested)
 src/shared/metrics.ts             memory / CPU per account from the process list (pure, tested)
 src/main/quota.ts                 usage-limit state per account, reset timers
+src/main/diagnostics-log.ts        7-day journal of usage-window / scheduled-message / wake decisions, exported from the settings (pure, tested)
 src/shared/types.ts               types shared by the three
 src/renderer/                     Preact + Tailwind interface (sidebar, cell headers, grid overlay)
 resources/                        app icon (SVG source, PNG, ICO, ICNS) and its dev variant (icon-dev.*, icon-mac-dev.png)

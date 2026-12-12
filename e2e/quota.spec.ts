@@ -817,7 +817,9 @@ async function scanned(app: ElectronApplication, id: number): Promise<void> {
   for (let i = 0; i < 2; i++) {
     const marker = `scan marker ${++markers}`;
     await evalIn(app, id, showBanner(marker));
-    await expect.poll(banners).toContain(marker);
+    // The page reports a banner 400 ms after it changes (src/preload/service.ts): polling with the
+    // default intervals (100, 250, 500, then every second) finds it at about 850 ms, not 400.
+    await expect.poll(banners, { intervals: [50] }).toContain(marker);
   }
 }
 

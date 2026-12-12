@@ -22,6 +22,7 @@ import {
   savedState,
   test,
   waitForServices,
+  wakeAfter,
 } from './fixtures';
 
 // Reading the banner: a pure function, no app needed.
@@ -885,19 +886,6 @@ const reply = (key: string, streaming: boolean) =>
     }
     el.setAttribute('data-is-streaming', ${JSON.stringify(String(streaming))});
   })()`;
-
-// What the computer waking from sleep does, this many hours later: the app's clock is moved ahead
-// for that call only, so that a limit shown by the page ends without being waited for.
-const wakeAfter = (app: ElectronApplication, hours: number) =>
-  app.evaluate(({ powerMonitor }, ahead) => {
-    const real = Date.now;
-    Date.now = () => real() + ahead;
-    try {
-      powerMonitor.emit('resume');
-    } finally {
-      Date.now = real;
-    }
-  }, hours * 3600e3);
 
 // The deduced window's end, to the millisecond: the time shown would not change within a minute.
 const windowEnd = async (sidebar: Page) =>

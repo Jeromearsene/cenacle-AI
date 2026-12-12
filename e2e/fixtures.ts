@@ -161,6 +161,31 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
   };
 }
 
+/** Starts the app on `userDataDir`, against the fake service at `serviceUrl`. */
+function startApp(
+  userDataDir: string,
+  serviceUrl: string,
+  { lang = 'en', animations = false, env = {} }: LaunchOptions = {}
+): Promise<ElectronApplication> {
+  // On Linux, Chromium's sandbox is refused as root (container) and on GitHub runners
+  // (Ubuntu 24.04 restricts user namespaces).
+  const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
+  const noSandbox = process.platform === 'linux' && (asRoot || Boolean(process.env.CI));
+  return electron.launch({
+    args: [APP_ROOT, `--user-data-dir=${userDataDir}`, ...(noSandbox ? ['--no-sandbox'] : [])],
+    env: {
+      ...process.env,
+      MULTI_TEST_URL: serviceUrl,
+      CENACLE_LANG: lang,
+      CENACLE_ANIMATIONS: animations ? '1' : '0',
+      // Without the icons shipped with the app, so that the tests see the ones the fake
+      // service announces (a test can point to a folder of its own).
+      CENACLE_ICONS_DIR: path.join(userDataDir, 'no-icons'),
+      ...env,
+    },
+  });
+}
+
 export const test = base.extend<Fixtures>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured object
   service: async ({}, use) => {
@@ -181,23 +206,7 @@ export const test = base.extend<Fixtures>({
     // still has to be closed.
     const launched: { app: ElectronApplication; sidebar?: Page }[] = [];
     await use(async ({ lang = 'en', animations = false, env = {} }: LaunchOptions = {}) => {
-      // On Linux, Chromium's sandbox is refused as root (container) and on GitHub runners
-      // (Ubuntu 24.04 restricts user namespaces).
-      const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
-      const noSandbox = process.platform === 'linux' && (asRoot || Boolean(process.env.CI));
-      const app = await electron.launch({
-        args: [APP_ROOT, `--user-data-dir=${userDataDir}`, ...(noSandbox ? ['--no-sandbox'] : [])],
-        env: {
-          ...process.env,
-          MULTI_TEST_URL: service.url,
-          CENACLE_LANG: lang,
-          CENACLE_ANIMATIONS: animations ? '1' : '0',
-          // Without the icons shipped with the app, so that the tests see the ones the fake
-          // service announces (a test can point to a folder of its own).
-          CENACLE_ICONS_DIR: path.join(userDataDir, 'no-icons'),
-          ...env,
-        },
-      });
+      const app = await startApp(userDataDir, service.url, { lang, animations, env });
       const running: (typeof launched)[number] = { app };
       launched.push(running);
       const sidebar = await findSidebar(app);
@@ -218,11 +227,87 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
+interface SharedApp {
+  /** The app of this worker, put back as it was at launch (started by the first call). */
+  fresh(saved?: unknown): Promise<Launched>;
+  service: FakeService;
+  userDataDir: string;
+}
+
+/**
+ * `test` with one app per worker instead of one per test: `launch()` puts the running app back as
+ * it was at launch (see `resetForTests` in the main process) instead of starting another one. Only
+ * for tests that start the app with the default options and do not close it, restart it or read
+ * its data folder; a test that passes options gets an app of its own, as with `test`.
+ */
+export const sharedTest = test.extend<
+  { launch: Fixtures['launch']; service: FakeService },
+  { sharedApp: SharedApp }
+>({
+  sharedApp: [
+    // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured object
+    async ({}, use) => {
+      const { service, close } = await startService();
+      const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'multi-e2e-'));
+      let started: Launched | undefined;
+      let app: ElectronApplication | undefined;
+      await use({
+        service,
+        userDataDir,
+        async fresh(saved) {
+          if (!app) {
+            app = await startApp(userDataDir, service.url);
+          } else {
+            await app.evaluate(
+              (_electron, saved) =>
+                (
+                  globalThis as unknown as { __resetForTests(s?: unknown): Promise<void> }
+                ).__resetForTests(saved),
+              saved
+            );
+          }
+          started = { app, sidebar: await findSidebar(app) };
+          return started;
+        },
+      });
+      await app?.close().catch(() => {});
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+      await close();
+    },
+    { scope: 'worker' },
+  ],
+
+  // The fake service of the worker, as new for each test.
+  service: async ({ sharedApp }, use) => {
+    const { service } = sharedApp;
+    service.messages.length = 0;
+    service.pageUserAgents.length = 0;
+    service.mode = 'ok';
+    service.signInVisits = 0;
+    await use(service);
+  },
+
+  launch: async ({ launch, sharedApp }, use, testInfo) => {
+    let shared: Launched | undefined;
+    await use(async (options) => {
+      // Not the default app: this one cannot be shared, it gets its own.
+      if (options) return launch(options);
+      shared = await sharedApp.fresh();
+      return shared;
+    });
+    if (shared && testInfo.status !== testInfo.expectedStatus) {
+      await shared.sidebar
+        .screenshot({ path: testInfo.outputPath('interface-0.png') })
+        .catch(() => {});
+    }
+  },
+});
+
 /** The interface page (sidebar), to tell apart from the service pages. */
 async function findSidebar(app: ElectronApplication): Promise<Page> {
   // (the account switcher's panel is the same page under another address)
   const isSidebar = (p: Page) =>
-    p.url().includes('renderer/index.html') && !p.url().endsWith('#switcher');
+    !p.isClosed() && p.url().includes('renderer/index.html') && !p.url().endsWith('#switcher');
   await expect
     .poll(() => app.windows().some(isSidebar), { message: 'interface window' })
     .toBe(true);

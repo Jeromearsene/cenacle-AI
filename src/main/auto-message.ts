@@ -36,6 +36,11 @@ export interface AutoMessageDeps {
   onSent(id: string, job: Job, conversationUrl: string): void;
   /** Every attempt failed; `reason` is the one of the last. */
   onGaveUp(id: string, job: Job, reason: SendFailure): void;
+  /**
+   * The job was not sent because a usage window was found open (told at most once per call of
+   * `windowEnded`). A message the user scheduled stays for the next window: they may want to know.
+   */
+  onSkipped?(id: string, job: Job): void;
   /** Waits before each new attempt, in milliseconds. */
   retryDelays?: readonly number[];
   sleep?: (ms: number) => Promise<void>;
@@ -112,6 +117,8 @@ export function createAutoMessage(deps: AutoMessageDeps): AutoMessage {
       }
       if (deps.isWindowOpen(id)) {
         trace({ type: 'stopped', id, attempt, reason: 'window-open' });
+        const pending = deps.job(id, atLaunch);
+        if (pending) deps.onSkipped?.(id, pending);
         return;
       }
       const job = deps.job(id, atLaunch);
@@ -165,6 +172,7 @@ export function createAutoMessage(deps: AutoMessageDeps): AutoMessage {
           ? 'window-open'
           : 'no-job';
       trace({ type: 'stopped', id, attempt: delays.length + 1, reason: why });
+      if (why === 'window-open') deps.onSkipped?.(id, last);
     }
   }
 
@@ -175,12 +183,14 @@ export function createAutoMessage(deps: AutoMessageDeps): AutoMessage {
         trace({ type: 'ignored', id, reason: 'already-running', atLaunch });
         return;
       }
-      if (!deps.job(id, atLaunch)) {
+      const job = deps.job(id, atLaunch);
+      if (!job) {
         trace({ type: 'ignored', id, reason: 'no-job', atLaunch });
         return;
       }
       if (deps.isWindowOpen(id)) {
         trace({ type: 'ignored', id, reason: 'window-open', atLaunch });
+        deps.onSkipped?.(id, job);
         return;
       }
       const mine = ++generation;

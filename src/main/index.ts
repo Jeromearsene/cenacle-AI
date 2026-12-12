@@ -561,6 +561,12 @@ const autoMessage = createAutoMessage({
         : t('autoGreeting.sentBody', { time: formatTime(end, locale) })
     );
   },
+  // A scheduled message that finds a window open stays scheduled; without this, nothing says so.
+  onSkipped: (id, job) => {
+    const acc = findAccount(id);
+    if (!acc || job.kind !== 'scheduled') return;
+    notifyAccount(acc, t('scheduled.skippedTitle'), t('scheduled.skippedBody'));
+  },
   onGaveUp: (id, job, reason: SendFailure) => {
     const acc = findAccount(id);
     if (!acc) return;

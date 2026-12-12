@@ -17,6 +17,7 @@ const fail = (reason: SendFailure): SendResult => ({ ok: false, reason });
 interface Setup {
   isEnabled?: (id: string) => boolean;
   isWindowOpen?: (id: string) => boolean;
+  onSkipped?: (id: string, job: Job) => void;
   chatUrl?: (id: string) => string | undefined;
   /** What the sender does; by default it answers from the list. */
   send?: (id: string, url: string | null) => Promise<SendResult>;
@@ -52,6 +53,7 @@ function setup(answers: SendResult[], overrides: Setup = {}) {
     },
     onSent: (_id, _job, url) => log.sent.push(url),
     onGaveUp: (_id, _job, reason) => log.gaveUp.push(reason),
+    onSkipped: overrides.onSkipped,
     retryDelays: [10, 20, 30],
     sleep:
       overrides.sleep ??
@@ -527,5 +529,50 @@ test.describe('in the app', () => {
       await app.close();
       expect(readState(userDataDir).scheduled[id]?.text).toBe('Continue the plan');
     });
+  });
+});
+
+test.describe('a job skipped because a window is open', () => {
+  const scheduled: Job = {
+    kind: 'scheduled',
+    text: 'Later',
+    url: null,
+    replaceable: false,
+  };
+
+  test('is told when the window is found open at its end', async () => {
+    const skipped: string[] = [];
+    const { greeting, log } = setup([ok()], {
+      job: () => scheduled,
+      isWindowOpen: () => true,
+      onSkipped: (id, job) => skipped.push(`${id}:${job.kind}`),
+    });
+    await greeting.windowEnded('a');
+    expect(skipped).toEqual(['a:scheduled']);
+    expect(log.sends).toEqual([]);
+  });
+
+  test('is told once when the user opens a window between two attempts', async () => {
+    let open = false;
+    const skipped: string[] = [];
+    const { greeting } = setup([fail('load-failed'), ok()], {
+      job: () => scheduled,
+      isWindowOpen: () => open,
+      sleep: async () => {
+        open = true;
+      },
+      onSkipped: (id) => skipped.push(id),
+    });
+    await greeting.windowEnded('a');
+    expect(skipped).toEqual(['a']);
+  });
+
+  test('is not told when the message was sent, failed for good, or is gone', async () => {
+    const skipped: string[] = [];
+    const onSkipped = (id: string) => skipped.push(id);
+    await setup([ok()], { job: () => scheduled, onSkipped }).greeting.windowEnded('a');
+    await setup([], { job: () => scheduled, onSkipped }).greeting.windowEnded('a');
+    await setup([ok()], { job: () => null, onSkipped }).greeting.windowEnded('a');
+    expect(skipped).toEqual([]);
   });
 });

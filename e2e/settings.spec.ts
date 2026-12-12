@@ -9,171 +9,210 @@ import {
   test,
 } from './fixtures';
 
-test('System is selected by default for both language and theme', async ({ launch }) => {
-  const { sidebar } = await launch();
-  const panel = await openSettings(sidebar);
-  const language = panel.getByRole('radiogroup', { name: 'Language' });
-  const theme = panel.getByRole('radiogroup', { name: 'Theme' });
-  await expect(language.getByRole('radio', { name: 'System' })).toHaveAttribute(
-    'aria-checked',
-    'true'
-  );
-  await expect(theme.getByRole('radio', { name: 'System' })).toHaveAttribute(
-    'aria-checked',
-    'true'
-  );
-});
-
-test('each sidebar mode has an icon, like the language and theme options', async ({ launch }) => {
-  const { sidebar } = await launch();
-  const panel = await openSettings(sidebar);
-  const modes = panel.getByRole('radiogroup', { name: 'Sidebar' }).getByRole('radio');
-  await expect(modes).toHaveCount(3);
-  for (const mode of await modes.all()) await expect(mode.locator('svg')).toHaveCount(1);
-});
-
-test('closes on Escape and on an outside click', async ({ launch }) => {
-  const { sidebar } = await launch();
-  const panel = await openSettings(sidebar);
-  // Opening moves focus into the panel; also a sign the Escape listener below is now attached.
-  await expect(panel.locator('[role="radio"]').first()).toBeFocused();
-  await sidebar.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
-
-  await openSettings(sidebar);
-  // The dialog is a full-window overlay now, so "outside" means the backdrop behind it, not some
-  // other part of the sidebar (which the overlay covers).
-  await sidebar.locator('[data-testid="settings-backdrop"]').click({ position: { x: 5, y: 5 } });
-  await expect(panel).toBeHidden();
-});
-
-test('Tab stays inside the open panel', async ({ launch }) => {
-  // Only the selected radio of each group is in the Tab order (roving tabindex), so with the
-  // defaults that's: Language/System, Theme/System, the name and the checked color of the one
-  // account, Sidebar/Full, the Change button of each of
-  // the three shortcuts (the order of the third one comes right after it), the diagnostics export, and the close button,
-  // which comes first in the DOM. Opening focuses the first setting directly, not the close button.
-  const { sidebar } = await launch();
-  const panel = await openSettings(sidebar);
-  const languageSystem = panel.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', {
-    name: 'System',
+// What only looks at the panel, or leaves it as it found it, shares one app: each step opens it and
+// closes it again, so that the next one starts from the same place.
+test('the panel: defaults, icons, closing, arrow keys, Tab and the menu item', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch();
+  // Escape only works once the focus has moved into the panel (the listener is attached then), and
+  // a runner can be slow to do it: it is waited for.
+  const closePanel = async (panel: Locator) => {
+    await expect(panel.locator(':focus')).toHaveCount(1);
+    await sidebar.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+  };
+  await test.step('System is selected by default for both language and theme', async () => {
+    const panel = await openSettings(sidebar);
+    const language = panel.getByRole('radiogroup', { name: 'Language' });
+    const theme = panel.getByRole('radiogroup', { name: 'Theme' });
+    await expect(language.getByRole('radio', { name: 'System' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    await expect(theme.getByRole('radio', { name: 'System' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    await closePanel(panel);
   });
-  const themeSystem = panel.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', {
-    name: 'System',
+  await test.step('each sidebar mode has an icon, like the language and theme options', async () => {
+    const panel = await openSettings(sidebar);
+    const modes = panel.getByRole('radiogroup', { name: 'Sidebar' }).getByRole('radio');
+    await expect(modes).toHaveCount(3);
+    for (const mode of await modes.all()) await expect(mode.locator('svg')).toHaveCount(1);
+    await closePanel(panel);
   });
-  const sidebarFull = panel.getByRole('radiogroup', { name: 'Sidebar' }).getByRole('radio', {
-    name: 'Full',
-  });
-  const accountName = panel.locator('input.name-field');
-  const accountColor = panel.locator('.accounts-settings .swatch[aria-checked="true"]');
-  const change = panel
-    .getByRole('group', { name: 'Shortcut to switch the sidebar mode' })
-    .getByRole('button', { name: 'Change' });
-  const changeLayout = panel
-    .getByRole('group', { name: 'Shortcut to switch the layout' })
-    .getByRole('button', { name: 'Change' });
-  const changeSwitcher = panel
-    .getByRole('group', { name: 'Shortcut to switch accounts' })
-    .getByRole('button', { name: 'Change' });
-  const switcherRecent = panel
-    .getByRole('radiogroup', { name: 'Order when switching accounts' })
-    .getByRole('radio', { name: 'Most recent first' });
-  const greeting = panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
-  // The wake setting only exists where the Mac can be woken (macOS) and comes after the greeting,
-  // followed by its "remove the permission" button when that permission is already in place.
-  const wakeStops: Locator[] = [];
-  for (const stop of [
-    panel.getByTestId('wake-mac'),
-    panel.getByRole('button', { name: 'Remove the permission' }),
-  ]) {
-    if ((await stop.count()) > 0) wakeStops.push(stop);
-  }
-  // The diagnostics export is the last setting of the panel.
-  const diagnostics = panel.getByTestId('diagnostics-export');
-  const close = panel.getByRole('button', { name: 'Close' });
-  await expect(languageSystem).toBeFocused();
+  await test.step('closes on Escape and on an outside click', async () => {
+    const panel = await openSettings(sidebar);
+    // Opening moves focus into the panel; also a sign the Escape listener below is now attached.
+    await expect(panel.locator('[role="radio"]').first()).toBeFocused();
+    await sidebar.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
 
-  await sidebar.keyboard.press('Tab');
-  await expect(themeSystem).toBeFocused();
-  await sidebar.keyboard.press('Tab');
-  await expect(accountName).toBeFocused();
-  await sidebar.keyboard.press('Tab');
-  await expect(accountColor).toBeFocused();
-  await sidebar.keyboard.press('Tab');
-  await expect(sidebarFull).toBeFocused();
-  await sidebar.keyboard.press('Tab');
-  await expect(change).toBeFocused();
-  await sidebar.keyboard.press('Tab');
-  await expect(changeLayout).toBeFocused();
-  await sidebar.keyboard.press('Tab');
-  await expect(changeSwitcher).toBeFocused();
-  await sidebar.keyboard.press('Tab');
-  await expect(switcherRecent).toBeFocused();
-  await sidebar.keyboard.press('Tab');
-  await expect(greeting).toBeFocused();
-  for (const stop of wakeStops) {
+    await openSettings(sidebar);
+    // The dialog is a full-window overlay now, so "outside" means the backdrop behind it, not some
+    // other part of the sidebar (which the overlay covers).
+    await sidebar.locator('[data-testid="settings-backdrop"]').click({ position: { x: 5, y: 5 } });
+    await expect(panel).toBeHidden();
+  });
+  await test.step('arrow keys move the selection within a group', async () => {
+    const panel = await openSettings(sidebar);
+    const theme = panel.getByRole('radiogroup', { name: 'Theme' });
+    // Opening the panel auto-focuses Language/System itself (see Settings.tsx); wait for that to
+    // land before moving focus to Theme ourselves, or the two races on a slow runner and the
+    // panel's own focus can land second, pulling focus back to Language right after this does.
+    await expect(
+      panel.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', { name: 'System' })
+    ).toBeFocused();
+    // Focus the Theme group directly (the Tab handoff from Language is its own test, above).
+    await theme.getByRole('radio', { name: 'System' }).focus();
+
+    // THEMES is ['system', 'light', 'dark']: System (checked, focused) -> ArrowLeft wraps to Dark.
+    await sidebar.keyboard.press('ArrowLeft');
+    const dark = theme.getByRole('radio', { name: 'Dark' });
+    await expect(dark).toHaveAttribute('aria-checked', 'true');
+    await expect(dark).toBeFocused();
+    await expect
+      .poll(() => sidebar.evaluate(() => document.documentElement.dataset.theme))
+      .toBe('dark');
+
+    await sidebar.keyboard.press('ArrowRight');
+    const system = theme.getByRole('radio', { name: 'System' });
+    await expect(system).toHaveAttribute('aria-checked', 'true');
+    await expect(system).toBeFocused();
+    await closePanel(panel);
+  });
+  await test.step('Tab stays inside the open panel', async () => {
+    // Only the selected radio of each group is in the Tab order (roving tabindex), so with the
+    // defaults that's: Language/System, Theme/System, the name and the checked color of the one
+    // account, Sidebar/Full, the Change button of each of
+    // the three shortcuts (the order of the third one comes right after it), the diagnostics export, and the close button,
+    // which comes first in the DOM. Opening focuses the first setting directly, not the close button.
+    const panel = await openSettings(sidebar);
+    const languageSystem = panel.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', {
+      name: 'System',
+    });
+    const themeSystem = panel.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', {
+      name: 'System',
+    });
+    const sidebarFull = panel.getByRole('radiogroup', { name: 'Sidebar' }).getByRole('radio', {
+      name: 'Full',
+    });
+    const accountName = panel.locator('input.name-field');
+    const accountColor = panel.locator('.accounts-settings .swatch[aria-checked="true"]');
+    const change = panel
+      .getByRole('group', { name: 'Shortcut to switch the sidebar mode' })
+      .getByRole('button', { name: 'Change' });
+    const changeLayout = panel
+      .getByRole('group', { name: 'Shortcut to switch the layout' })
+      .getByRole('button', { name: 'Change' });
+    const changeSwitcher = panel
+      .getByRole('group', { name: 'Shortcut to switch accounts' })
+      .getByRole('button', { name: 'Change' });
+    const switcherRecent = panel
+      .getByRole('radiogroup', { name: 'Order when switching accounts' })
+      .getByRole('radio', { name: 'Most recent first' });
+    const greeting = panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
+    // The wake setting only exists where the Mac can be woken (macOS) and comes after the greeting,
+    // followed by its "remove the permission" button when that permission is already in place.
+    const wakeStops: Locator[] = [];
+    for (const stop of [
+      panel.getByTestId('wake-mac'),
+      panel.getByRole('button', { name: 'Remove the permission' }),
+    ]) {
+      if ((await stop.count()) > 0) wakeStops.push(stop);
+    }
+    // The diagnostics export is the last setting of the panel.
+    const diagnostics = panel.getByTestId('diagnostics-export');
+    const close = panel.getByRole('button', { name: 'Close' });
+    await expect(languageSystem).toBeFocused();
+
     await sidebar.keyboard.press('Tab');
-    await expect(stop).toBeFocused();
-  }
-  await sidebar.keyboard.press('Tab');
-  await expect(diagnostics).toBeFocused();
-  // Wraps to the first stop in the DOM (the close button) instead of leaving the dialog.
-  await sidebar.keyboard.press('Tab');
-  await expect(close).toBeFocused();
-  await sidebar.keyboard.press('Tab');
-  await expect(languageSystem).toBeFocused();
+    await expect(themeSystem).toBeFocused();
+    await sidebar.keyboard.press('Tab');
+    await expect(accountName).toBeFocused();
+    await sidebar.keyboard.press('Tab');
+    await expect(accountColor).toBeFocused();
+    await sidebar.keyboard.press('Tab');
+    await expect(sidebarFull).toBeFocused();
+    await sidebar.keyboard.press('Tab');
+    await expect(change).toBeFocused();
+    await sidebar.keyboard.press('Tab');
+    await expect(changeLayout).toBeFocused();
+    await sidebar.keyboard.press('Tab');
+    await expect(changeSwitcher).toBeFocused();
+    await sidebar.keyboard.press('Tab');
+    await expect(switcherRecent).toBeFocused();
+    await sidebar.keyboard.press('Tab');
+    await expect(greeting).toBeFocused();
+    for (const stop of wakeStops) {
+      await sidebar.keyboard.press('Tab');
+      await expect(stop).toBeFocused();
+    }
+    await sidebar.keyboard.press('Tab');
+    await expect(diagnostics).toBeFocused();
+    // Wraps to the first stop in the DOM (the close button) instead of leaving the dialog.
+    await sidebar.keyboard.press('Tab');
+    await expect(close).toBeFocused();
+    await sidebar.keyboard.press('Tab');
+    await expect(languageSystem).toBeFocused();
 
-  // Same the other way around.
-  await sidebar.keyboard.press('Shift+Tab');
-  await expect(close).toBeFocused();
-  await sidebar.keyboard.press('Shift+Tab');
-  await expect(diagnostics).toBeFocused();
-  for (const stop of [...wakeStops].reverse()) {
+    // Same the other way around.
     await sidebar.keyboard.press('Shift+Tab');
-    await expect(stop).toBeFocused();
-  }
-  await sidebar.keyboard.press('Shift+Tab');
-  await expect(greeting).toBeFocused();
-  await sidebar.keyboard.press('Shift+Tab');
-  await expect(switcherRecent).toBeFocused();
-  await sidebar.keyboard.press('Shift+Tab');
-  await expect(changeSwitcher).toBeFocused();
-  await sidebar.keyboard.press('Shift+Tab');
-  await expect(changeLayout).toBeFocused();
-  await sidebar.keyboard.press('Shift+Tab');
-  await expect(change).toBeFocused();
-  await sidebar.keyboard.press('Shift+Tab');
-  await expect(sidebarFull).toBeFocused();
-  await sidebar.keyboard.press('Shift+Tab');
-  await expect(accountColor).toBeFocused();
-});
+    await expect(close).toBeFocused();
+    await sidebar.keyboard.press('Shift+Tab');
+    await expect(diagnostics).toBeFocused();
+    for (const stop of [...wakeStops].reverse()) {
+      await sidebar.keyboard.press('Shift+Tab');
+      await expect(stop).toBeFocused();
+    }
+    await sidebar.keyboard.press('Shift+Tab');
+    await expect(greeting).toBeFocused();
+    await sidebar.keyboard.press('Shift+Tab');
+    await expect(switcherRecent).toBeFocused();
+    await sidebar.keyboard.press('Shift+Tab');
+    await expect(changeSwitcher).toBeFocused();
+    await sidebar.keyboard.press('Shift+Tab');
+    await expect(changeLayout).toBeFocused();
+    await sidebar.keyboard.press('Shift+Tab');
+    await expect(change).toBeFocused();
+    await sidebar.keyboard.press('Shift+Tab');
+    await expect(sidebarFull).toBeFocused();
+    await sidebar.keyboard.press('Shift+Tab');
+    await expect(accountColor).toBeFocused();
+    await closePanel(panel);
+  });
+  await test.step('reachable from the application menu, under ⌘, / Ctrl,', async () => {
+    // The OS-level key binding itself can't be exercised from here (simulating a real ⌘/Ctrl
+    // keypress doesn't reach native menu accelerators in this environment, headless or not — a
+    // limitation of the test environment, not of the menu), so this drives the menu item directly,
+    // the way Electron itself would once the accelerator fires.
+    const found = await app.evaluate(({ Menu }) => {
+      for (const item of Menu.getApplicationMenu()?.items ?? []) {
+        const hit = item.submenu?.items.find((i) => i.accelerator === 'CmdOrCtrl+,');
+        if (hit) return { parent: item.label, label: hit.label };
+      }
+      return null;
+    });
+    // macOS: the app's own menu (labeled after the app, not "File"); elsewhere: File.
+    const expectedParent =
+      process.platform === 'darwin' ? await app.evaluate(({ app }) => app.name) : 'File';
+    expect(found).toEqual({ parent: expectedParent, label: 'Settings' });
 
-test('arrow keys move the selection within a group', async ({ launch }) => {
-  const { sidebar } = await launch();
-  const panel = await openSettings(sidebar);
-  const theme = panel.getByRole('radiogroup', { name: 'Theme' });
-  // Opening the panel auto-focuses Language/System itself (see Settings.tsx); wait for that to
-  // land before moving focus to Theme ourselves, or the two races on a slow runner and the
-  // panel's own focus can land second, pulling focus back to Language right after this does.
-  await expect(
-    panel.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', { name: 'System' })
-  ).toBeFocused();
-  // Focus the Theme group directly (the Tab handoff from Language is its own test, above).
-  await theme.getByRole('radio', { name: 'System' }).focus();
-
-  // THEMES is ['system', 'light', 'dark']: System (checked, focused) -> ArrowLeft wraps to Dark.
-  await sidebar.keyboard.press('ArrowLeft');
-  const dark = theme.getByRole('radio', { name: 'Dark' });
-  await expect(dark).toHaveAttribute('aria-checked', 'true');
-  await expect(dark).toBeFocused();
-  await expect
-    .poll(() => sidebar.evaluate(() => document.documentElement.dataset.theme))
-    .toBe('dark');
-
-  await sidebar.keyboard.press('ArrowRight');
-  const system = theme.getByRole('radio', { name: 'System' });
-  await expect(system).toHaveAttribute('aria-checked', 'true');
-  await expect(system).toBeFocused();
+    await app.evaluate(({ Menu }) => {
+      for (const item of Menu.getApplicationMenu()?.items ?? []) {
+        const hit = item.submenu?.items.find((i) => i.accelerator === 'CmdOrCtrl+,');
+        if (hit) hit.click();
+      }
+    });
+    const dialog = sidebar.locator('[role="dialog"]');
+    await expect(dialog).toBeVisible();
+    // The Escape listener is attached once the focus has moved into the panel (as in the step above).
+    await expect(dialog.locator('[role="radio"]').first()).toBeFocused();
+    await sidebar.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
 });
 
 test('picking a language switches the interface immediately, no restart needed', async ({
@@ -297,33 +336,6 @@ test('language and theme survive a restart', async ({ launch }) => {
   ).toHaveAttribute('aria-checked', 'true');
 });
 
-test('reachable from the application menu, under ⌘, / Ctrl,', async ({ launch }) => {
-  // The OS-level key binding itself can't be exercised from here (simulating a real ⌘/Ctrl
-  // keypress doesn't reach native menu accelerators in this environment, headless or not — a
-  // limitation of the test environment, not of the menu), so this drives the menu item directly,
-  // the way Electron itself would once the accelerator fires.
-  const { app, sidebar } = await launch();
-  const found = await app.evaluate(({ Menu }) => {
-    for (const item of Menu.getApplicationMenu()?.items ?? []) {
-      const hit = item.submenu?.items.find((i) => i.accelerator === 'CmdOrCtrl+,');
-      if (hit) return { parent: item.label, label: hit.label };
-    }
-    return null;
-  });
-  // macOS: the app's own menu (labeled after the app, not "File"); elsewhere: File.
-  const expectedParent =
-    process.platform === 'darwin' ? await app.evaluate(({ app }) => app.name) : 'File';
-  expect(found).toEqual({ parent: expectedParent, label: 'Settings' });
-
-  await app.evaluate(({ Menu }) => {
-    for (const item of Menu.getApplicationMenu()?.items ?? []) {
-      const hit = item.submenu?.items.find((i) => i.accelerator === 'CmdOrCtrl+,');
-      if (hit) hit.click();
-    }
-  });
-  await expect(sidebar.locator('[role="dialog"]')).toBeVisible();
-});
-
 // The service pages are stacked above the window's own page, so the dialog, drawn in that page, can
 // only cover them if main hides their views while it's open.
 test('opening Settings hides the service pages, so the dialog covers them too', async ({
@@ -345,26 +357,48 @@ test('opening Settings hides the service pages, so the dialog covers them too', 
 });
 
 test.describe('automatic relaunch', () => {
-  test('is off by default, and each account of a service that can has its own switch', async ({
-    launch,
-  }) => {
+  // One app for the three: the accounts are added one after the other, and the panel is opened again
+  // after each to look at what it shows.
+  test('the switches and the list follow the accounts', async ({ launch }) => {
     const { sidebar } = await launch();
-    await addAccount(sidebar, 'Claude');
-    const panel = await openSettings(sidebar);
-    const switches = panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
-    await expect(switches).toHaveCount(2);
-    await expect(switches.first()).toHaveAttribute('aria-checked', 'false');
-    await expect(switches.last()).toHaveAttribute('aria-checked', 'false');
-  });
+    const switches = (panel: Locator) =>
+      panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
+    const closePanel = async (panel: Locator) => {
+      // Escape only works once the focus has moved into the panel
+      await expect(panel.locator(':focus')).toHaveCount(1);
+      await sidebar.keyboard.press('Escape');
+      await expect(panel).toBeHidden();
+    };
 
-  test('a service that cannot be written to by itself has no switch', async ({ launch }) => {
-    const { sidebar } = await launch();
-    await addAccount(sidebar, 'ChatGPT');
-    const panel = await openSettings(sidebar);
-    // Only the Claude account of the first launch.
-    await expect(
-      panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch')
-    ).toHaveCount(1);
+    await test.step('is off by default, for the Claude account of the first launch', async () => {
+      const panel = await openSettings(sidebar);
+      await expect(switches(panel)).toHaveCount(1);
+      await expect(switches(panel).first()).toHaveAttribute('aria-checked', 'false');
+      await closePanel(panel);
+    });
+
+    await test.step('a service that cannot be written to by itself has no switch', async () => {
+      await addAccount(sidebar, 'ChatGPT');
+      const panel = await openSettings(sidebar);
+      await expect(switches(panel)).toHaveCount(1);
+
+      // the list of the accounts, with their names and their colors
+      const rows = panel.locator('.accounts-settings > li');
+      await expect(rows).toHaveCount(2);
+      await expect(rows.nth(0).locator('input.name-field')).toHaveValue('Claude 1');
+      await expect(rows.nth(1).locator('input.name-field')).toHaveValue('ChatGPT 1');
+      await expect(rows.nth(0).getByRole('radio')).toHaveCount(8);
+      await expect(rows.nth(0).getByRole('radio', { checked: true })).toHaveCount(1);
+      await closePanel(panel);
+    });
+
+    await test.step('each account of a service that can has its own switch', async () => {
+      await addAccount(sidebar, 'Claude');
+      const panel = await openSettings(sidebar);
+      await expect(switches(panel)).toHaveCount(2);
+      await expect(switches(panel).first()).toHaveAttribute('aria-checked', 'false');
+      await expect(switches(panel).last()).toHaveAttribute('aria-checked', 'false');
+    });
   });
 
   test('is ticked and unticked from the keyboard, and kept for the next launch', async ({
@@ -403,19 +437,10 @@ test.describe('accounts', () => {
     return `rgb(${r}, ${g}, ${b})`;
   };
 
-  test('lists every account with its name and its colors', async ({ launch }) => {
-    const { sidebar } = await launch();
-    await addAccount(sidebar, 'ChatGPT');
-    const panel = await openSettings(sidebar);
-    const rows = panel.locator('.accounts-settings > li');
-    await expect(rows).toHaveCount(2);
-    await expect(rows.nth(0).locator('input.name-field')).toHaveValue('Claude 1');
-    await expect(rows.nth(1).locator('input.name-field')).toHaveValue('ChatGPT 1');
-    await expect(rows.nth(0).getByRole('radio')).toHaveCount(8);
-    await expect(rows.nth(0).getByRole('radio', { checked: true })).toHaveCount(1);
-  });
-
-  test('a color picked here is the account color at once', async ({ launch }) => {
+  // One app for both: the color is picked, then the name is edited, in the same open panel.
+  test('a color picked here is the account color at once, and the name is edited like in the sidebar', async ({
+    launch,
+  }) => {
     const { sidebar } = await launch();
     const panel = await openSettings(sidebar);
     const swatch = panel.locator('.accounts-settings li').first().locator('.swatch').nth(5);
@@ -425,13 +450,8 @@ test.describe('accounts', () => {
     await expect.poll(() => sidebarColor(sidebar)).toBe(rgb(color));
     // the dialog stays open: nothing here needs a button to confirm
     await expect(panel).toBeVisible();
-  });
 
-  test('Enter or leaving the field renames; an empty name and Escape give the name back', async ({
-    launch,
-  }) => {
-    const { sidebar } = await launch();
-    const panel = await openSettings(sidebar);
+    // the name, in the same panel
     const field = panel.locator('input.name-field').first();
 
     await field.fill('Perso');

@@ -4,6 +4,16 @@ on:
   push:
     branches: [main]
   pull_request:
+    # A pull request that only touches these files cannot change what the tests check. Main is
+    # always tested in full (the push above). Should a status check ever be required to merge,
+    # a pull request skipped this way would wait for it forever: use conditions on the jobs then.
+    paths-ignore:
+      - "docs/**"
+      - "site/**"
+      - ".changeset/**"
+      - "**.md"
+      - LICENSE
+      - NOTICE
 
 # One run at a time per branch: a new push cancels the previous one.
 concurrency:

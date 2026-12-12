@@ -9,6 +9,7 @@ import { api } from '../use-multi';
 import { hideServiceViews } from '../views-hidden';
 import { AccountsField } from './AccountsField';
 import { AutoGreetingField } from './AutoGreetingField';
+import { DiagnosticsField } from './DiagnosticsField';
 import { IconButton } from './IconButton';
 import {
   LanguageBadge,
@@ -234,6 +235,7 @@ export function Settings({
           </div>
           <AutoGreetingField state={state} />
           <WakeField state={state} />
+          <DiagnosticsField />
         </div>
       </div>
     </div>

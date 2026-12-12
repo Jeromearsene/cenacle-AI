@@ -159,6 +159,12 @@ const en = {
   'settings.wakeCancelled': 'The password prompt was closed: the Mac will not be woken.',
   'settings.wakeFailed': 'The permission could not be put in place.',
   'settings.wakeRemove': 'Remove the permission',
+  'settings.diagnostics': 'Diagnostics',
+  'settings.diagnosticsHint':
+    'Keeps the last 7 days of what the app decided about usage windows, scheduled messages and wake-ups, to find out why a message did not go out. It never holds message text.',
+  'settings.diagnosticsExport': 'Export the journal',
+  'settings.diagnosticsSaved': 'Saved to {path} and copied to the clipboard.',
+  'settings.diagnosticsCopied': 'Copied to the clipboard (the file could not be saved).',
   'relaunch.label': 'Relaunch',
   'relaunch.turnOn': 'Turn on automatic relaunch',
   'relaunch.turnOff':
@@ -441,6 +447,13 @@ const fr: Record<MessageKey, string> = {
     'La demande de mot de passe a été fermée : le Mac ne sera pas réveillé.',
   'settings.wakeFailed': 'L’autorisation n’a pas pu être mise en place.',
   'settings.wakeRemove': 'Retirer l’autorisation',
+  'settings.diagnostics': 'Diagnostic',
+  'settings.diagnosticsHint':
+    'Garde les 7 derniers jours de ce que l’application a décidé à propos des fenêtres d’utilisation, des messages programmés et des réveils, pour comprendre pourquoi un message n’est pas parti. Il ne contient jamais le texte des messages.',
+  'settings.diagnosticsExport': 'Exporter le journal',
+  'settings.diagnosticsSaved': 'Enregistré dans {path} et copié dans le presse-papiers.',
+  'settings.diagnosticsCopied':
+    'Copié dans le presse-papiers (le fichier n’a pas pu être enregistré).',
   'relaunch.label': 'Relance',
   'relaunch.turnOn': 'Activer la relance automatique',
   'relaunch.turnOff':

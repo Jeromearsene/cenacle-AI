@@ -253,7 +253,9 @@ export async function serviceIds(app: ElectronApplication, origin: string): Prom
 /**
  * Waits until at least `count` service pages are loaded, then returns their ids. Prefer it to
  * `serviceIds` alone: on a slow machine (Windows, macOS CI), an account's page does not always
- * have an address yet when it is looked up.
+ * have an address yet when it is looked up. The wait is longer than the default 10 s of
+ * `expect`: it once ran out on a Windows runner before any page had loaded (CI run of
+ * 2026-12-11, `quota.spec.ts`). It stays under the 60 s of a whole test.
  */
 export async function waitForServices(
   app: ElectronApplication,
@@ -263,6 +265,7 @@ export async function waitForServices(
   await expect
     .poll(async () => (await serviceIds(app, origin)).length, {
       message: `at least ${count} service page(s) loaded`,
+      timeout: 30_000,
     })
     .toBeGreaterThanOrEqual(count);
   return serviceIds(app, origin);

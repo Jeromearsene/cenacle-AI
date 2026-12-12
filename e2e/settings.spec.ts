@@ -51,7 +51,7 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   // Only the selected radio of each group is in the Tab order (roving tabindex), so with the
   // defaults that's: Language/System, Theme/System, the name and the checked color of the one
   // account, Sidebar/Full, the Change button of each of
-  // the three shortcuts (the order of the third one comes right after it), and the close button,
+  // the three shortcuts (the order of the third one comes right after it), the diagnostics export, and the close button,
   // which comes first in the DOM. Opening focuses the first setting directly, not the close button.
   const { sidebar } = await launch();
   const panel = await openSettings(sidebar);
@@ -88,6 +88,8 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   ]) {
     if ((await stop.count()) > 0) wakeStops.push(stop);
   }
+  // The diagnostics export is the last setting of the panel.
+  const diagnostics = panel.getByTestId('diagnostics-export');
   const close = panel.getByRole('button', { name: 'Close' });
   await expect(languageSystem).toBeFocused();
 
@@ -113,6 +115,8 @@ test('Tab stays inside the open panel', async ({ launch }) => {
     await sidebar.keyboard.press('Tab');
     await expect(stop).toBeFocused();
   }
+  await sidebar.keyboard.press('Tab');
+  await expect(diagnostics).toBeFocused();
   // Wraps to the first stop in the DOM (the close button) instead of leaving the dialog.
   await sidebar.keyboard.press('Tab');
   await expect(close).toBeFocused();
@@ -122,6 +126,8 @@ test('Tab stays inside the open panel', async ({ launch }) => {
   // Same the other way around.
   await sidebar.keyboard.press('Shift+Tab');
   await expect(close).toBeFocused();
+  await sidebar.keyboard.press('Shift+Tab');
+  await expect(diagnostics).toBeFocused();
   for (const stop of [...wakeStops].reverse()) {
     await sidebar.keyboard.press('Shift+Tab');
     await expect(stop).toBeFocused();

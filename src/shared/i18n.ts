@@ -96,6 +96,9 @@ const en = {
   'scheduled.undo': 'Cancelled · Undo',
   'scheduled.undoLabel': 'Scheduling cancelled. Restore the scheduled message',
   'scheduled.sentTitle': 'Scheduled message sent',
+  'scheduled.skippedTitle': 'Scheduled message not sent',
+  'scheduled.skippedBody':
+    'A usage window was already open when it ended, so nothing was sent. The message stays scheduled for the next one.',
   'scheduled.failedBody':
     'The usage window ended but the scheduled message could not be sent ({reason}). It stays scheduled for the next one.',
   'autoGreeting.text': 'Hello',
@@ -384,6 +387,9 @@ const fr: Record<MessageKey, string> = {
   'scheduled.undo': 'Annulé · Rétablir',
   'scheduled.undoLabel': 'Programmation annulée. Rétablir le message programmé',
   'scheduled.sentTitle': 'Message programmé envoyé',
+  'scheduled.skippedTitle': 'Message programmé non envoyé',
+  'scheduled.skippedBody':
+    'Une fenêtre d’utilisation était déjà ouverte à la fin de la précédente, rien n’a été envoyé. Le message reste programmé pour la suivante.',
   'scheduled.failedBody':
     'La fenêtre d’utilisation est terminée mais le message programmé n’a pas pu être envoyé ({reason}). Il reste programmé pour la suivante.',
   'autoGreeting.text': 'Bonjour',

@@ -1,5 +1,15 @@
 # cenacle-ai
 
+## 0.19.0
+
+### Minor Changes
+
+- [#170](https://github.com/Jeromearsene/cenacle-AI/pull/170) [`0f56e95`](https://github.com/Jeromearsene/cenacle-AI/commit/0f56e95906276efdf945fd497bf16f1357097056) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Add a diagnostics journal: the last 7 days of what the app decided about usage windows, scheduled messages and wake-ups (never message text), exportable from the settings to find out why a message did not go out.
+
+### Patch Changes
+
+- [#174](https://github.com/Jeromearsene/cenacle-AI/pull/174) [`3f8fb48`](https://github.com/Jeromearsene/cenacle-AI/commit/3f8fb48ff0bffb85807949bc6c8cc0a932b8dc98) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Notify when a scheduled message is not sent because a usage window was already open when the previous one ended (it stays scheduled for the next one).
+
 ## 0.18.0
 
 ### Minor Changes

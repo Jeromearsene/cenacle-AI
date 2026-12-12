@@ -1,12 +1,14 @@
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { highlightSegments, type TextSegment } from '../../shared/highlight';
+import type { SearchResultEvent } from '../../shared/search';
 import {
   applySearchResult,
   type FlatHit,
   flattenHits,
   type SearchGroups,
   searchSettled,
+  splitBufferedResults,
   startSearchGroups,
 } from '../../shared/search-groups';
 import { formatAccelerator } from '../../shared/shortcuts';
@@ -130,6 +132,13 @@ export function SearchPanel({
   // never fired on top of it — see DEBOUNCE_MS.
   const genRef = useRef<number | null>(null);
   const pendingRef = useRef<string | null>(null);
+  // 'search:result' can genuinely reach this page before api.search(q)'s own promise does — both
+  // are separate IPC messages from main, and nothing guarantees their relative order (main/index.ts's
+  // runSearch defers every dispatch past its own return with setImmediate specifically to make that
+  // rare, but "rare" isn't "never", and under load it has been observed to still happen). Rather
+  // than lean on that ordering, an event that arrives before genRef.current is known is held here
+  // and replayed once it is — so a result is never silently dropped just because it arrived early.
+  const bufferedRef = useRef<SearchResultEvent[]>([]);
 
   // The service pages are native views stacked above this one (see main/index.ts), so, like
   // Settings, this can only cover them if main hides those views while it's open.
@@ -139,15 +148,29 @@ export function SearchPanel({
 
   const accountIds = useMemo(() => state.accounts.map((a) => a.id), [state.accounts]);
 
+  // Replays whatever this generation's own events were buffered while genRef.current was still
+  // unknown: matching ones are folded in now, older ones (a stale generation that only resolved
+  // this late) are dropped, and anything for a generation not yet reached is kept for next time.
+  const applyBuffered = useCallback(() => {
+    const gen = genRef.current;
+    if (gen === null || bufferedRef.current.length === 0) return;
+    const { matched, remaining } = splitBufferedResults(bufferedRef.current, gen);
+    bufferedRef.current = remaining;
+    if (matched.length > 0) {
+      setGroups((prev) => matched.reduce((acc, event) => applySearchResult(acc, event), prev));
+    }
+  }, []);
+
   const fireSearch = useCallback(
     (q: string) => {
       setGroups(startSearchGroups(accountIds, q));
       setSelected(0);
       void api.search(q).then((gen) => {
         genRef.current = gen;
+        applyBuffered();
       });
     },
-    [accountIds]
+    [accountIds, applyBuffered]
   );
 
   useEffect(() => {
@@ -157,6 +180,7 @@ export function SearchPanel({
     setSelected(0);
     genRef.current = null;
     pendingRef.current = null;
+    bufferedRef.current = [];
     input.current?.focus();
   }, [open]);
 
@@ -176,10 +200,15 @@ export function SearchPanel({
   }, [query, open, fireSearch]);
 
   // One account's search settled — fold it in (dropping a stale generation's own late arrival),
-  // then, once every account has, run whatever query was queued meanwhile, if any.
+  // then, once every account has, run whatever query was queued meanwhile, if any. An event whose
+  // generation isn't known yet (see bufferedRef above) is held rather than dropped.
   useEffect(
     () =>
       api.onSearchResult((event) => {
+        if (genRef.current === null) {
+          bufferedRef.current.push(event);
+          return;
+        }
         if (event.gen !== genRef.current) return;
         setGroups((prev) => applySearchResult(prev, event));
       }),

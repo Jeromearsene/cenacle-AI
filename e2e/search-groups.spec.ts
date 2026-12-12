@@ -2,6 +2,7 @@ import {
   applySearchResult,
   flattenHits,
   searchSettled,
+  splitBufferedResults,
   startSearchGroups,
 } from '../src/shared/search-groups';
 import { expect, test } from './fixtures';
@@ -114,5 +115,43 @@ test.describe('flattenHits', () => {
 
   test('an account in `order` with no entry at all in groups is skipped, not a crash', () => {
     expect(flattenHits({}, ['acc1'])).toEqual([]);
+  });
+});
+
+test.describe('splitBufferedResults', () => {
+  const event = (gen: number, accountId = 'acc1') => ({
+    gen,
+    accountId,
+    status: 'ok' as const,
+    hits: [],
+  });
+
+  test('an event tagged with the generation asked for comes back matched, buffer left empty', () => {
+    const { matched, remaining } = splitBufferedResults([event(2)], 2);
+    expect(matched).toEqual([event(2)]);
+    expect(remaining).toEqual([]);
+  });
+
+  test('an older generation is dropped — it only resolved this late, and is never coming again', () => {
+    const { matched, remaining } = splitBufferedResults([event(1)], 2);
+    expect(matched).toEqual([]);
+    expect(remaining).toEqual([]);
+  });
+
+  test('a newer generation (not reached yet) is kept, to try again once it is', () => {
+    const { matched, remaining } = splitBufferedResults([event(3)], 2);
+    expect(matched).toEqual([]);
+    expect(remaining).toEqual([event(3)]);
+  });
+
+  test('a mix is sorted three ways in one pass, order preserved within each outcome', () => {
+    const buffered = [event(1, 'old'), event(2, 'a'), event(3, 'future'), event(2, 'b')];
+    const { matched, remaining } = splitBufferedResults(buffered, 2);
+    expect(matched).toEqual([event(2, 'a'), event(2, 'b')]);
+    expect(remaining).toEqual([event(3, 'future')]);
+  });
+
+  test('an empty buffer stays empty', () => {
+    expect(splitBufferedResults([], 5)).toEqual({ matched: [], remaining: [] });
   });
 });

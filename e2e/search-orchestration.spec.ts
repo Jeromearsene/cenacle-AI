@@ -139,19 +139,24 @@ test('a second search supersedes the first: only its own generation is waited fo
   expect(results).toEqual([{ gen: gens[1], accountId, status: 'search-unavailable', hits: [] }]);
 });
 
-test('an account whose page is gone when the search starts still only reports in after the search call itself has resolved', async ({
+test('an account whose page is gone when the search starts still reports in correctly, whichever of its own two replies gets there first', async ({
   launch,
   service,
 }) => {
   // Confirmed live: an account not currently shown has no page at all yet (views are created
   // lazily — see placeViews in main/index.ts), which runSearch treats the same way as a page that
-  // was destroyed out from under it — the branch this test destroys the page to reach. Before the
-  // fix, that branch replied synchronously, inside runSearch itself, so its 'search:result' could
-  // reach the renderer before window.multi.search(query)'s own promise had — SearchPanel.tsx
-  // records the search's generation only once that promise resolves, and drops any event that
-  // arrives before it as stale, with nothing left to ever redeliver it (see runSearch's own
-  // comment in main/index.ts). That account's group was then stuck on "loading" forever, not just
-  // briefly — exactly what this test would have caught.
+  // was destroyed out from under it — the branch this test destroys the page to reach. That
+  // branch used to reply synchronously, inside runSearch itself, so its 'search:result' could
+  // reach the renderer before window.multi.search(query)'s own promise had — guaranteed to, every
+  // time. runSearch now defers every reply past its own return (see its own comment in
+  // main/index.ts), which makes that far less likely, but 'search:result' and the search() call's
+  // own reply are still two separate messages from main with nothing promising their relative
+  // order, so this doesn't assert one happens before the other — under load, either can still win
+  // (and this test did, once, before the fix below). What actually fixed the symptom (that
+  // account's group stuck on "loading" forever) is on the renderer side: SearchPanel.tsx buffers a
+  // 'search:result' that arrives before its own generation is known, rather than dropping it (see
+  // splitBufferedResults in shared/search-groups.ts, unit-tested there) — so this only checks that
+  // the result itself is correct and really does arrive, once both legs are in, in whichever order.
   const { app, sidebar } = await launch();
   const accountId = await sidebar
     .locator('#accounts .account')
@@ -160,24 +165,27 @@ test('an account whose page is gone when the search starts still only reports in
   const [wcId] = await waitForServices(app, service.url, 1);
   await app.evaluate(({ webContents }, id) => webContents.fromId(id)?.close(), wcId);
 
-  const { gotGenBeforeResult, gen, result } = await sidebar.evaluate(
+  const { gen, result } = await sidebar.evaluate(
     (query) =>
-      new Promise<{ gotGenBeforeResult: boolean; gen: number; result: SearchResultEvent }>(
-        (resolve) => {
-          let gen = -1;
-          const stop = window.multi.onSearchResult((r) => {
-            stop();
-            resolve({ gotGenBeforeResult: gen !== -1, gen, result: r });
-          });
-          window.multi.search(query).then((g) => {
-            gen = g;
-          });
-        }
-      ),
+      new Promise<{ gen: number; result: SearchResultEvent }>((resolve) => {
+        let gen: number | null = null;
+        let result: SearchResultEvent | null = null;
+        const maybeResolve = () => {
+          if (gen !== null && result !== null) resolve({ gen, result });
+        };
+        const stop = window.multi.onSearchResult((r) => {
+          stop();
+          result = r;
+          maybeResolve();
+        });
+        window.multi.search(query).then((g) => {
+          gen = g;
+          maybeResolve();
+        });
+      }),
     'widget'
   );
 
-  expect(gotGenBeforeResult).toBe(true);
   expect(result).toEqual({ gen, accountId, status: 'search-unavailable', hits: [] });
 });
 

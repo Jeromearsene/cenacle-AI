@@ -1463,18 +1463,21 @@ function setSearchOpen(open: boolean): void {
 // unreachable account must not hold up the others, and the interface can show each group's result
 // the moment it is the one that's ready, the same progressive way the design intends.
 //
-// Every `send` below is required to reach the renderer no earlier than the `gen` this function
-// returns: SearchPanel.tsx only records that `gen` once its own `api.search(query)` call resolves
-// (an IPC round trip), and a 'search:result' event whose `gen` doesn't yet match what's recorded
-// is silently dropped (see genRef in SearchPanel.tsx) — with nothing to ever resend it, that
-// account's group is then stuck on "loading" forever, not just briefly. An account whose view was
-// never created (not currently placed in the layout — see placeViews; most accounts, most of the
-// time) used to hit exactly this: `send` ran synchronously, inside this very function, so its
-// message reached the renderer before this function had even returned `gen` to it — guaranteed to
-// lose the race, every time, not just occasionally. `searchAccount(...).then(send)` was never at
-// real risk the same way (a promise's own `.then` never runs before the function that created it
-// has returned), but is deferred the same way below regardless, so nothing here still depends on
-// that distinction holding.
+// Every `send` below is deferred past this function's own return (never called synchronously from
+// within it), so its message is most often behind, not ahead of, the `gen` this function returns
+// to SearchPanel.tsx's `api.search(query)` caller — but 'search:result' and that call's own reply
+// are still two separate IPC messages, and nothing here (or on Electron's side) actually promises
+// their relative order; under load the earlier one can still occasionally win. An account whose
+// view was never created (not currently placed in the layout — see placeViews; most accounts, most
+// of the time) used to hit this every single time, not just occasionally: `send` ran synchronously,
+// inside this very function, so its message was guaranteed to reach the renderer before this
+// function had even returned `gen` to it. `searchAccount(...).then(send)` was never at real risk
+// the same way (a promise's own `.then` never runs before the function that created it has
+// returned), but is deferred the same way below regardless, for the same reason neither branch
+// here still needs to win that race: SearchPanel.tsx buffers a 'search:result' that arrives before
+// its own `gen` is known, rather than dropping it (see splitBufferedResults in
+// shared/search-groups.ts) — this ordering is a nicety, not what actually keeps a group from being
+// stuck on "loading" forever.
 function runSearch(query: string): number {
   searchGeneration += 1;
   const gen = searchGeneration;

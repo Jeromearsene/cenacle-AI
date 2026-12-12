@@ -46,6 +46,25 @@ export function searchSettled(groups: SearchGroups, accountIds: readonly string[
   return accountIds.every((id) => groups[id] === undefined || groups[id].status !== 'loading');
 }
 
+/** Sorts events buffered while a search's own generation number wasn't known yet (see
+ * SearchPanel.tsx): `matched` is this generation's own results, ready to fold in now; `remaining`
+ * is whatever is left to keep buffering — a generation not reached yet is kept, one older than
+ * `gen` (a stale search that only resolved this late) is dropped. Nothing here assumes events
+ * arrive in any particular order relative to `gen` becoming known; that's the whole point of
+ * buffering them in the first place, rather than comparing `gen` the moment each one arrives. */
+export function splitBufferedResults(
+  buffered: readonly SearchResultEvent[],
+  gen: number
+): { matched: SearchResultEvent[]; remaining: SearchResultEvent[] } {
+  const matched: SearchResultEvent[] = [];
+  const remaining: SearchResultEvent[] = [];
+  for (const event of buffered) {
+    if (event.gen === gen) matched.push(event);
+    else if (event.gen > gen) remaining.push(event);
+  }
+  return { matched, remaining };
+}
+
 export interface FlatHit {
   accountId: string;
   hit: SearchHit;

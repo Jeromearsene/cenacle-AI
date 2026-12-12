@@ -1,11 +1,10 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import type { ElectronApplication } from '@playwright/test';
 import { type AutoMessageDeps, createAutoMessage, type Job } from '../src/main/auto-message';
 import type { SendFailure, SendResult } from '../src/main/auto-send';
 import { MAX_URL_LENGTH } from '../src/main/last-url';
 import { parseState } from '../src/main/state';
 import { MAX_SCHEDULED_LENGTH } from '../src/shared/types';
-import { expect, test } from './fixtures';
+import { addAccount, editState, expect, readState, savedState, test } from './fixtures';
 
 const ok = (conversationUrl = 'https://service.test/chat/abc'): SendResult => ({
   ok: true,
@@ -368,15 +367,23 @@ test.describe('what state.json keeps', () => {
 });
 
 test.describe('in the app', () => {
+  /** Resolves once no hidden window is left: every send that was started is over. */
+  const sendsOver = (app: ElectronApplication) =>
+    expect
+      .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), {
+        timeout: 30_000,
+      })
+      .toBe(1);
+
   /** Ticks the account's box and gives it a usage limit that ends `inMs` from now, as a past launch left it. */
   async function leaveLimit(userDataDir: string, inMs: number) {
-    const file = path.join(userDataDir, 'state.json');
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const [account] = saved.accounts;
-    account.autoGreeting = true;
-    saved.usage = { [account.id]: { limitEndsAt: Date.now() + inMs } };
-    fs.writeFileSync(file, JSON.stringify(saved));
-    return account.id as string;
+    const { id } = savedState(userDataDir).accounts[0];
+    editState(userDataDir, (saved) => {
+      const [account] = saved.accounts;
+      account.autoGreeting = true;
+      saved.usage = { [account.id]: { limitEndsAt: Date.now() + inMs } };
+    });
+    return id;
   }
 
   test('says hello when the window ends, and uses the same conversation after', async ({
@@ -391,8 +398,7 @@ test.describe('in the app', () => {
     const { app } = await launch();
     await expect.poll(() => service.messages, { timeout: 30_000 }).toEqual(['Hello']);
     // The state is saved a moment after the reply has been seen.
-    const read = () =>
-      parseState(JSON.parse(fs.readFileSync(path.join(userDataDir, 'state.json'), 'utf8')));
+    const read = () => readState(userDataDir);
     await expect.poll(() => read().greetingChats[id], { timeout: 15_000 }).toMatch(/\/chat\/abc$/);
     await app.close();
 
@@ -401,40 +407,52 @@ test.describe('in the app', () => {
     expect(saved.usage[id]?.windowStartedAt).toBeGreaterThan(0);
   });
 
+  // "Nothing is sent" is only worth something if a send was possible at that very moment: each of
+  // these tests has a second account that does send, and waits until every send is over.
   test('says nothing for a window that ended while the app was closed', async ({
     launch,
     service,
     userDataDir,
   }) => {
     const first = await launch();
+    await addAccount(first.sidebar, 'Claude');
     await first.app.close();
-    await leaveLimit(userDataDir, -60_000);
+    editState(userDataDir, (saved) => {
+      const [greeting, scheduled] = saved.accounts;
+      greeting.autoGreeting = true;
+      const ended = { limitEndsAt: Date.now() - 60_000 };
+      saved.usage = { [greeting.id]: ended, [scheduled.id]: ended };
+      saved.scheduled = { [scheduled.id]: { text: 'Continue the plan', url: null } };
+    });
 
     const { app } = await launch();
-    await new Promise((resolve) => setTimeout(resolve, 3000));
-    expect(service.messages).toEqual([]);
-    await app.close();
+    await expect.poll(() => service.messages, { timeout: 30_000 }).toContain('Continue the plan');
+    await sendsOver(app);
+    expect(service.messages).toEqual(['Continue the plan']);
   });
 
   test('says nothing when the box is not ticked', async ({ launch, service, userDataDir }) => {
     const first = await launch();
+    await addAccount(first.sidebar, 'Claude');
     await first.app.close();
-    const id = await leaveLimit(userDataDir, 3000);
-    const file = path.join(userDataDir, 'state.json');
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    delete saved.accounts.find((a: { id: string }) => a.id === id).autoGreeting;
-    fs.writeFileSync(file, JSON.stringify(saved));
+    editState(userDataDir, (saved) => {
+      const [unticked, ticked] = saved.accounts;
+      ticked.autoGreeting = true;
+      // The unticked one ends first: had it something to send, it would be on its way by the
+      // time the other one has said hello.
+      saved.usage = {
+        [unticked.id]: { limitEndsAt: Date.now() + 4000 },
+        [ticked.id]: { limitEndsAt: Date.now() + 5000 },
+      };
+    });
 
     const { app } = await launch();
-    await new Promise((resolve) => setTimeout(resolve, 6000));
-    expect(service.messages).toEqual([]);
-    await app.close();
+    await expect.poll(() => service.messages, { timeout: 30_000 }).toContain('Hello');
+    await sendsOver(app);
+    expect(service.messages).toEqual(['Hello']);
   });
 
   test.describe('a scheduled message', () => {
-    const readState = (userDataDir: string) =>
-      parseState(JSON.parse(fs.readFileSync(path.join(userDataDir, 'state.json'), 'utf8')));
-
     /** An account with a scheduled message, a greeting ticked, and a window that ends in `inMs`. */
     async function schedule(
       userDataDir: string,
@@ -442,19 +460,19 @@ test.describe('in the app', () => {
       inMs: number,
       url: string | null
     ) {
-      const file = path.join(userDataDir, 'state.json');
-      const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-      const [account] = saved.accounts;
-      account.autoGreeting = true;
-      saved.usage = { [account.id]: { limitEndsAt: Date.now() + inMs } };
-      saved.scheduled = {
-        [account.id]: {
-          text: 'Continue the plan',
-          url: url && new URL(url, serviceUrl).toString(),
-        },
-      };
-      fs.writeFileSync(file, JSON.stringify(saved));
-      return account.id as string;
+      const { id } = savedState(userDataDir).accounts[0];
+      editState(userDataDir, (saved) => {
+        const [account] = saved.accounts;
+        account.autoGreeting = true;
+        saved.usage = { [account.id]: { limitEndsAt: Date.now() + inMs } };
+        saved.scheduled = {
+          [account.id]: {
+            text: 'Continue the plan',
+            url: url && new URL(url, serviceUrl).toString(),
+          },
+        };
+      });
+      return id;
     }
 
     test('is sent in its conversation when the window ends, and goes before the greeting', async ({
@@ -472,7 +490,7 @@ test.describe('in the app', () => {
         .poll(() => readState(userDataDir).scheduled[id], { timeout: 15_000 })
         .toBe(undefined);
       // The message opened the next window: there is nothing left for the greeting to start.
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await sendsOver(app);
       expect(service.messages).toEqual(['Continue the plan']);
       await app.close();
     });
@@ -502,7 +520,9 @@ test.describe('in the app', () => {
       // The session ended: the hidden page is sent to the sign-in page.
       service.mode = 'signed-out';
       const { app } = await launch();
-      await new Promise((resolve) => setTimeout(resolve, 4000));
+      // The send was attempted, and is over.
+      await expect.poll(() => service.signInVisits, { timeout: 30_000 }).toBeGreaterThan(0);
+      await sendsOver(app);
       expect(service.messages).toEqual([]);
       await app.close();
       expect(readState(userDataDir).scheduled[id]?.text).toBe('Continue the plan');

@@ -1,6 +1,5 @@
-import type { Page } from '@playwright/test';
 import { createUnread } from '../src/main/unread';
-import { evalIn, expect, test, waitForServices } from './fixtures';
+import { addAccount, evalIn, expect, test, waitForServices } from './fixtures';
 
 test.describe('unread accounts (no app launched)', () => {
   function setup() {
@@ -53,12 +52,6 @@ test.describe('unread accounts (no app launched)', () => {
     expect(changes).toEqual([['a'], []]);
   });
 });
-
-async function addAccount(sidebar: Page, label: string): Promise<void> {
-  await sidebar.getByRole('button', { name: '+ Add account' }).click();
-  await sidebar.getByRole('menuitem', { name: label }).click();
-  await sidebar.locator('input.rename').press('Enter');
-}
 
 test.describe('unread dot in the interface', () => {
   test('a notification from a hidden account shows a dot until it is opened', async ({

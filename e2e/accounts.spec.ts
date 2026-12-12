@@ -1,4 +1,13 @@
-import { accountNames, addAccount, evalIn, expect, test, waitForServices } from './fixtures';
+import type { Page } from '@playwright/test';
+import {
+  accountNames,
+  addAccount,
+  evalIn,
+  expect,
+  publicState,
+  test,
+  waitForServices,
+} from './fixtures';
 
 test('adds an account of the chosen service', async ({ launch }) => {
   const { sidebar } = await launch();
@@ -34,16 +43,121 @@ test('renames an account on double click', async ({ launch }) => {
   await expect.poll(() => accountNames(sidebar)).toEqual(['Perso']);
 });
 
-test('shows all accounts in the grid', async ({ launch }) => {
-  const { sidebar } = await launch();
-  await addAccount(sidebar, 'Claude');
-  await expect(sidebar.locator('.cell-head')).toHaveCount(1);
+// The color of the account, as its badge in the sidebar shows it.
+const badgeColor = (sidebar: Page) =>
+  sidebar
+    .locator('.account .dot')
+    .first()
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
+const rgb = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+  return `rgb(${r}, ${g}, ${b})`;
+};
 
-  await sidebar.getByRole('radio', { name: 'Grid' }).click();
-  await expect(sidebar.locator('.cell-head')).toHaveCount(2);
+test.describe('account color', () => {
+  test('is chosen next to the name, and shows on the badge and the grid header', async ({
+    launch,
+  }) => {
+    const { sidebar } = await launch();
+    await sidebar.locator('.account').hover();
+    await sidebar.locator('.account').getByRole('button', { name: 'Rename' }).click();
+    const colors = sidebar.locator('.colors').getByRole('radio');
+    await expect(colors).toHaveCount(8);
+    await expect(sidebar.locator('.colors').getByRole('radio', { checked: true })).toHaveCount(1);
 
-  await sidebar.getByRole('radio', { name: 'Single' }).click();
-  await expect(sidebar.locator('.cell-head')).toHaveCount(1);
+    const blue = await colors.nth(1).getAttribute('data-color');
+    await colors.nth(1).click();
+    // the badge follows at once, and the field keeps the focus
+    await expect.poll(() => badgeColor(sidebar)).toBe(rgb(blue as string));
+    await expect(sidebar.locator('input.rename')).toBeFocused();
+
+    await sidebar.locator('input.rename').press('Enter');
+    await expect(sidebar.locator('.editor')).toHaveCount(0);
+    await expect.poll(() => badgeColor(sidebar)).toBe(rgb(blue as string));
+    await sidebar.getByRole('radio', { name: 'Grid' }).click();
+    await expect(sidebar.locator('.cell-head .dot')).toHaveCSS(
+      'background-color',
+      rgb(blue as string)
+    );
+  });
+
+  test('Escape gives the name and the color back', async ({ launch }) => {
+    const { sidebar } = await launch();
+    const before = await badgeColor(sidebar);
+    await sidebar.locator('.account .name').dblclick();
+    await sidebar.locator('.colors').getByRole('radio').nth(2).click();
+    await sidebar.locator('input.rename').fill('Perso');
+    await sidebar.locator('input.rename').press('Escape');
+
+    await expect(sidebar.locator('.editor')).toHaveCount(0);
+    await expect.poll(() => accountNames(sidebar)).toEqual(['Claude 1']);
+    expect(await badgeColor(sidebar)).toBe(before);
+  });
+
+  test('is kept when the focus leaves the row, but not when it moves between its fields', async ({
+    launch,
+  }) => {
+    const { sidebar } = await launch();
+    await sidebar.locator('.account .name').dblclick();
+    await sidebar.locator('input.rename').fill('Perso');
+    // Tab goes from the name to the colors: still editing
+    await sidebar.keyboard.press('Tab');
+    await expect(sidebar.locator('.editor')).toHaveCount(1);
+    await sidebar.keyboard.press('ArrowRight');
+    await sidebar.keyboard.press('ArrowRight');
+    const third = await sidebar
+      .locator('.colors')
+      .getByRole('radio')
+      .nth(2)
+      .getAttribute('data-color');
+    await expect(sidebar.locator('.colors').getByRole('radio', { checked: true })).toHaveAttribute(
+      'data-color',
+      third as string
+    );
+
+    // leaving the row for the rest of the sidebar confirms both
+    await sidebar
+      .locator('#sidebar-heading, .brand, nav')
+      .first()
+      .click({ position: { x: 2, y: 2 } });
+    await expect(sidebar.locator('.editor')).toHaveCount(0);
+    await expect.poll(() => accountNames(sidebar)).toEqual(['Perso']);
+    await expect.poll(() => badgeColor(sidebar)).toBe(rgb(third as string));
+  });
+
+  test('Enter on a color confirms the whole edit', async ({ launch }) => {
+    const { sidebar } = await launch();
+    await sidebar.locator('.account .name').dblclick();
+    await sidebar.keyboard.press('Tab');
+    await sidebar.keyboard.press('ArrowRight');
+    const second = await sidebar
+      .locator('.colors')
+      .getByRole('radio')
+      .nth(1)
+      .getAttribute('data-color');
+    await sidebar.keyboard.press('Enter');
+    await expect(sidebar.locator('.editor')).toHaveCount(0);
+    await expect.poll(() => badgeColor(sidebar)).toBe(rgb(second as string));
+  });
+
+  test('only accepts a #rrggbb color', async ({ launch }) => {
+    const { sidebar } = await launch();
+    const id = await sidebar.locator('.account').first().getAttribute('data-account-id');
+    const set = (color: string) =>
+      sidebar.evaluate(
+        ([i, c]) =>
+          (
+            window as unknown as {
+              multi: { setAccountColor(id: string, color: string): Promise<boolean> };
+            }
+          ).multi.setAccountColor(i as string, c as string),
+        [id, color]
+      );
+    expect(await set('red')).toBe(false);
+    expect(await set('#12345')).toBe(false);
+    expect(await set('#A3B83F')).toBe(true);
+    await expect.poll(() => badgeColor(sidebar)).toBe(rgb('#a3b83f'));
+  });
 });
 
 test('isolates the cookies and storage of each account', async ({ launch, service }) => {
@@ -114,8 +228,17 @@ test('a hidden page regaining focus does not change the active account', async (
   await expect(sidebar.locator('.account.active .name')).toHaveText('Gemini 1');
   const [claudeView] = await waitForServices(app, service.url, 2);
 
+  // Until its first load is over, a page's focus is turned down for another reason.
+  await expect
+    .poll(() =>
+      app.evaluate(({ webContents }, id) => webContents.fromId(id)?.isLoading(), claudeView)
+    )
+    .toBe(false);
   // Chromium may give the focus back to a hidden page (for example while closing).
   await app.evaluate(({ webContents }, id) => webContents.fromId(id)?.emit('focus'), claudeView);
 
-  await expect(sidebar.locator('.account.active .name')).toHaveText('Gemini 1');
+  // Asked of the main process, which has handled the focus by now: the interface could still show
+  // the former account for a moment after a change.
+  const { activeId, accounts } = await publicState(sidebar);
+  expect(accounts.find((a) => a.id === activeId)?.name).toBe('Gemini 1');
 });

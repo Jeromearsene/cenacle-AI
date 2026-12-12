@@ -19,7 +19,7 @@ interface Props<T extends string> {
   hint?: string | null;
 }
 
-const LABEL_CLASS = 'mb-1 flex items-center justify-between px-0.5 text-[11px] text-muted';
+export const LABEL_CLASS = 'mb-1 flex items-center justify-between px-0.5 text-[11px] text-muted';
 
 // A single-choice button group: the WAI-ARIA "radiogroup" pattern (selection follows focus, only
 // the selected option sits in the Tab order, arrow keys move the selection). Shared by

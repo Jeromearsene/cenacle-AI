@@ -13,10 +13,18 @@
   --palette-light-hover: rgb(0 0 0 / 0.06);
   --palette-light-active: rgb(0 0 0 / 0.1);
   --palette-light-danger: #c0392b;
+  /* The accent as the text of a pill tinted with it (4.5:1 on any header, hover included). */
+  --palette-light-accent-ink: #8d3b20;
   --palette-light-quota-warn: #9a6b00;
   --palette-light-quota-full: #b5473a;
   --palette-light-quota-ok: #3f7d3a;
   --palette-light-quota-est: #5f5c52;
+  /* What a cell's header sits on when focused (the tint is mixed into it), the header of the
+     other cells, and its text (4.5:1 on that header). */
+  --palette-light-cell: #fdfcf9;
+  --palette-light-head-idle-ink: #6a675d;
+  --palette-light-head-tint: 18%;
+  --head-tint: var(--palette-light-head-tint);
 
   --palette-dark-bg: #1f1e1d;
   --palette-dark-panel: #262523;
@@ -26,10 +34,14 @@
   --palette-dark-hover: rgb(255 255 255 / 0.06);
   --palette-dark-active: rgb(255 255 255 / 0.1);
   --palette-dark-danger: #e5826f;
+  --palette-dark-accent-ink: #e7a793;
   --palette-dark-quota-warn: #e3b94a;
   --palette-dark-quota-full: #ee9686;
   --palette-dark-quota-ok: #8fc48a;
   --palette-dark-quota-est: #b4b0a4;
+  --palette-dark-cell: #262523;
+  --palette-dark-head-idle-ink: #8a867b;
+  --palette-dark-head-tint: 12%;
 }
 
 /* Tailwind generates the utilities (bg-panel, text-muted, border-line…) from these. Light is the
@@ -45,10 +57,14 @@
   --color-active: var(--palette-light-active);
   --color-accent: #d97757;
   --color-danger: var(--palette-light-danger);
+  --color-accent-ink: var(--palette-light-accent-ink);
   --color-quota-warn: var(--palette-light-quota-warn);
   --color-quota-full: var(--palette-light-quota-full);
   --color-quota-ok: var(--palette-light-quota-ok);
   --color-quota-est: var(--palette-light-quota-est);
+  --color-cell: var(--palette-light-cell);
+  --color-head-idle: var(--palette-light-panel);
+  --color-head-idle-ink: var(--palette-light-head-idle-ink);
   --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -64,10 +80,15 @@
     --color-hover: var(--palette-dark-hover);
     --color-active: var(--palette-dark-active);
     --color-danger: var(--palette-dark-danger);
+    --color-accent-ink: var(--palette-dark-accent-ink);
     --color-quota-warn: var(--palette-dark-quota-warn);
     --color-quota-full: var(--palette-dark-quota-full);
     --color-quota-ok: var(--palette-dark-quota-ok);
     --color-quota-est: var(--palette-dark-quota-est);
+    --color-cell: var(--palette-dark-cell);
+    --color-head-idle: var(--palette-dark-bg);
+    --color-head-idle-ink: var(--palette-dark-head-idle-ink);
+    --head-tint: var(--palette-dark-head-tint);
   }
 }
 
@@ -85,10 +106,15 @@
   --color-hover: var(--palette-dark-hover);
   --color-active: var(--palette-dark-active);
   --color-danger: var(--palette-dark-danger);
+  --color-accent-ink: var(--palette-dark-accent-ink);
   --color-quota-warn: var(--palette-dark-quota-warn);
   --color-quota-full: var(--palette-dark-quota-full);
   --color-quota-ok: var(--palette-dark-quota-ok);
   --color-quota-est: var(--palette-dark-quota-est);
+  --color-cell: var(--palette-dark-cell);
+  --color-head-idle: var(--palette-dark-bg);
+  --color-head-idle-ink: var(--palette-dark-head-idle-ink);
+  --head-tint: var(--palette-dark-head-tint);
 }
 
 :root[data-theme="light"] {
@@ -100,10 +126,15 @@
   --color-hover: var(--palette-light-hover);
   --color-active: var(--palette-light-active);
   --color-danger: var(--palette-light-danger);
+  --color-accent-ink: var(--palette-light-accent-ink);
   --color-quota-warn: var(--palette-light-quota-warn);
   --color-quota-full: var(--palette-light-quota-full);
   --color-quota-ok: var(--palette-light-quota-ok);
   --color-quota-est: var(--palette-light-quota-est);
+  --color-cell: var(--palette-light-cell);
+  --color-head-idle: var(--palette-light-panel);
+  --color-head-idle-ink: var(--palette-light-head-idle-ink);
+  --head-tint: var(--palette-light-head-tint);
 }
 
 @layer base {
@@ -143,6 +174,19 @@
 
 .focus-frame {
   outline-style: solid;
+  /* --ring-light and --ring-dark are set on the element (CellHeaders.tsx): the account color,
+     darkened where it would not stand out from the gutters (src/shared/focus-ring.ts). */
+  outline-color: var(--ring-light);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .focus-frame {
+    outline-color: var(--ring-dark);
+  }
+}
+
+:root[data-theme="dark"] .focus-frame {
+  outline-color: var(--ring-dark);
 }
 
 .focus-frame[data-switching="true"] {
@@ -158,6 +202,31 @@
   transition:
     background-color var(--focus-transition),
     box-shadow var(--focus-transition);
+  /* The other cells' headers step back: darker than the cell, with a text that stays readable
+     (--icon-ink is what the icons and the service tag use, see IconButton.tsx). */
+  --icon-ink: var(--color-head-idle-ink);
+  background-color: var(--color-head-idle);
+  color: var(--color-head-idle-ink);
+}
+
+.cell-head .dot {
+  opacity: 0.7;
+}
+
+/* The focused cell's header: the account color (`--account`, set on the element) as a ribbon on
+   top and as a tint of the cell's own color, a halo around the dot, a bold dark name. The icons
+   take the quota-est ink: it is the one that reads on the tint (about 5:1 and more) in both
+   themes. */
+.cell-head.active {
+  --icon-ink: var(--color-quota-est);
+  color: var(--color-ink);
+  background-color: color-mix(in srgb, var(--account) var(--head-tint), var(--color-cell));
+  box-shadow: inset 0 3px 0 var(--account);
+}
+
+.cell-head.active .dot {
+  opacity: 1;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--account) 30%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

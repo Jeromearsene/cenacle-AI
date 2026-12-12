@@ -2,8 +2,6 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Page } from '@playwright/test';
-import { parseState } from '../src/main/state';
 import {
   asAdministrator,
   type Command,
@@ -20,7 +18,7 @@ import {
   wholeSecond,
 } from '../src/main/wake';
 import { openSession } from '../src/shared/quota';
-import { expect, test } from './fixtures';
+import { editState, expect, openSettings, readState, test } from './fixtures';
 
 const at = (h: number, m: number, s = 0) => new Date(2026, 11, 2, h, m, s).getTime();
 
@@ -235,10 +233,6 @@ test.describe('when to wake', () => {
 
 // A Mac that does nothing but write down what it is asked (see wake-run.ts).
 test.describe('in the app', () => {
-  const openSettings = async (sidebar: Page) => {
-    await sidebar.locator('#settings > button').click();
-    return sidebar.locator('[role="dialog"]');
-  };
   const readLog = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
 
   test('the setting is not there on a computer that is not a Mac', async ({ launch }) => {
@@ -257,13 +251,12 @@ test.describe('in the app', () => {
     await first.app.close();
 
     // An account that greets, with a window that opened an hour ago (it ends in four hours).
-    const file = path.join(userDataDir, 'state.json');
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const [account] = saved.accounts;
-    account.autoGreeting = true;
     const startedAt = Date.now() - 3600e3;
-    saved.usage = { [account.id]: { windowStartedAt: startedAt } };
-    fs.writeFileSync(file, JSON.stringify(saved));
+    editState(userDataDir, (saved) => {
+      const [account] = saved.accounts;
+      account.autoGreeting = true;
+      saved.usage = { [account.id]: { windowStartedAt: startedAt } };
+    });
 
     const { app, sidebar } = await launch({ env: { CENACLE_TEST_WAKE_LOG: log } });
     const panel = await openSettings(sidebar);
@@ -290,7 +283,7 @@ test.describe('in the app', () => {
     await expect(wake).toHaveAttribute('aria-checked', 'false');
     await expect.poll(() => readLog(log)).toContain(`schedule cancel wake ${expected} Cenacle`);
     await app.close();
-    expect(parseState(JSON.parse(fs.readFileSync(file, 'utf8'))).wakeMac).toBe(false);
+    expect(readState(userDataDir).wakeMac).toBe(false);
   });
 
   test('no wake is planned for an account with nothing to send', async ({
@@ -300,11 +293,10 @@ test.describe('in the app', () => {
     const log = path.join(userDataDir, 'wake.log');
     const first = await launch();
     await first.app.close();
-    const file = path.join(userDataDir, 'state.json');
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const [account] = saved.accounts;
-    saved.usage = { [account.id]: { windowStartedAt: Date.now() - 3600e3 } };
-    fs.writeFileSync(file, JSON.stringify(saved));
+    editState(userDataDir, (saved) => {
+      const [account] = saved.accounts;
+      saved.usage = { [account.id]: { windowStartedAt: Date.now() - 3600e3 } };
+    });
 
     const { app, sidebar } = await launch({ env: { CENACLE_TEST_WAKE_LOG: log } });
     const panel = await openSettings(sidebar);
@@ -319,13 +311,12 @@ test.describe('in the app', () => {
     const log = path.join(userDataDir, 'wake.log');
     const first = await launch();
     await first.app.close();
-    const file = path.join(userDataDir, 'state.json');
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const [account] = saved.accounts;
-    account.autoGreeting = true;
     const startedAt = Date.now() - 3600e3;
-    saved.usage = { [account.id]: { windowStartedAt: startedAt } };
-    fs.writeFileSync(file, JSON.stringify(saved));
+    editState(userDataDir, (saved) => {
+      const [account] = saved.accounts;
+      account.autoGreeting = true;
+      saved.usage = { [account.id]: { windowStartedAt: startedAt } };
+    });
     const expected = pmsetDate(wholeSecond(openSession(startedAt).resetsAt + WAKE_AFTER_END_MS));
 
     const { app, sidebar } = await launch({ env: { CENACLE_TEST_WAKE_LOG: log } });
@@ -348,13 +339,12 @@ test.describe('in the app', () => {
     const log = path.join(userDataDir, 'wake.log');
     const first = await launch();
     await first.app.close();
-    const file = path.join(userDataDir, 'state.json');
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const [account] = saved.accounts;
-    account.autoGreeting = true;
     const startedAt = Date.now() - 3600e3;
-    saved.usage = { [account.id]: { windowStartedAt: startedAt } };
-    fs.writeFileSync(file, JSON.stringify(saved));
+    editState(userDataDir, (saved) => {
+      const [account] = saved.accounts;
+      account.autoGreeting = true;
+      saved.usage = { [account.id]: { windowStartedAt: startedAt } };
+    });
     const expected = pmsetDate(wholeSecond(openSession(startedAt).resetsAt + WAKE_AFTER_END_MS));
 
     const { app, sidebar } = await launch({ env: { CENACLE_TEST_WAKE_LOG: log } });

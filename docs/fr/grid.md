@@ -15,7 +15,7 @@ En mode **Grille**, chaque compte est une case avec son en-tête. Au départ ell
 - **Retirer** : le ✕ de l'en-tête retire le compte de la grille. Il reste dans la barre latérale (point creux, grisé, session conservée) et ne revient qu'en le glissant sur la grille : un clic dessus ne fait rien. La dernière case ne peut pas être retirée.
 - **Réinitialiser** : Affichage → Réinitialiser la grille remet tous les comptes comme au départ.
 - Un nouveau compte est ajouté à la grille s'il y a la place.
-- **Focus** : la case qui a le focus est entourée d'un cadre de la couleur de son compte, avec un en-tête teinté et un trait dessous (la barre de quota prend ce bord quand le compte en a une) ; le cadre glisse vers la case suivante quand le focus change. Avec une seule case, il n'y a pas de cadre.
+- **Focus** : la case qui a le focus est entourée d'un cadre de la couleur de son compte (plus foncé quand la couleur ne se détache pas assez des espaces entre les cases), avec un en-tête teinté, un ruban de cette couleur sur son bord haut et un nom en gras ; les en-têtes des autres cases s'effacent. La barre de quota, quand le compte en a une, longe le bord bas de l'en-tête. Le cadre glisse vers la case suivante quand le focus change. Avec une seule case, il n'y a pas de cadre.
 
 Les changements de disposition, et de focus, se font en douceur plutôt que d'un coup (sauf si le système demande de réduire les animations).
 

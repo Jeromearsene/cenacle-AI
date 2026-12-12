@@ -31,8 +31,14 @@ import { parseProviderIcons } from './provider-icons';
 import { DEFAULT_PROVIDER, isProviderId, providerOf } from './providers';
 
 export const MAX_NAME = 40;
+/** A color an account can have: `#rrggbb`. */
+export const isAccountColor = (v: unknown): v is string =>
+  typeof v === 'string' && COLOR_RE.test(v);
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
-const PALETTE = [
+/** The grey that used to be the eighth default color, and the color that took its place. */
+const FORMER_GREY = '#8d8d8d';
+const GREY_REPLACEMENT = '#a3b83f';
+export const PALETTE = [
   '#d97757',
   '#6a9bcc',
   '#788c5d',
@@ -40,7 +46,7 @@ const PALETTE = [
   '#d4a72c',
   '#4aa3a2',
   '#cc6b8e',
-  '#8d8d8d',
+  '#a3b83f',
 ];
 
 export function makeAccount(existing: Account[], providerId: string = DEFAULT_PROVIDER): Account {
@@ -94,7 +100,8 @@ function parseAccount(a: unknown): Account | null {
   return {
     id,
     name: name.slice(0, MAX_NAME),
-    color,
+    // before state.json was read this way, the palette ended with a grey that looked inactive
+    color: color.toLowerCase() === FORMER_GREY ? GREY_REPLACEMENT : color,
     // state v1 (Claude only): no "provider" field
     provider: isProviderId(provider) ? provider : DEFAULT_PROVIDER,
     // Only the shape is checked here: the site it must belong to is checked when it is reopened.

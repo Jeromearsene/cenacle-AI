@@ -1,18 +1,12 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { parseState } from '../src/main/state';
-import { addAccount, expect, test } from './fixtures';
+import { addAccount, expect, readState, test } from './fixtures';
 
 // The first account is a Claude one, the only service the app can write to by itself so far.
 const header = (sidebar: Page) => sidebar.locator('.cell-head').first();
 const row = (sidebar: Page, n = 0) => sidebar.locator('.account').nth(n);
 const savedRelaunch = (userDataDir: string) => {
   try {
-    const saved = parseState(
-      JSON.parse(fs.readFileSync(path.join(userDataDir, 'state.json'), 'utf8'))
-    );
-    return saved.accounts.map((a) => a.autoGreeting === true);
+    return readState(userDataDir).accounts.map((a) => a.autoGreeting === true);
   } catch {
     return [];
   }

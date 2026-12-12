@@ -150,12 +150,14 @@ export function Sidebar({
               session={state.sessions[acc.id]}
               now={now}
               locale={state.locale}
+              palette={state.palette}
               onStartRename={() => setRenamingId(acc.id)}
-              onCancelRename={() => setRenamingId(null)}
-              onRename={(name) => {
+              onCancelEdit={() => setRenamingId(null)}
+              onEdit={({ name, color }) => {
                 setRenamingId(null);
                 const clean = name.trim();
                 if (clean && clean !== acc.name) void api.renameAccount(acc.id, clean);
+                if (color !== acc.color) void api.setAccountColor(acc.id, color);
               }}
             />
           </Fragment>

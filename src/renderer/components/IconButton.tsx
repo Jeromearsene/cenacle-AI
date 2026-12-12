@@ -17,7 +17,7 @@ export function IconButton({ label, glyph, onClick, pressed, testId }: Props) {
       aria-label={label}
       aria-pressed={pressed}
       data-testid={testId}
-      class="icon grid size-[22px] cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-muted [-webkit-app-region:no-drag] hover:bg-active hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+      class="icon grid size-[22px] cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-[color:var(--icon-ink,var(--color-muted))] [-webkit-app-region:no-drag] hover:bg-active hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
       onClick={(e) => {
         e.stopPropagation();
         onClick();

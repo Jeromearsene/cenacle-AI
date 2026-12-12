@@ -1,6 +1,6 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { SIDEBAR_DEFAULT_W, SIDEBAR_MAX_W, SIDEBAR_MIN_W } from '../src/shared/sidebar';
-import { expect, test } from './fixtures';
+import { expect, test, visibleViewX } from './fixtures';
 
 const handleOf = (sidebar: Page) => sidebar.locator('.sidebar-handle');
 const asideWidth = async (sidebar: Page) =>
@@ -21,17 +21,6 @@ async function dragHandle(sidebar: Page, dx: number): Promise<void> {
   await sidebar.mouse.move(target, y, { steps: 12 });
   await sidebar.mouse.up();
 }
-
-// Native side: the service pages are separate views placed by the main process.
-const nativeViews = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) =>
-    (BrowserWindow.getAllWindows()[0]?.contentView.children ?? []).map((v) => ({
-      x: (v as unknown as { getBounds(): Electron.Rectangle }).getBounds().x,
-      visible: (v as unknown as { getVisible(): boolean }).getVisible(),
-    }))
-  );
-const visibleViewX = async (app: ElectronApplication) =>
-  (await nativeViews(app)).filter((v) => v.visible).map((v) => v.x);
 
 test('dragging the handle widens or narrows the sidebar, and moves the service page with it', async ({
   launch,

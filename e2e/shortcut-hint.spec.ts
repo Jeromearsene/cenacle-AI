@@ -1,6 +1,6 @@
 import { createShortcutHint, shortcutModifierFor } from '../src/main/shortcut-hint';
 import { accountShortcutLabel, MAX_ACCOUNT_SHORTCUTS } from '../src/shared/shortcuts';
-import { expect, test, waitForServices } from './fixtures';
+import { addAccount, expect, test, waitForServices } from './fixtures';
 
 const key = (type: 'keyDown' | 'keyUp', k: string, isAutoRepeat = false) => ({
   type,
@@ -94,9 +94,7 @@ test.describe('shortcut numbers (⌘ / Ctrl held)', () => {
     service,
   }) => {
     const { app, sidebar } = await launch();
-    await sidebar.getByRole('button', { name: '+ Add account' }).click();
-    await sidebar.getByRole('menuitem', { name: 'ChatGPT' }).click();
-    await sidebar.locator('input.rename').press('Enter');
+    await addAccount(sidebar, 'ChatGPT');
     await expect(sidebar.locator('#accounts .account')).toHaveCount(2);
 
     const modifier = shortcutModifierFor(process.platform);

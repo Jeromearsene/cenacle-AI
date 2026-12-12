@@ -15,7 +15,7 @@ In **Grid** mode every account is a cell with its own header. At first they sit 
 - **Remove**: ✕ in a cell header takes the account out of the grid. It stays in the sidebar (hollow dot, dimmed, session kept) and only comes back when you drag it onto the grid: clicking it does nothing. The last cell cannot be removed.
 - **Reset**: View → Reset the grid puts every account back as at the start.
 - A new account is added to the grid when there is room for it.
-- **Focus**: the cell that has the focus is framed in the color of its account, with a tinted header and a line under it (the usage bar takes that edge instead when the account has one); the frame slides to the next cell when the focus changes. With a single cell there is no frame.
+- **Focus**: the cell that has the focus is framed in the color of its account (darker where the color would not stand out from the gaps between cells), with a tinted header, a ribbon of that color along its top edge and a bold name; the headers of the other cells step back. The usage bar, when the account has one, runs along the bottom edge of the header. The frame slides to the next cell when the focus changes. With a single cell there is no frame.
 
 Changes of layout, and of focus, glide instead of jumping (unless the system asks for reduced motion).
 

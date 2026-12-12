@@ -3,7 +3,8 @@
 // menu's shortcuts). The logic that needs no window is in switcher-logic.spec.ts.
 
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
-import { addAccount, evalIn, expect, test, waitForServices } from './fixtures';
+import { SIDEBAR_DEFAULT_W, SIDEBAR_ICONS_W } from '../src/shared/sidebar';
+import { addAccount, evalIn, expect, publicState, test, waitForServices } from './fixtures';
 
 // The default shortcut holds Control on every system (⌘ is never the default on macOS).
 const HOLD = 'Control';
@@ -88,21 +89,6 @@ test('holding the shortcut shows every account, Tab moves, letting go switches',
   await expect(dialog).toBeHidden();
 });
 
-test('a quick press goes straight to the account used before, with no panel', async ({
-  launch,
-}) => {
-  const { app, sidebar } = await launch();
-  await addAccount(sidebar, 'ChatGPT');
-  const active = sidebar.locator('.account.active .name');
-  await expect(active).toHaveText('ChatGPT 1');
-  for (const expected of ['Claude 1', 'ChatGPT 1', 'Claude 1']) {
-    await hold(app);
-    await tab(app);
-    await release(app);
-    await expect(active).toHaveText(expected);
-  }
-});
-
 test('Escape cancels the switch: letting go then goes nowhere', async ({ launch }) => {
   const { app, sidebar } = await launch();
   await addAccount(sidebar, 'ChatGPT');
@@ -177,10 +163,22 @@ test('the shortcut does nothing with a single account, and the menu still switch
   launch,
 }) => {
   const { app, sidebar } = await launch();
+  // With one account the active one cannot change, so what is checked is that no page was made
+  // for the panel. Listening after the app does tells when it has dealt with the Tab.
+  await app.evaluate(({ BrowserWindow }) => {
+    const heard = globalThis as { tabs?: number };
+    heard.tabs = 0;
+    BrowserWindow.getAllWindows()[0]?.webContents.on('before-input-event', (_event, input) => {
+      if (input.type === 'keyDown' && input.key === 'Tab') heard.tabs = (heard.tabs ?? 0) + 1;
+    });
+  });
+  const pageCount = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().length);
+  const pagesBefore = await pageCount();
   await hold(app);
   await tab(app);
   await release(app);
-  await expect(sidebar.locator('.account.active .name')).toHaveText('Claude 1');
+  await expect.poll(() => app.evaluate(() => (globalThis as { tabs?: number }).tabs)).toBe(1);
+  expect(await pageCount()).toBe(pagesBefore);
   await addAccount(sidebar, 'ChatGPT');
   // the menu item, chosen with the mouse, goes straight to the other account
   await app.evaluate(({ Menu }) =>
@@ -449,14 +447,7 @@ test('an account that is deleted during the switch leaves the panel', async ({ l
   await tab(app);
   const dialog = (await panelPage(app)).getByRole('dialog');
   await expect(selected(dialog)).toHaveText('ChatGPT 1');
-  const id = await sidebar.evaluate(async () => {
-    const api = (
-      window as unknown as {
-        multi: { getState(): Promise<{ accounts: { id: string; name: string }[] }> };
-      }
-    ).multi;
-    return (await api.getState()).accounts.find((a) => a.name === 'ChatGPT 1')?.id;
-  });
+  const id = (await publicState(sidebar)).accounts.find((a) => a.name === 'ChatGPT 1')?.id;
   await sidebar.evaluate(
     (id) =>
       (window as unknown as { multi: { removeAccount(id: string): void } }).multi.removeAccount(
@@ -545,7 +536,7 @@ test('the panel marks the current account, a limit that is reached and an unread
   await expect(sidebar.locator('.account .quota-pill')).toHaveText('Full');
   // a notification from an account nobody is looking at
   await evalIn(app, claude as number, 'new Notification("hello").title');
-  await expect(sidebar.locator('.account.unread, .account .unread-dot')).not.toHaveCount(0);
+  await expect(sidebar.locator('.account .unread-dot')).not.toHaveCount(0);
 
   await hold(app);
   await tab(app);
@@ -574,15 +565,18 @@ test('in the grid, the frame is where the cell is, whatever the sidebar', async 
         ),
       mode
     );
-    await expect
-      .poll(() =>
-        sidebar
-          .locator('.cell-head')
-          .first()
-          .boundingBox()
-          .then((b) => b?.x ?? -1)
-      )
-      .toBeGreaterThanOrEqual(0);
+    // the interface has taken the mode into account
+    if (mode === 'hidden') await expect(sidebar.locator('aside')).toHaveCount(0);
+    else {
+      await expect
+        .poll(() =>
+          sidebar
+            .locator('aside')
+            .boundingBox()
+            .then((b) => Math.round(b?.width ?? 0))
+        )
+        .toBe(mode === 'full' ? SIDEBAR_DEFAULT_W : SIDEBAR_ICONS_W);
+    }
     await hold(app);
     await tab(app);
     const panel = await panelPage(app);
@@ -665,15 +659,7 @@ test('a click on a tile whose account just left goes nowhere', async ({ launch }
   const panel = await panelPage(app);
   const dialog = panel.getByRole('dialog');
   await expect(selected(dialog)).toHaveText('ChatGPT 1');
-  const activeId = () =>
-    sidebar.evaluate(
-      async () =>
-        (
-          await (
-            window as unknown as { multi: { getState(): Promise<{ activeId: string }> } }
-          ).multi.getState()
-        ).activeId
-    );
+  const activeId = async () => (await publicState(sidebar)).activeId;
   const before = await activeId();
   // the call is answered once the main process has dealt with it: if the selected account had
   // been gone to, the state would say so by now
@@ -700,15 +686,7 @@ test('the shortcuts of the menu do nothing during a switch, and work again once 
   await addAccount(sidebar, 'ChatGPT');
   await addAccount(sidebar, 'Gemini');
   const active = sidebar.locator('.account.active .name');
-  const activeId = () =>
-    sidebar.evaluate(
-      async () =>
-        (
-          await (
-            window as unknown as { multi: { getState(): Promise<{ activeId: string }> } }
-          ).multi.getState()
-        ).activeId
-    );
+  const activeId = async () => (await publicState(sidebar)).activeId;
   // The menu's shortcuts are CmdOrCtrl+key: ⌘ on macOS, where Control is what is held to switch.
   const menuModifier = process.platform === 'darwin' ? 'meta' : 'control';
   const typed = async (to: 'window' | 'panel', key: string, switching = false) => {

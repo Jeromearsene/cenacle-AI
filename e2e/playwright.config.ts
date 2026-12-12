@@ -13,8 +13,8 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   outputDir: '../test-results',
   workers: 1, // a single Electron app at a time
-  // Every test is its own group, so `--shard` splits the suite per test and not per file
-  // (grid.spec.ts alone launches the app 21 times). Every test launches its own app, with its
+  // Every test is its own group, so `--shard` splits the suite per test and not per file (some
+  // files launch the app far more often than others). Every test launches its own app, with its
   // own data folder and its own fake service, so none depends on another; with a single worker
   // this changes nothing about how the tests run.
   fullyParallel: true,

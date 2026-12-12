@@ -3,24 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- seo:start -->
     <title>Cénacle: all your AI assistants in a single window</title>
-    <meta
-      name="description"
-      content="Use several Claude, ChatGPT, Gemini and Perplexity accounts in a single window, each with its own isolated session. Free, unofficial, for macOS, Windows and Linux."
-    />
-    <link rel="canonical" href="https://jeromearsene.github.io/cenacle-AI/" />
-    <link rel="icon" type="image/png" href="assets/icon.png" />
-    <link rel="apple-touch-icon" href="assets/icon.png" />
+    <!-- seo:end -->
     <meta name="color-scheme" content="light dark" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Cénacle" />
-    <meta
-      property="og:description"
-      content="All your AI assistants, side by side, in a single window."
-    />
-    <meta property="og:url" content="https://jeromearsene.github.io/cenacle-AI/" />
-    <meta property="og:image" content="https://jeromearsene.github.io/cenacle-AI/assets/grid.png" />
-    <meta name="twitter:card" content="summary_large_image" />
     <script>
       // Sets the theme before the first paint, to avoid a flash. main.js takes over afterwards.
       (() => {
@@ -50,163 +36,249 @@
           ></span>
           Cénacle
         </a>
-        <div class="header-tools">
-          <nav class="nav" aria-label="Main navigation" data-i18n-label="navLabel">
-            <a href="#fonctionnalites" data-i18n="navFeatures">Features</a>
-            <a href="#confidentialite" data-i18n="navPrivacy">Privacy</a>
-            <a href="#telecharger" data-i18n="navDownload">Download</a>
-            <a href="#soutenir" data-i18n="navSupport">Support</a>
-            <a href="https://github.com/Jeromearsene/cenacle-AI">GitHub</a>
-          </nav>
-          <div class="toggles">
-            <fieldset class="segmented">
-              <legend class="sr-only" data-i18n="langLabel">Language</legend>
-              <button type="button" data-lang-set="fr" aria-pressed="false">FR</button>
-              <button type="button" data-lang-set="en" aria-pressed="false">EN</button>
-            </fieldset>
-            <fieldset class="segmented">
-              <legend class="sr-only" data-i18n="themeLabel">Theme</legend>
-              <button type="button" data-theme-set="auto" aria-pressed="true">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="2" y="4" width="20" height="13" rx="2" />
-                  <path d="M8 21h8M12 17v4" />
-                </svg>
-                <span data-i18n="themeAuto">Auto</span>
-              </button>
-              <button type="button" data-theme-set="light" aria-pressed="false">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="12" r="4" />
-                  <path
-                    d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
-                  />
-                </svg>
-                <span data-i18n="themeLight">Light</span>
-              </button>
-              <button type="button" data-theme-set="dark" aria-pressed="false">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-                </svg>
-                <span data-i18n="themeDark">Dark</span>
-              </button>
-            </fieldset>
-          </div>
+        <nav class="nav" aria-label="Main navigation" data-i18n-label="navLabel">
+          <a href="#fonctionnalites" data-i18n="navFeatures">Features</a>
+          <a href="#confidentialite" data-i18n="navPrivacy">Privacy</a>
+          <a href="#telecharger" data-i18n="navDownload">Download</a>
+          <a href="#faq" data-i18n="navFaq">FAQ</a>
+        </nav>
+        <div class="tools">
+          <a
+            class="stars"
+            href="https://github.com/Jeromearsene/cenacle-AI"
+            data-stars-link
+            aria-label="GitHub repository"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true" class="gh">
+              <path
+                fill="currentColor"
+                stroke="none"
+                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+              />
+            </svg>
+            <span data-stars-text>GitHub</span>
+          </a>
+          <fieldset class="seg" id="lang-switch" aria-label="Language" data-i18n-label="langLabel">
+            <a href="./" lang="en" hreflang="en" data-lang="en" title="English">EN</a>
+            <a href="fr/" lang="fr" hreflang="fr" data-lang="fr" title="Français">FR</a>
+          </fieldset>
+          <fieldset class="seg" id="theme-switch" aria-label="Theme" data-i18n-label="themeLabel">
+            <button type="button" data-theme-mode="auto" aria-pressed="true" aria-label="Automatic" data-i18n-label="themeAuto">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="13" rx="2" />
+                <path d="M8 21h8M12 17v4" />
+              </svg>
+            </button>
+            <button type="button" data-theme-mode="light" aria-pressed="false" aria-label="Light" data-i18n-label="themeLight">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path
+                  d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+                />
+              </svg>
+            </button>
+            <button type="button" data-theme-mode="dark" aria-pressed="false" aria-label="Dark" data-i18n-label="themeDark">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+              </svg>
+            </button>
+          </fieldset>
         </div>
       </header>
 
       <main id="main">
         <section class="hero" id="top">
-          <p class="eyebrow" data-i18n="eyebrow">
-            macOS · Windows · Linux · Unofficial project
-          </p>
+          <p class="badge-line" data-i18n="badge">Free · No telemetry · Unofficial project</p>
           <h1>
             <span data-i18n="h1a">Several AI accounts.</span>
             <span data-i18n="h1b">One single window.</span>
           </h1>
           <p class="lead" data-i18n="lead">
-            Claude, ChatGPT, Gemini, Perplexity: every account keeps its own isolated session.
-            Switch between them with a shortcut, or show them all in a grid.
+            Every account keeps its own isolated session. Switch between them with a shortcut, or
+            show them all in a grid.
           </p>
           <div class="hero-actions">
             <a
-              class="btn btn-primary"
+              class="btn-hero"
               id="hero-download"
               href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"
             >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>
               <span id="hero-label" data-i18n="dlGeneric">Download Cénacle</span>
-              <small id="hero-hint" data-i18n="hintGeneric"
-                >Desktop app for macOS, Windows and Linux</small
-              >
             </a>
-            <a class="btn btn-outline" href="#telecharger" data-i18n="otherSystems"
-              >Other systems</a
-            >
+            <p class="hero-meta">
+              <span id="hero-meta" data-i18n="metaGeneric">macOS, Windows and Linux</span>
+              <span id="hero-version" hidden></span>
+              ·
+              <a id="hero-other" href="#telecharger" data-i18n="otherGeneric">All downloads</a>
+            </p>
+            <p class="hero-copied" id="hero-copied" role="status" hidden data-i18n="linkCopied">
+              Link copied
+            </p>
           </div>
-          <p class="note">
-            <span data-i18n="heroNote">Free · No API, only the public websites</span>
-            <span id="version" hidden></span>
-          </p>
-          <p class="note" id="mac-intel" hidden>
-            <a id="mac-intel-link" href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"
-              ><span data-i18n="macIntel">On an Intel Mac?</span></a
-            >
-          </p>
-        </section>
 
-        <section class="preview" aria-label="Preview">
-          <figure class="window">
-            <img
-              data-shot="grid"
-              src="assets/grid.png"
-              width="1279"
-              height="799"
-              alt="Cénacle with three accounts side by side in grid mode (demo conversations)"
-              data-i18n-alt="previewAlt"
-            />
+          <ul class="providers" aria-label="Supported services" data-i18n-label="providersLabel">
+            <li class="providers-intro" data-i18n="providersWith">Works with</li>
+            <li><i class="dot c1"></i>Claude</li>
+            <li><i class="dot c3"></i>ChatGPT</li>
+            <li><i class="dot c2"></i>Gemini</li>
+            <li><i class="dot c4"></i>Perplexity</li>
+            <li class="providers-intro" data-i18n="providersMore">and yours</li>
+          </ul>
+
+          <figure class="hero-shot">
+            <div class="window">
+              <picture>
+                <source
+                  data-shot-dark
+                  media="(prefers-color-scheme: dark)"
+                  srcset="assets/grid-dark-1280.webp 1280w, assets/grid-dark.webp 2560w"
+                  sizes="(min-width: 1000px) 1100px, 100vw"
+                />
+                <img
+                  src="assets/grid.webp"
+                  srcset="assets/grid-1280.webp 1280w, assets/grid.webp 2560w"
+                  sizes="(min-width: 1000px) 1100px, 100vw"
+                  width="2560"
+                  height="1600"
+                  fetchpriority="high"
+                  alt="Cénacle with three accounts side by side in grid mode: Claude, ChatGPT and Gemini"
+                  data-i18n-alt="previewAlt"
+                />
+              </picture>
+              <span class="pin" style="left: 22%; top: 25%" aria-hidden="true">1</span>
+              <span class="pin" style="left: 47.3%; top: 7%" aria-hidden="true">2</span>
+              <span class="pin" style="left: 76.3%; top: 7%" aria-hidden="true">3</span>
+            </div>
+            <figcaption class="legend">
+              <p>
+                <b>1</b
+                ><span data-i18n="pin1"
+                  >One account = one isolated session: nothing is shared between them</span
+                >
+              </p>
+              <p>
+                <b>2</b
+                ><span data-i18n="pin2">Drag and drop an account to move it or swap two cells</span>
+              </p>
+              <p>
+                <b>3</b
+                ><span data-i18n="pin3">All your services side by side, each with its own color</span>
+              </p>
+            </figcaption>
           </figure>
         </section>
 
-        <section class="providers" aria-label="Supported services" data-i18n-label="providersLabel">
-          <p class="providers-count">
-            <strong>4</strong>
-            <span data-i18n="providersCount">supported services</span>
-          </p>
-          <ul class="providers-list">
-            <li>Claude</li>
-            <li>ChatGPT</li>
-            <li>Gemini</li>
-            <li>Perplexity</li>
-            <li class="more" data-i18n="providersMore">+ yours, with a single entry</li>
-          </ul>
-        </section>
-
-        <section class="block" id="captures">
-          <h2 data-i18n="imagesTitle">Screenshots</h2>
-          <div class="shots">
-            <figure>
+        <section class="block" id="captures" aria-labelledby="shots-title">
+          <h2 id="shots-title" data-i18n="shotsTitle">All your accounts at a glance</h2>
+          <div class="carousel" id="carousel">
+            <div class="carousel-side">
+              <div
+                class="tabs"
+                role="tablist"
+                aria-label="Cénacle previews"
+                data-i18n-label="shotsTabs"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-0"
+                  aria-controls="shots-panel"
+                  aria-selected="true"
+                >
+                  <span class="tab-title" data-i18n="shot1t">Arrange them in a grid</span>
+                  <span class="tab-desc" data-i18n="shot1d"
+                    >Drag and drop accounts to build rows and columns. The layout is kept between
+                    launches.</span
+                  >
+                  <span class="tab-bar" aria-hidden="true"><span></span></span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-1"
+                  aria-controls="shots-panel"
+                  aria-selected="false"
+                  tabindex="-1"
+                >
+                  <span class="tab-title" data-i18n="shot2t">Know when a Claude account is back</span>
+                  <span class="tab-desc" data-i18n="shot2d"
+                    >When Claude shows a limit, the account gets a pill, its return time and an
+                    hourglass bar. A notification tells you.</span
+                  >
+                  <span class="tab-bar" aria-hidden="true"><span></span></span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-2"
+                  aria-controls="shots-panel"
+                  aria-selected="false"
+                  tabindex="-1"
+                >
+                  <span class="tab-title" data-i18n="shot3t">Jump from one to the other</span>
+                  <span class="tab-desc" data-i18n="shot3d"
+                    >One shortcut per account (⌘1 to ⌘9), or every account at once in the
+                    grid.</span
+                  >
+                  <span class="tab-bar" aria-hidden="true"><span></span></span>
+                </button>
+              </div>
+              <div class="carousel-controls">
+                <button
+                  type="button"
+                  class="ghost"
+                  id="carousel-toggle"
+                  aria-label="Pause the automatic slideshow"
+                >
+                  <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8 5v14M16 5v14" />
+                  </svg>
+                  <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 4l13 8-13 8z" />
+                  </svg>
+                  <span id="carousel-toggle-label" data-i18n="pause">Pause</span>
+                </button>
+                <span class="carousel-hint" data-i18n="shotsHint"
+                  >Automatic slideshow, paused on hover. Off if you reduce motion.</span
+                >
+              </div>
+            </div>
+            <figure class="carousel-view" id="shots-panel" role="tabpanel" aria-labelledby="tab-0">
               <img
-                data-shot="grid-drag"
-                src="assets/grid-drag.png"
-                width="1279"
-                height="799"
+                id="carousel-img"
+                src="assets/grid-drag.webp"
+                srcset="assets/grid-drag-1280.webp 1280w, assets/grid-drag.webp 2560w"
+                sizes="(min-width: 1000px) 900px, 100vw"
+                width="2560"
+                height="1600"
                 loading="lazy"
-                alt="Dragging an account over a cell: the cell is highlighted and offers to swap"
-                data-i18n-alt="shot1Alt"
+                alt="Cénacle while an account is dragged: the target cell is highlighted and offers to swap the two"
               />
-              <figcaption data-i18n="cap1">Arrange your accounts: drag, swap, resize.</figcaption>
-            </figure>
-            <figure>
-              <img
-                data-shot="quota"
-                src="assets/quota.png"
-                width="1279"
-                height="799"
-                loading="lazy"
-                alt="A Claude account at its limit: &quot;Full&quot; pill, return time and hourglass bar in the sidebar and in the cell header"
-                data-i18n-alt="shot2Alt"
-              />
-              <figcaption data-i18n="cap2">Know when an account is usable again.</figcaption>
-            </figure>
-            <figure>
-              <img
-                data-shot="grid-other-theme"
-                src="assets/grid-dark.png"
-                width="1279"
-                height="799"
-                loading="lazy"
-                alt="Cénacle in its other theme, with three accounts side by side"
-                data-i18n-alt="shot3Alt"
-              />
-              <figcaption data-i18n="cap3">Light, dark or system theme.</figcaption>
+              <div
+                class="lens"
+                id="carousel-lens"
+                role="img"
+                hidden
+                aria-label="Zoom on the sidebar: Claude account, “Full” pill, return time, time left and hourglass bar"
+                data-i18n-label="shot2lens"
+              ></div>
+              <button type="button" class="enlarge" id="enlarge">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
+                <span data-i18n="enlarge">Enlarge</span>
+              </button>
             </figure>
           </div>
         </section>
 
-        <section class="block" id="fonctionnalites">
+        <section class="block" id="fonctionnalites" aria-labelledby="features-title">
           <div class="section-head">
-            <h2 data-i18n="featuresTitle">Built to juggle several accounts</h2>
+            <h2 id="features-title" data-i18n="featuresTitle">Built to juggle several accounts</h2>
             <p data-i18n="featuresIntro">
-              Everything you need to work with several assistants, with no tabs or browser
-              profiles to manage. Illustrations are simplified.
+              Everything you need to work with several assistants, with no tabs or browser profiles
+              to manage.
             </p>
           </div>
           <div class="features">
@@ -215,14 +287,14 @@
                 ><svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3z" /></svg
               ></span>
-              <h3 data-i18n="f1t">Isolated sessions</h3>
+              <h3 data-i18n="f1t">Each account has its own session</h3>
               <p data-i18n="f1">
-                Each account has its own cookies and local storage. Two accounts on the same
-                service never see each other, and sessions are kept between launches.
+                Separate cookies and local storage: two accounts of the same service never see each
+                other, and sessions are kept between launches.
               </p>
               <div class="ill ill-sessions" aria-hidden="true">
                 <div class="mini">
-                  <b><i class="dot c1"></i>Perso</b>
+                  <b><i class="dot c1"></i><span data-i18n="ill1a">Personal · Claude</span></b>
                   <i class="line w90"></i>
                   <i class="line w65"></i>
                   <small data-i18n="ill1">Cookies · storage</small>
@@ -232,7 +304,7 @@
                   <path d="M8 11V7a4 4 0 0 1 8 0v4" />
                 </svg>
                 <div class="mini">
-                  <b><i class="dot c2"></i>Work</b>
+                  <b><i class="dot c2"></i><span data-i18n="ill1b">Work · Claude</span></b>
                   <i class="line w75"></i>
                   <i class="line w55"></i>
                   <small data-i18n="ill1">Cookies · storage</small>
@@ -243,19 +315,29 @@
             <article class="card">
               <span class="icon"
                 ><svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 2l9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5" /></svg
+                  <circle cx="12" cy="13" r="8" />
+                  <path d="M12 9v4l2.5 2M9 2h6" /></svg
               ></span>
-              <h3 data-i18n="f2t" data-n="4">4 supported services</h3>
+              <h3 data-i18n="f2t">Know when a Claude account is back</h3>
               <p data-i18n="f2">
-                Claude, ChatGPT, Gemini and Perplexity today. Another service is a single entry in
-                the code.
+                When Claude shows a limit, the account gets a pill, its return time and an
+                hourglass bar. A notification tells you.
               </p>
-              <div class="ill ill-services" aria-hidden="true">
-                <span class="pill"><i class="dot c1"></i>Claude</span>
-                <span class="pill"><i class="dot c3"></i>ChatGPT</span>
-                <span class="pill"><i class="dot c2"></i>Gemini</span>
-                <span class="pill"><i class="dot c4"></i>Perplexity</span>
-                <span class="pill pill-add">+ <span data-i18n="ill2">your service</span></span>
+              <div class="ill ill-limit" aria-hidden="true">
+                <div class="row">
+                  <i class="dot c1"></i><span data-i18n="ill3a">Personal</span>
+                  <em class="badge"
+                    ><svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M12 7v5l3 2" /></svg
+                    ><span data-i18n="ill2pill">Full · 6:00 AM</span></em
+                  >
+                </div>
+                <div class="panel">
+                  <b data-i18n="ill2a">Limit reached</b>
+                  <i class="bar"></i>
+                  <small data-i18n="ill2b">Back at 6:00 AM</small>
+                </div>
               </div>
             </article>
 
@@ -269,16 +351,16 @@
               <h3 data-i18n="f3t">A grid you arrange yourself</h3>
               <p data-i18n="f3">
                 Drag and drop accounts to build rows and columns, swap them, resize them. The
-                layout is kept between launches, and hidden accounts keep running.
+                layout is kept.
               </p>
               <div class="ill ill-grid" aria-hidden="true">
                 <div class="cell tall t1">
-                  <b><i class="dot c1"></i>Perso</b>
+                  <b><i class="dot c1"></i><span data-i18n="ill3a">Personal</span></b>
                   <i class="line w85"></i>
                   <i class="line w60"></i>
                 </div>
                 <div class="cell t2">
-                  <b><i class="dot c2"></i>Work</b>
+                  <b><i class="dot c2"></i><span data-i18n="ill3b">Work</span></b>
                   <i class="line w70"></i>
                 </div>
                 <div class="cell t3">
@@ -291,315 +373,477 @@
             <article class="card">
               <span class="icon"
                 ><svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="13" r="8" />
-                  <path d="M12 9v4l2.5 2M9 2h6" /></svg
-              ></span>
-              <h3 data-i18n="f4t">Limits detected, reset time shown</h3>
-              <p data-i18n="f4">
-                When Claude says you are close to your limit, the account shows a pill, the time it
-                comes back and an hourglass bar. A notification tells you when it is usable again.
-              </p>
-              <div class="ill ill-limit" aria-hidden="true">
-                <div class="row">
-                  <i class="dot c1"></i><span>Perso</span>
-                  <em class="badge"
-                    ><svg viewBox="0 0 24 24" aria-hidden="true">
-                      <circle cx="12" cy="12" r="9" />
-                      <path d="M12 7v5l3 2" /></svg
-                    ><span data-i18n="ill4pill">6:00 AM</span></em
-                  >
-                </div>
-                <div class="panel">
-                  <b data-i18n="ill4a">Limit reached</b>
-                  <i class="bar"></i>
-                  <small data-i18n="ill4b">Back at 6:00 AM</small>
-                </div>
-              </div>
-            </article>
-
-            <article class="card">
-              <span class="icon"
-                ><svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M3 5h18l-7 8v6l-4 2v-8L3 5z" /></svg
-              ></span>
-              <h3 data-i18n="f5t">Groups and filters by service</h3>
-              <p data-i18n="f5">
-                Group your accounts under their service and filter the sidebar to see one service
-                at a time.
-              </p>
-              <div class="ill ill-groups" aria-hidden="true">
-                <div class="chips">
-                  <span class="chip on" data-i18n="ill5all">All</span>
-                  <span class="chip">Claude</span>
-                  <span class="chip">ChatGPT</span>
-                </div>
-                <small class="group-title">CLAUDE · 2</small>
-                <span class="entry"><i class="dot c1"></i>Perso</span>
-                <span class="entry"><i class="dot c2"></i>Work</span>
-                <small class="group-title">CHATGPT · 1</small>
-              </div>
-            </article>
-
-            <article class="card">
-              <span class="icon"
-                ><svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg
-              ></span>
-              <h3 data-i18n="f6t">Resource usage per account</h3>
-              <p data-i18n="f6">
-                The Development menu shows the memory and CPU taken by each account, refreshed
-                every 2 seconds.
-              </p>
-              <div class="ill ill-usage" aria-hidden="true">
-                <div class="usage-row">
-                  <span>Perso</span><span class="track"><i class="bar c1 w78"></i></span
-                  ><small>412 <span data-i18n="ill6mem">MB</span> · 3 %</small>
-                </div>
-                <div class="usage-row">
-                  <span>Work</span><span class="track"><i class="bar c2 w52"></i></span
-                  ><small>278 <span data-i18n="ill6mem">MB</span> · 1 %</small>
-                </div>
-                <div class="usage-row">
-                  <span>ChatGPT 1</span><span class="track"><i class="bar c3 w30"></i></span
-                  ><small>164 <span data-i18n="ill6mem">MB</span> · 0 %</small>
-                </div>
-              </div>
-            </article>
-
-            <article class="card">
-              <span class="icon"
-                ><svg viewBox="0 0 24 24" aria-hidden="true">
                   <path
                     d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"
                   /></svg
               ></span>
-              <h3 data-i18n="f7t">Keyboard shortcuts</h3>
-              <p data-i18n="f7">
-                ⌘1 to ⌘9 (Ctrl+1 to 9 elsewhere) to switch accounts, Ctrl+Tab to cycle. Hold the
-                key and the numbers appear.
+              <h3 data-i18n="f4t">Always on the right account</h3>
+              <p data-i18n="f4">
+                ⌘1 to ⌘9 (Ctrl+1 to 9 elsewhere) to switch accounts, Ctrl+Tab to cycle.
+                Notifications carry the account name and color; a click brings the app back on the
+                right one.
               </p>
-              <div class="ill ill-keys" aria-hidden="true">
-                <span class="entry on"><i class="dot c1"></i>Perso<kbd>⌘1</kbd></span>
-                <span class="entry"><i class="dot c2"></i>Work<kbd>⌘2</kbd></span>
-                <span class="entry"><i class="dot c3"></i>ChatGPT 1<kbd>⌘3</kbd></span>
-              </div>
-            </article>
-
-            <article class="card">
-              <span class="icon"
-                ><svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg
-              ></span>
-              <h3 data-i18n="f8t">Recognizable notifications</h3>
-              <p data-i18n="f8">
-                The title carries the account name and the icon its color. A click brings the app
-                forward on the right account.
-              </p>
-              <div class="ill ill-notifs" aria-hidden="true">
-                <div class="toast">
-                  <i class="avatar c1"></i>
-                  <span><b data-i18n="ill8a">Perso · Reply ready</b><small>Claude</small></span>
+              <div class="ill ill-keys-notifs" aria-hidden="true">
+                <div class="keys">
+                  <span class="entry on"
+                    ><i class="dot c1"></i><span data-i18n="ill3a">Personal</span
+                    ><kbd>⌘1</kbd></span
+                  >
+                  <span class="entry"
+                    ><i class="dot c2"></i><span data-i18n="ill3b">Work</span><kbd>⌘2</kbd></span
+                  >
+                  <span class="entry"><i class="dot c3"></i>ChatGPT 1<kbd>⌘3</kbd></span>
                 </div>
-                <div class="toast">
-                  <i class="avatar c2"></i>
-                  <span><b data-i18n="ill8b">Work · Reply ready</b><small>Claude</small></span>
+                <div class="toasts">
+                  <div class="toast">
+                    <i class="avatar c1"></i>
+                    <span
+                      ><b data-i18n="ill4a">Personal · Reply ready</b><small>Claude</small></span
+                    >
+                  </div>
+                  <div class="toast">
+                    <i class="avatar c2"></i>
+                    <span><b data-i18n="ill4b">Work · Reply ready</b><small>Claude</small></span>
+                  </div>
                 </div>
               </div>
             </article>
+          </div>
 
-            <article class="card">
-              <span class="icon"
-                ><svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
-                  <circle cx="15" cy="7" r="2" />
-                  <circle cx="9" cy="17" r="2" /></svg
-              ></span>
-              <h3 data-i18n="f9t">Limited permissions</h3>
-              <p data-i18n="f9">
-                Notifications, copy and paste, full screen and the microphone for voice mode.
-                Camera, screen capture and location are refused.
+          <h3 class="also-title" data-i18n="alsoTitle">And also</h3>
+          <div class="also">
+            <div class="also-item">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2l9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5" />
+              </svg>
+              <h4 data-i18n="a1t">4 services, and yours</h4>
+              <p data-i18n="a1">
+                Claude, ChatGPT, Gemini, Perplexity. Another service is a single entry in the code.
               </p>
-              <div class="ill ill-perms" aria-hidden="true">
-                <span class="perm"
-                  ><span data-i18n="ill9a">Microphone</span
-                  ><em class="ok">✓ <span data-i18n="allowed">Allowed</span></em></span
-                >
-                <span class="perm"
-                  ><span data-i18n="ill9b">Notifications</span
-                  ><em class="ok">✓ <span data-i18n="allowed">Allowed</span></em></span
-                >
-                <span class="perm"
-                  ><span data-i18n="ill9c">Camera</span
-                  ><em class="no">✕ <span data-i18n="denied">Denied</span></em></span
-                >
-                <span class="perm"
-                  ><span data-i18n="ill9d">Location</span
-                  ><em class="no">✕ <span data-i18n="denied">Denied</span></em></span
-                >
-              </div>
-            </article>
+            </div>
+            <div class="also-item">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5z" /></svg>
+              <h4 data-i18n="a2t">Groups and filters</h4>
+              <p data-i18n="a2">
+                Group accounts under their service and filter the sidebar to see just one.
+              </p>
+            </div>
+            <div class="also-item">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+                <circle cx="15" cy="7" r="2" />
+                <circle cx="9" cy="17" r="2" />
+              </svg>
+              <h4 data-i18n="a3t">Limited permissions</h4>
+              <p data-i18n="a3">
+                Notifications, copy and paste, full screen and the microphone. Camera, screen
+                capture and location are refused.
+              </p>
+            </div>
+            <div class="also-item">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+              <h4 data-i18n="a4t">Usage per account</h4>
+              <p data-i18n="a4">
+                The Development menu shows the memory and CPU of each account, refreshed every 2
+                seconds.
+              </p>
+            </div>
           </div>
         </section>
 
-        <section class="block" id="confidentialite">
-          <div class="section-head">
-            <h2 data-i18n="privacyTitle">No telemetry. Your conversations stay yours.</h2>
-            <p data-i18n="privacyIntro">
-              Cénacle has no server of its own and does not collect or send your conversations to us.
-              You connect directly to the services you choose.
+        <section class="block privacy" id="confidentialite" aria-labelledby="privacy-title">
+          <div class="privacy-box">
+            <p class="eyebrow" data-i18n="privacyEyebrow">Privacy</p>
+            <h2 id="privacy-title" data-i18n="privacyTitle">
+              Your conversations never go through us
+            </h2>
+            <div class="flow" aria-hidden="true">
+              <div class="flow-node">
+                <span class="logo-dots"
+                  ><i class="dot c1"></i><i class="dot c2"></i><i class="dot c3"></i
+                ></span>
+                <b>Cénacle</b>
+                <small data-i18n="privacyOnComputer">on your computer</small>
+              </div>
+              <div class="flow-link">
+                <small data-i18n="privacyDirect">Direct</small>
+                <svg viewBox="0 0 48 12" aria-hidden="true"><path d="M2 6h42M38 1l6 5-6 5" /></svg>
+                <small>HTTPS</small>
+              </div>
+              <div class="flow-node">
+                <b>Claude, ChatGPT, Gemini…</b>
+                <small data-i18n="privacyService">the service’s website</small>
+              </div>
+            </div>
+            <p class="flow-note">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+              <span data-i18n="privacyNoServer">No Cénacle server in between, no telemetry.</span>
             </p>
-          </div>
-          <div class="features">
-            <article class="card">
-              <h3 data-i18n="privacyNoTelemetryTitle">No telemetry</h3>
-              <p data-i18n="privacyNoTelemetry">
-                No analytics, usage tracking or account data is sent to Cénacle. The showcase site
-                has no analytics or advertising scripts.
-              </p>
-            </article>
-            <article class="card">
-              <h3 data-i18n="privacyMessagesTitle">We don't collect your conversations</h3>
-              <p data-i18n="privacyMessages">
-                Messages go straight to the service's own website. Cénacle only observes Claude's
-                short usage-limit banner locally to display its reset time; it does not collect
-                conversation content.
-              </p>
-            </article>
-            <article class="card">
-              <h3 data-i18n="privacyConnectionsTitle">Clear about connections</h3>
-              <p data-i18n="privacyConnections">
-                The app checks GitHub for updates, and this website fetches release information
-                from GitHub. Those requests are not telemetry sent to Cénacle.
-              </p>
-            </article>
-          </div>
-          <p class="note">
+            <ul class="proofs">
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+                <span data-i18n="privacy1">No usage analytics, no collection of conversations.</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+                <span data-i18n="privacy2"
+                  >You sign in directly on each service’s website, as in a browser.</span
+                >
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+                <span data-i18n="privacy3"
+                  >The only connections outside the services: the update check on GitHub.</span
+                >
+              </li>
+            </ul>
             <a
+              class="more-link"
               href="https://github.com/Jeromearsene/cenacle-AI/blob/main/docs/privacy.md"
               data-href-en="https://github.com/Jeromearsene/cenacle-AI/blob/main/docs/privacy.md"
               data-href-fr="https://github.com/Jeromearsene/cenacle-AI/blob/main/docs/fr/privacy.md"
               data-i18n="privacyLink"
-              >Read the full privacy and permissions details</a
-            >.
-          </p>
+              >Read the details: privacy and permissions</a
+            >
+          </div>
+
+          <div class="faq" id="faq">
+            <h2 id="faq-title" data-i18n="faqTitle">Frequently asked questions</h2>
+            <div class="faq-list">
+              <details open>
+                <summary>
+                  <span data-i18n="q1">How is it different from browser tabs or profiles?</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </summary>
+                <p data-i18n="a1faq">
+                  Browser tabs share a single session: you cannot stay signed in to two Claude or
+                  two ChatGPT accounts at once, short of juggling profiles and windows. Cénacle
+                  brings several accounts (Claude, ChatGPT, Gemini…) together in a single
+                  interface, each with its own isolated session.
+                </p>
+              </details>
+              <details>
+                <summary>
+                  <span data-i18n="q2">Is Cénacle free?</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </summary>
+                <p data-i18n="a2faq">
+                  Yes. The source code is public (CC BY-NC-SA 4.0 license) and the project is built
+                  in spare time. Donations are optional.
+                </p>
+              </details>
+              <details>
+                <summary>
+                  <span data-i18n="q3">Why do macOS and Windows show a warning?</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </summary>
+                <p data-i18n="a3faq">
+                  The installers are not code-signed yet. macOS blocks the first launch of a
+                  downloaded .dmg and Windows shows a SmartScreen warning. On a Mac, installing with
+                  Homebrew skips that step. The steps are in the Download section.
+                </p>
+              </details>
+              <details>
+                <summary>
+                  <span data-i18n="q4">Can the services object to it?</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </summary>
+                <p data-i18n="a4faq">
+                  Cénacle is not affiliated with any service and uses no API: it displays their
+                  public websites. Each service stays subject to its own terms of use, which are
+                  yours to read.
+                </p>
+              </details>
+              <details>
+                <summary>
+                  <span data-i18n="q5">Where are my accounts and settings stored?</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </summary>
+                <p data-i18n="a5faq">
+                  On your computer only, in the app’s data folder (on macOS: ~/Library/Application
+                  Support/Cénacle). Each account has its own partition; deleting an account clears
+                  it.
+                </p>
+              </details>
+            </div>
+          </div>
         </section>
 
-        <section class="download" id="telecharger">
+        <section class="download" id="telecharger" aria-labelledby="dl-title">
           <div class="section-head">
-            <h2 data-i18n="dlTitle">Download Cénacle</h2>
-            <p data-i18n="dlSub">
-              Your system is detected automatically. Installers come from the latest GitHub
-              release.
+            <h2 id="dl-title" data-i18n="dlTitle">Download Cénacle</h2>
+            <p>
+              <span data-i18n="dlSub"
+                >Free. Windows and Linux (AppImage) update themselves; on macOS, use Homebrew or
+                download each new version.</span
+              >
+              <span id="dl-version" hidden></span>
             </p>
           </div>
-          <div class="os-cards">
-            <div class="os-card" data-os="mac">
-              <span class="badge-reco" data-i18n="recommended" hidden>Recommended for your system</span>
-              <h3>macOS</h3>
-              <ul>
-                <li>
-                  <a
-                    data-asset="macArm"
-                    href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"
-                    data-i18n="dlMacArm"
-                    >Apple Silicon (.dmg)</a
-                  >
-                </li>
-                <li>
-                  <a
-                    data-asset="macIntel"
-                    href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"
-                    data-i18n="dlMacIntel"
-                    >Intel (.dmg)</a
-                  >
-                </li>
-              </ul>
+          <div class="os-tabs" role="tablist" aria-label="Operating system" data-i18n-label="dlTabs">
+            <button
+              type="button"
+              role="tab"
+              id="ostab-mac"
+              data-os="mac"
+              aria-controls="ospanel-mac"
+              aria-selected="true"
+            >
+              macOS <span class="detected" hidden data-i18n="detected">Detected</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="ostab-win"
+              data-os="win"
+              aria-controls="ospanel-win"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Windows <span class="detected" hidden data-i18n="detected">Detected</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="ostab-linux"
+              data-os="linux"
+              aria-controls="ospanel-linux"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Linux <span class="detected" hidden data-i18n="detected">Detected</span>
+            </button>
+          </div>
+
+          <div class="os-panel" role="tabpanel" id="ospanel-mac" aria-labelledby="ostab-mac">
+            <div class="os-main">
+              <a
+                class="dl-primary"
+                data-asset="macArm"
+                href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>
+                <span class="grow" data-i18n="dlMacArm">Apple Silicon (.dmg)</span>
+                <span class="size" data-size="macArm"></span>
+              </a>
+              <a
+                class="dl-secondary"
+                data-asset="macIntel"
+                href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"
+              >
+                <span class="grow" data-i18n="dlMacIntel">Intel Mac (.dmg)</span>
+                <span class="size" data-size="macIntel"></span>
+              </a>
+              <a
+                class="dl-link"
+                href="https://github.com/Jeromearsene/cenacle-AI/releases"
+                data-i18n="releaseNotes"
+                >Release notes and all versions</a
+              >
+
               <div class="brew">
-                <p class="brew-label" data-i18n="dlBrew">Or with Homebrew</p>
-                <pre class="brew-cmd"><code>brew tap Jeromearsene/cenacle https://github.com/Jeromearsene/cenacle-AI
+                <div class="brew-head">
+                  <h3 data-i18n="brewTitle">Or with Homebrew</h3>
+                  <span class="chip-ok" data-i18n="brewBadge">No manual approval</span>
+                </div>
+                <div class="brew-code">
+                  <pre
+                    class="brew-cmd"
+                  ><code id="brew-code">brew tap Jeromearsene/cenacle \
+  https://github.com/Jeromearsene/cenacle-AI
 brew install --cask jeromearsene/cenacle/cenacle</code></pre>
+                  <button
+                    type="button"
+                    class="copy"
+                    id="brew-copy"
+                    aria-label="Copy both commands"
+                    data-i18n-label="brewCopy"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="9" y="9" width="12" height="12" rx="2" />
+                      <path d="M5 15V5a2 2 0 0 1 2-2h8" />
+                    </svg>
+                  </button>
+                </div>
+                <p class="copy-done" id="brew-copied" role="status" hidden data-i18n="brewCopied">
+                  Copied
+                </p>
+                <p class="dl-note" data-i18n="brewNote">
+                  Homebrew installs the version that suits your Mac (Apple Silicon or Intel). To
+                  update: brew update &amp;&amp; brew upgrade --cask cenacle.
+                </p>
               </div>
             </div>
-            <div class="os-card" data-os="win">
-              <span class="badge-reco" data-i18n="recommended" hidden>Recommended for your system</span>
-              <h3>Windows</h3>
-              <ul>
+            <aside class="os-aside">
+              <h3 data-i18n="firstTitle">First launch with the .dmg</h3>
+              <p data-i18n="firstIntro">
+                Cénacle is not signed by Apple yet: macOS blocks the first launch. You only do this
+                once.
+              </p>
+              <ol class="steps">
                 <li>
-                  <a
-                    data-asset="win"
-                    href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"
-                    data-i18n="dlWin"
-                    >Installer (.exe)</a
-                  >
-                </li>
-              </ul>
-            </div>
-            <div class="os-card" data-os="linux">
-              <span class="badge-reco" data-i18n="recommended" hidden>Recommended for your system</span>
-              <h3>Linux</h3>
-              <ul>
-                <li>
-                  <a
-                    data-asset="appImage"
-                    href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"
-                    data-i18n="dlAppImage"
-                    >AppImage</a
+                  <b>1</b
+                  ><span data-i18n="first1"
+                    >Open the .dmg, drag Cénacle to Applications, then launch it. macOS refuses to
+                    open it.</span
                   >
                 </li>
                 <li>
-                  <a
-                    data-asset="deb"
-                    href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"
-                    data-i18n="dlDeb"
-                    >.deb</a
+                  <b>2</b
+                  ><span data-i18n="first2"
+                    >System Settings → Privacy &amp; Security, then “Open Anyway” next to the
+                    message about Cénacle.</span
                   >
                 </li>
-              </ul>
-            </div>
+                <li>
+                  <b>3</b><span data-i18n="first3">Confirm. Later launches are normal.</span>
+                </li>
+              </ol>
+              <a
+                class="dl-link"
+                href="https://github.com/Jeromearsene/cenacle-AI/blob/main/docs/install.md#first-launch-on-macos"
+                data-href-en="https://github.com/Jeromearsene/cenacle-AI/blob/main/docs/install.md#first-launch-on-macos"
+                data-href-fr="https://github.com/Jeromearsene/cenacle-AI/blob/main/docs/fr/install.md"
+                data-i18n="firstDamaged"
+                >A “damaged” message? See the detailed help</a
+              >
+            </aside>
           </div>
-          <p class="dl-notice">
-            <span data-i18n="dlNotice"
-              >The installers are not code-signed yet: macOS asks for a manual approval on first
-              launch (not with Homebrew) and Windows shows a SmartScreen warning. Windows and Linux
-              (AppImage) builds update themselves; on macOS, run brew upgrade or download each new
-              version.</span
-            >
-            <a
-              href="https://github.com/Jeromearsene/cenacle-AI/blob/main/docs/install.md#platforms"
-              data-href-en="https://github.com/Jeromearsene/cenacle-AI/blob/main/docs/install.md#platforms"
-              data-href-fr="https://github.com/Jeromearsene/cenacle-AI/blob/main/docs/fr/install.md"
-              data-i18n="dlNoticeLink"
-              >See how to open it</a
-            >.
-          </p>
+
+          <div class="os-panel" role="tabpanel" id="ospanel-win" aria-labelledby="ostab-win" hidden>
+            <div class="os-main">
+              <a
+                class="dl-primary"
+                data-asset="win"
+                href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>
+                <span class="grow" data-i18n="dlWin">Windows installer (.exe)</span>
+                <span class="size" data-size="win"></span>
+              </a>
+              <a
+                class="dl-link"
+                href="https://github.com/Jeromearsene/cenacle-AI/releases"
+                data-i18n="releaseNotes"
+                >Release notes and all versions</a
+              >
+            </div>
+            <aside class="os-aside">
+              <h3 data-i18n="winNoteTitle">A SmartScreen warning?</h3>
+              <p data-i18n="winNote">
+                The installer is not signed yet, so Windows may warn you. Click “More info”, then
+                “Run anyway”. Updates then install themselves.
+              </p>
+            </aside>
+          </div>
+
+          <div
+            class="os-panel"
+            role="tabpanel"
+            id="ospanel-linux"
+            aria-labelledby="ostab-linux"
+            hidden
+          >
+            <div class="os-main">
+              <a
+                class="dl-primary"
+                data-asset="appImage"
+                href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>
+                <span class="grow" data-i18n="dlAppImage">AppImage</span>
+                <span class="size" data-size="appImage"></span>
+              </a>
+              <a
+                class="dl-secondary"
+                data-asset="deb"
+                href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"
+              >
+                <span class="grow" data-i18n="dlDeb">Debian package (.deb)</span>
+                <span class="size" data-size="deb"></span>
+              </a>
+              <a
+                class="dl-link"
+                href="https://github.com/Jeromearsene/cenacle-AI/releases"
+                data-i18n="releaseNotes"
+                >Release notes and all versions</a
+              >
+            </div>
+            <aside class="os-aside">
+              <h3 data-i18n="linuxNoteTitle">Updates</h3>
+              <p data-i18n="linuxNote">
+                The AppImage updates itself. The .deb does not: download each new version from the
+                releases page.
+              </p>
+            </aside>
+          </div>
         </section>
 
-        <section class="support" id="soutenir">
+        <section class="support" id="soutenir" aria-labelledby="support-title">
           <div class="support-text">
-            <h2 data-i18n="supTitle">Support the project</h2>
+            <h2 id="support-title" data-i18n="supTitle">Support Cénacle</h2>
             <p data-i18n="supText">
-              Cénacle is free and built in spare time. A donation helps pay for code signing and
-              the development of new features and services.
+              Cénacle is free and built in spare time. It will stay that way, with or without
+              donations. A donation helps make it a priority:
             </p>
+            <ul class="support-list">
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+                <span
+                  ><b data-i18n="sup1t">Time for Cénacle</b> :
+                  <span data-i18n="sup1"
+                    >new features and new services; there is no shortage of ideas.</span
+                  ></span
+                >
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+                <span
+                  ><b data-i18n="sup2t">An Apple Developer account ($99 per year)</b> :
+                  <span data-i18n="sup2"
+                    >to sign the macOS app, remove the first-launch warning and enable automatic
+                    updates.</span
+                  ></span
+                >
+              </li>
+            </ul>
           </div>
           <div class="support-box">
-            <span data-i18n="supLabel">Pick your platform</span>
-            <a class="btn btn-accent" href="https://buymeacoffee.com/jeromearsene">
+            <p class="support-label" data-i18n="supLabel">Make a donation</p>
+            <a class="support-btn support-btn-accent" href="https://buymeacoffee.com/jeromearsene">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   d="M17 8h1a4 4 0 0 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8zM6 2v3M10 2v3M14 2v3"
                 />
               </svg>
-              Buy Me a Coffee
+              <span><b>Buy Me a Coffee</b><small>buymeacoffee.com/jeromearsene</small></span>
             </a>
-            <a class="btn btn-outline" href="https://github.com/sponsors/jeromearsene">
+            <a class="support-btn" href="https://github.com/sponsors/jeromearsene">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"
                 />
               </svg>
-              GitHub Sponsors
+              <span><b>GitHub Sponsors</b><small>github.com/sponsors/jeromearsene</small></span>
             </a>
+            <div class="support-star">
+              <span data-i18n="supNoDonation">Can’t donate? A star helps too.</span>
+              <a
+                class="stars"
+                href="https://github.com/Jeromearsene/cenacle-AI"
+                data-stars-link
+                aria-label="GitHub repository"
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="gh">
+                  <path
+                    fill="currentColor"
+                    stroke="none"
+                    d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+                  />
+                </svg>
+                <span data-stars-text>GitHub</span>
+              </a>
+            </div>
           </div>
         </section>
       </main>
@@ -643,5 +887,12 @@ brew install --cask jeromearsene/cenacle/cenacle</code></pre>
         </p>
       </footer>
     </div>
+
+    <dialog class="lightbox" id="lightbox" aria-label="Preview">
+      <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close" data-i18n-label="close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <img id="lightbox-img" alt="" />
+    </dialog>
   </body>
 </html>

@@ -1,6 +1,14 @@
 import fs from 'node:fs';
 import { conversationScript, parseConversationOutcome } from '../src/main/dom-capture';
-import { evalIn, expect, test, waitForServices } from './fixtures';
+import {
+  answerDialogs,
+  chooseDevelopmentEntry,
+  evalIn,
+  expect,
+  shownDialogs,
+  test,
+  waitForServices,
+} from './fixtures';
 
 const long = 'x'.repeat(200);
 const page = `
@@ -59,22 +67,11 @@ test.describe('conversation DOM capture', () => {
     const { app } = await launch();
     const [id] = await waitForServices(app, service.url, 1);
     await evalIn(app, id as number, `document.body.innerHTML = ${JSON.stringify(page)}`);
-    await app.evaluate(({ dialog, clipboard, Menu }) => {
-      const shown: string[] = [];
-      (globalThis as Record<string, unknown>).__domShown = shown;
-      dialog.showMessageBox = (async (...args: unknown[]) => {
-        shown.push((args[args.length - 1] as { detail?: string }).detail ?? '');
-        return { response: 0, checkboxChecked: false };
-      }) as typeof dialog.showMessageBox;
-      clipboard.clear();
-      const view = Menu.getApplicationMenu()?.items.find((item) => item.label === 'View');
-      const dev = view?.submenu?.items.find((item) => item.label === 'Development');
-      dev?.submenu?.items.find((item) => item.id === 'capture-conversation-dom')?.click();
-    });
-    const shown = () =>
-      app.evaluate(() => (globalThis as Record<string, unknown>).__domShown as string[]);
-    await expect.poll(async () => (await shown()).length).toBe(1);
-    const detail = (await shown())[0] as string;
+    await answerDialogs(app);
+    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await chooseDevelopmentEntry(app, 'capture-conversation-dom');
+    await expect.poll(async () => (await shownDialogs(app)).length).toBe(1);
+    const detail = (await shownDialogs(app))[0] as string;
     expect(detail).toContain('characters copied to the clipboard');
 
     const copied = await app.evaluate(({ clipboard }) => clipboard.readText());

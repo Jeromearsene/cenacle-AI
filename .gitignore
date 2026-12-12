@@ -11,3 +11,4 @@ test-results/
 playwright-report/
 release/
 package.tgz
+_site/

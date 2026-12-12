@@ -1,12 +1,14 @@
 name: Website
 
-# Publishes site/ (the showcase page) on GitHub Pages whenever it changes on main.
+# Builds the showcase site (site/, see scripts/site/build.mjs) and publishes it on GitHub Pages
+# whenever it changes on main.
 # One-time setup: Settings > Pages > Build and deployment > Source: "GitHub Actions".
 on:
   push:
     branches: [main]
     paths:
       - site/**
+      - scripts/site/**
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -33,10 +35,18 @@ jobs:
 
       - uses: actions/configure-pages@v6
 
+      # No dependency to install: the build is plain Node (one page per language).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Build the site
+        run: node scripts/site/build.mjs
+
       - name: Upload the site
         uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          path: _site
 
       - name: Deploy
         id: deployment

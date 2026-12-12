@@ -932,6 +932,18 @@ test('the first message after a reset opens a window and shows the next reset', 
     await sidebar.locator('.account .session-bar').getAttribute('aria-valuenow')
   );
   expect(percent).toBeGreaterThan(95);
+  // Like the bar of a limit, it spans the whole row, from the left edge of the logo: only the
+  // text above it is indented.
+  const logo = (await sidebar.locator('.account .provider-logo').boundingBox()) as { x: number };
+  const bar = (await sidebar.locator('.account .session-bar').boundingBox()) as {
+    x: number;
+    width: number;
+  };
+  const row = (await sidebar.locator('.account .session-detail').boundingBox()) as {
+    width: number;
+  };
+  expect(bar.x).toBeCloseTo(logo.x, 0);
+  expect(bar.width).toBeCloseTo(row.width, 0);
   // The estimate is not a limit: no pill, and the provider tag stays.
   await expect(sidebar.locator('.account .quota-pill')).toHaveCount(0);
 

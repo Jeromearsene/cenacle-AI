@@ -4,7 +4,14 @@
 
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { SIDEBAR_DEFAULT_W, SIDEBAR_ICONS_W } from '../src/shared/sidebar';
-import { addAccount, evalIn, expect, publicState, test, waitForServices } from './fixtures';
+import {
+  addAccount,
+  evalIn,
+  expect,
+  publicState,
+  sharedTest as test,
+  waitForServices,
+} from './fixtures';
 
 // The default shortcut holds Control on every system (⌘ is never the default on macOS).
 const HOLD = 'Control';

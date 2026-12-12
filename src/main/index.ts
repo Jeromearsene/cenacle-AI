@@ -28,6 +28,7 @@ import {
   shell,
   systemPreferences,
   WebContentsView,
+  webContents,
 } from 'electron';
 import { name as packageName } from '../../package.json';
 import { moveAccount } from '../shared/account-order';
@@ -2198,5 +2199,54 @@ if (!app.requestSingleInstanceLock()) {
     if (planned !== null) runWakeNow(cancelCommand(planned));
     closeHiddenPages();
   });
-  app.on('window-all-closed', () => app.quit());
+  app.on('window-all-closed', () => {
+    if (!resettingForTests) app.quit();
+  });
+}
+
+// ------------------------------------------------------------------ tests
+
+// Tests only (never in a packaged app): puts the app back as it was at launch, with the state
+// file given (or the default one), so that tests started with the same options can share one
+// process (see `sharedApp` in e2e/fixtures.ts). What cannot be put back (the usage tracker and the
+// automatic messages keep what they know of the accounts that existed) is left alone: a test
+// that depends on them does not share an app.
+let resettingForTests = false;
+async function resetForTests(saved?: unknown): Promise<void> {
+  resettingForTests = true;
+  try {
+    closeHiddenPages();
+    const old = win;
+    for (const view of views.values()) {
+      if (!view.webContents.isDestroyed()) view.webContents.close();
+    }
+    if (old && !old.isDestroyed()) {
+      const closed = new Promise<void>((resolve) => old.once('closed', () => resolve()));
+      old.close();
+      await closed;
+    }
+    // Whatever page is left (the switcher's panel is kept after its window): no test may find it.
+    for (const wc of webContents.getAllWebContents()) if (!wc.isDestroyed()) wc.close();
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = null;
+    fs.rmSync(stateFile(), { force: true });
+    if (saved !== undefined) writeStateFile(stateFile(), saved as PersistedState);
+    state = readState(stateFile());
+    for (const id of [...unread.ids()]) unread.clear(id);
+    rects = [];
+    dividers = [];
+    displaySidebarW = 0;
+    dragging = false;
+    settingsOpen = false;
+    capturingShortcut = null;
+    applyLocale();
+    applyTheme();
+    buildMenu();
+    createWindow();
+  } finally {
+    resettingForTests = false;
+  }
+}
+if (!app.isPackaged && process.env.MULTI_TEST_URL) {
+  (globalThis as Record<string, unknown>).__resetForTests = resetForTests;
 }

@@ -17,9 +17,15 @@ env:
   # Keep in sync with the `volta.node` key of package.json.
   NODE_VERSION: "22"
 
+# The "Version packages" pull request (see release.yml) only holds the version bump, the changelog
+# and the screenshots: what it releases was tested when it reached main, and main is tested again
+# when the pull request is merged. Its branch is pushed to several times (every merge into main,
+# then once more for the screenshots), so running the whole suite each time is wasted time.
+# `github.head_ref` is empty on a push, so main is always tested.
 jobs:
   quality:
     name: Lint, types, build
+    if: github.head_ref != 'changeset-release/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -67,6 +73,7 @@ jobs:
   # so waiting for it only delays the slowest part of the run.
   e2e:
     name: E2E (${{ matrix.os }}, ${{ matrix.shard }})
+    if: github.head_ref != 'changeset-release/main'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:

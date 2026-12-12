@@ -1,7 +1,7 @@
 import type { ElectronApplication } from '@playwright/test';
 import type { SearchResultEvent } from '../src/shared/search';
 import type { MultiApi } from '../src/shared/types';
-import { addAccount, expect, test } from './fixtures';
+import { addAccount, expect, test, waitForServices } from './fixtures';
 
 // `sidebar.evaluate` runs this file's callbacks in the renderer's own `window`, which really does
 // carry `multi` (see preload/index.ts) — but env.d.ts's augmentation of it only applies to the
@@ -137,6 +137,48 @@ test('a second search supersedes the first: only its own generation is waited fo
       })
   );
   expect(results).toEqual([{ gen: gens[1], accountId, status: 'search-unavailable', hits: [] }]);
+});
+
+test('an account whose page is gone when the search starts still only reports in after the search call itself has resolved', async ({
+  launch,
+  service,
+}) => {
+  // Confirmed live: an account not currently shown has no page at all yet (views are created
+  // lazily — see placeViews in main/index.ts), which runSearch treats the same way as a page that
+  // was destroyed out from under it — the branch this test destroys the page to reach. Before the
+  // fix, that branch replied synchronously, inside runSearch itself, so its 'search:result' could
+  // reach the renderer before window.multi.search(query)'s own promise had — SearchPanel.tsx
+  // records the search's generation only once that promise resolves, and drops any event that
+  // arrives before it as stale, with nothing left to ever redeliver it (see runSearch's own
+  // comment in main/index.ts). That account's group was then stuck on "loading" forever, not just
+  // briefly — exactly what this test would have caught.
+  const { app, sidebar } = await launch();
+  const accountId = await sidebar
+    .locator('#accounts .account')
+    .first()
+    .getAttribute('data-account-id');
+  const [wcId] = await waitForServices(app, service.url, 1);
+  await app.evaluate(({ webContents }, id) => webContents.fromId(id)?.close(), wcId);
+
+  const { gotGenBeforeResult, gen, result } = await sidebar.evaluate(
+    (query) =>
+      new Promise<{ gotGenBeforeResult: boolean; gen: number; result: SearchResultEvent }>(
+        (resolve) => {
+          let gen = -1;
+          const stop = window.multi.onSearchResult((r) => {
+            stop();
+            resolve({ gotGenBeforeResult: gen !== -1, gen, result: r });
+          });
+          window.multi.search(query).then((g) => {
+            gen = g;
+          });
+        }
+      ),
+    'widget'
+  );
+
+  expect(gotGenBeforeResult).toBe(true);
+  expect(result).toEqual({ gen, accountId, status: 'search-unavailable', hits: [] });
 });
 
 test('opening a url hit navigates that account’s page and brings it back to the front', async ({

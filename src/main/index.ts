@@ -1461,6 +1461,19 @@ function setSearchOpen(open: boolean): void {
 // through 'search:result' (see MultiApi.onSearchResult), rather than waited for here: one slow or
 // unreachable account must not hold up the others, and the interface can show each group's result
 // the moment it is the one that's ready, the same progressive way the design intends.
+//
+// Every `send` below is required to reach the renderer no earlier than the `gen` this function
+// returns: SearchPanel.tsx only records that `gen` once its own `api.search(query)` call resolves
+// (an IPC round trip), and a 'search:result' event whose `gen` doesn't yet match what's recorded
+// is silently dropped (see genRef in SearchPanel.tsx) — with nothing to ever resend it, that
+// account's group is then stuck on "loading" forever, not just briefly. An account whose view was
+// never created (not currently placed in the layout — see placeViews; most accounts, most of the
+// time) used to hit exactly this: `send` ran synchronously, inside this very function, so its
+// message reached the renderer before this function had even returned `gen` to it — guaranteed to
+// lose the race, every time, not just occasionally. `searchAccount(...).then(send)` was never at
+// real risk the same way (a promise's own `.then` never runs before the function that created it
+// has returned), but is deferred the same way below regardless, so nothing here still depends on
+// that distinction holding.
 function runSearch(query: string): number {
   searchGeneration += 1;
   const gen = searchGeneration;
@@ -1474,14 +1487,17 @@ function runSearch(query: string): number {
       const event: SearchResultEvent = { gen, accountId: acc.id, ...result };
       win.webContents.send('search:result', event);
     };
+    const sendLater = (result: Parameters<typeof send>[0]) => {
+      setImmediate(() => send(result));
+    };
     if (!wc || wc.isDestroyed()) {
-      send({ status: 'search-unavailable', hits: [] });
+      sendLater({ status: 'search-unavailable', hits: [] });
       continue;
     }
     const origin = new URL(urlOf(acc)).origin;
     void searchAccount(wc, acc.provider, acc.id, origin, query)
-      .then(send)
-      .catch(() => send({ status: 'search-unavailable', hits: [] }));
+      .then(sendLater)
+      .catch(() => sendLater({ status: 'search-unavailable', hits: [] }));
   }
   return gen;
 }

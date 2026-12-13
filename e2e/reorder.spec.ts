@@ -235,15 +235,17 @@ test('grouped view: the numbers shown while ⌘ / Ctrl is held go down the list 
   await sidebar.getByRole('radio', { name: 'Grouped' }).click();
 
   const [id] = await waitForServices(app, new URL(service.url).origin, 3);
-  await app.evaluate(
-    ({ webContents }, { id, key }) =>
-      webContents
-        .fromId(id)
-        ?.emit('before-input-event', { preventDefault() {} }, { type: 'keyDown', key }),
-    { id: id as number, key: shortcutModifierFor(process.platform) }
-  );
+  const send = (type: 'keyDown' | 'keyUp') =>
+    app.evaluate(
+      ({ webContents }, { id, type, key }) =>
+        webContents.fromId(id)?.emit('before-input-event', { preventDefault() {} }, { type, key }),
+      { id: id as number, type, key: shortcutModifierFor(process.platform) }
+    );
+  await send('keyDown');
   const isMac = process.platform === 'darwin';
   await expect(sidebar.locator('#accounts .shortcut')).toHaveText(
     [0, 1, 2].map((i) => accountShortcutLabel(i, isMac) as string)
   );
+  await send('keyUp');
+  await expect(sidebar.locator('#accounts .shortcut')).toHaveCount(0);
 });

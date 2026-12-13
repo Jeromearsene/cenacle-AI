@@ -20,34 +20,68 @@ test.describe('shortcut numbers (⌘ / Ctrl held)', () => {
   });
 
   test.describe('detecting that the key is held', () => {
+    // Fake timer: fired by hand.
     function setup() {
       const changes: boolean[] = [];
-      const hint = createShortcutHint({ modifier: 'Control', onChange: (v) => changes.push(v) });
-      return { hint, changes };
+      const timers = new Map<number, () => void>();
+      let next = 1;
+      const hint = createShortcutHint({
+        modifier: 'Control',
+        onChange: (v) => changes.push(v),
+        setTimer: (fn) => {
+          timers.set(next, fn);
+          return next++;
+        },
+        clearTimer: (t) => timers.delete(t as number),
+      });
+      const elapse = () => {
+        for (const [id, fn] of [...timers]) {
+          timers.delete(id);
+          fn();
+        }
+      };
+      return { hint, changes, elapse, pending: () => timers.size };
     }
 
-    test('shows as soon as the key goes down, hides on release', () => {
-      const { hint, changes } = setup();
+    test('shows after the delay, hides on release', () => {
+      const { hint, changes, elapse } = setup();
       hint.handleInput(key('keyDown', 'Control'));
+      expect(changes).toEqual([]);
+      elapse();
       expect(changes).toEqual([true]);
       hint.handleInput(key('keyUp', 'Control'));
       expect(changes).toEqual([true, false]);
     });
 
+    test('a quick press (⌘C, ⌘V…) shows nothing', () => {
+      const { hint, changes, elapse, pending } = setup();
+      hint.handleInput(key('keyDown', 'Control'));
+      hint.handleInput(key('keyUp', 'Control'));
+      expect(pending()).toBe(0);
+      elapse();
+      expect(changes).toEqual([]);
+    });
+
     test('ignores other keys and auto-repeat', () => {
-      const { hint, changes } = setup();
+      const { hint, changes, elapse, pending } = setup();
       hint.handleInput(key('keyDown', 'a'));
       hint.handleInput(key('keyDown', 'Shift'));
-      hint.handleInput(key('keyDown', 'Control', true));
-      expect(changes).toEqual([]);
+      expect(pending()).toBe(0);
       hint.handleInput(key('keyDown', 'Control'));
+      hint.handleInput(key('keyDown', 'Control', true));
+      expect(pending()).toBe(1);
+      elapse();
       hint.handleInput(key('keyDown', 'Control', true));
       expect(changes).toEqual([true]);
     });
 
-    test('reset (window loses focus) hides', () => {
-      const { hint, changes } = setup();
+    test('reset (window loses focus) hides and cancels', () => {
+      const { hint, changes, elapse, pending } = setup();
       hint.handleInput(key('keyDown', 'Control'));
+      hint.reset();
+      expect(pending()).toBe(0);
+      hint.handleInput(key('keyDown', 'Control'));
+      elapse();
       hint.reset();
       expect(changes).toEqual([true, false]);
       hint.reset(); // no effect: already hidden

@@ -2,4 +2,4 @@
 "cenacle-ai": patch
 ---
 
-Show the shortcut numbers as soon as ⌘ / Ctrl is pressed, without waiting.
+Show the shortcut numbers sooner when ⌘ / Ctrl is held: after 100 ms instead of 250.

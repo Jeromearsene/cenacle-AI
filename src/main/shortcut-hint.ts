@@ -21,23 +21,46 @@ export interface ShortcutHint {
 interface Options {
   modifier: ShortcutModifier;
   onChange: (visible: boolean) => void;
+  /** Hold time before showing the hint: avoids a flash on ⌘C, ⌘V… */
+  delayMs?: number;
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  clearTimer?: (timer: unknown) => void;
 }
 
-export function createShortcutHint({ modifier, onChange }: Options): ShortcutHint {
+export function createShortcutHint({
+  modifier,
+  onChange,
+  delayMs = 100,
+  setTimer = (fn, ms) => setTimeout(fn, ms),
+  clearTimer = (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
+}: Options): ShortcutHint {
   let visible = false;
+  let timer: unknown = null;
 
-  const show = (next: boolean) => {
-    if (next === visible) return;
-    visible = next;
-    onChange(next);
+  const reset = () => {
+    if (timer !== null) {
+      clearTimer(timer);
+      timer = null;
+    }
+    if (visible) {
+      visible = false;
+      onChange(false);
+    }
   };
 
   return {
-    reset: () => show(false),
+    reset,
     handleInput(input) {
       if (input.key !== modifier) return;
-      if (input.type === 'keyUp') show(false);
-      else if (input.type === 'keyDown' && !input.isAutoRepeat) show(true);
+      if (input.type === 'keyUp') {
+        reset();
+      } else if (input.type === 'keyDown' && !input.isAutoRepeat && !visible && timer === null) {
+        timer = setTimer(() => {
+          timer = null;
+          visible = true;
+          onChange(true);
+        }, delayMs);
+      }
     },
   };
 }

@@ -1,5 +1,21 @@
 # cenacle-ai
 
+## 0.20.0
+
+### Minor Changes
+
+- [#181](https://github.com/Jeromearsene/cenacle-AI/pull/181) [`b241b13`](https://github.com/Jeromearsene/cenacle-AI/commit/b241b13f047ad1e4739c0d1d50d1ad3872bbac66) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Reorganize the settings into categories (General, Display, Accounts, Automation, Shortcuts, Diagnostics). The automations now explain what happens on your account and on your Mac, the shortcuts shown on other pages follow the ones you set and link to where to change them, the fixed shortcuts are listed, and the notifications can be tested from the settings.
+
+- [#182](https://github.com/Jeromearsene/cenacle-AI/pull/182) [`a01ac62`](https://github.com/Jeromearsene/cenacle-AI/commit/a01ac624812061640cbfc676799e422e1c94e958) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Illustrate the settings with small drawings: the themes, sidebar modes and switching orders are shown as cards, the layout and the account switcher are drawn with your own shortcuts, and timelines show what the automatic relaunch and the Mac wake-up do. They move on hover only, and not at all when the system asks for less motion.
+
+### Patch Changes
+
+- [#183](https://github.com/Jeromearsene/cenacle-AI/pull/183) [`feededf`](https://github.com/Jeromearsene/cenacle-AI/commit/feededf50fd23f10f6b1dea5f8e470020badde6d) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - In the sidebar, the reset line of an estimated usage window now starts under the account logo, like the one of a reached limit, instead of being indented under the name.
+
+- [#188](https://github.com/Jeromearsene/cenacle-AI/pull/188) [`547191e`](https://github.com/Jeromearsene/cenacle-AI/commit/547191e0606f38fcbd3d62d41ef1d423cb8ca4d3) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Show the shortcut numbers sooner when ⌘ / Ctrl is held: after 100 ms instead of 250.
+
+- [#180](https://github.com/Jeromearsene/cenacle-AI/pull/180) [`de12060`](https://github.com/Jeromearsene/cenacle-AI/commit/de12060c85bc36891aaa84011c6f5c97b0bcd479) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - In the sidebar, the hatched bar of an estimated usage window now spans the whole row, like the bar of a reached limit, instead of being indented and stopping short of the right edge.
+
 ## 0.19.0
 
 ### Minor Changes

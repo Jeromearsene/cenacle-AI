@@ -17,6 +17,17 @@ export interface QuotaInfo {
 }
 
 /**
+ * The longer usage window (a week), as the service tells it when it refuses a message because a
+ * limit is reached. Read from that answer only: the page's banner does not give it.
+ */
+export interface WeeklyUsage {
+  /** When it resets (epoch milliseconds). */
+  resetsAt: number;
+  /** How much of it is used, 1 being the limit (as the service gives it), when it is told. */
+  utilization?: number;
+}
+
+/**
  * A usage window whose end is deduced instead of read from the page: it opened with the first
  * message sent after the previous window ended, and lasts WINDOW_MS. Only an estimate: messages
  * sent from another device or browser are not seen, and may have opened the window earlier.
@@ -39,6 +50,8 @@ export interface SavedUsage {
   limitEndsAt?: number;
   /** The previous window is known to have ended: the next message opens one. */
   reopenable?: true;
+  /** The weekly window read from a refused message (see `WeeklyUsage`). */
+  weekly?: WeeklyUsage;
 }
 
 interface Clock {

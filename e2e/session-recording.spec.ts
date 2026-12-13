@@ -84,6 +84,7 @@ test.describe('View → Development → Record session', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(report);
 
     expect(report).toContain(`Service: claude (${new URL(service.url).origin})`);
+    expect(report).toMatch(/\nAccount: Claude 1 \(claude\) #\w+\n/);
     expect(report).toContain(
       'Answers: shapes of JSON and event-stream answers read through the page debugger'
     );

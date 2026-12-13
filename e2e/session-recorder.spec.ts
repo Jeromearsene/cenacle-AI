@@ -326,6 +326,27 @@ test.describe('the report', () => {
     expect(report).toContain('  div[data-testid=assistant-message] ×3');
   });
 
+  test('names the account that was recorded, and keeps the journal of the others out', () => {
+    const recorder = createSessionRecorder();
+    recorder.start('claude', origin, start, 'Perso (claude) #a1');
+    const done = recorder.finish(start + 4000) as NonNullable<ReturnType<typeof recorder.finish>>;
+    const report = formatRecording({
+      recording: done,
+      journal: [
+        { at: start + 1000, event: 'message-sent', account: 'Perso (claude) #a1' },
+        { at: start + 1100, event: 'message-sent', account: 'Etik (claude) #b2' },
+        { at: start + 1200, event: 'wake-scheduled' },
+      ],
+      landmarks: [],
+      answers: '-',
+    });
+    expect(report).toContain('Account: Perso (claude) #a1');
+    expect(report).toContain('[Perso (claude) #a1] message-sent');
+    expect(report).not.toContain('Etik');
+    // The app's own entries (no account) stay: they may explain the page.
+    expect(report).toContain('[app] wake-scheduled');
+  });
+
   test('an empty recording and an overlong one say so', () => {
     const recorder = createSessionRecorder();
     recorder.start('claude', origin, start);

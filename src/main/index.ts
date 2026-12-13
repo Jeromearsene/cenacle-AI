@@ -1877,7 +1877,7 @@ async function toggleSessionRecording(): Promise<void> {
     return;
   }
   const origin = new URL(urlOf(acc)).origin;
-  sessionRecorder.start(acc.provider, origin, Date.now());
+  sessionRecorder.start(acc.provider, origin, Date.now(), who(acc.id));
   recording = { id: acc.id, probe: null, answers: 'not read' };
   const probe = createResponseProbe(wc.debugger, origin, (answer) =>
     sessionRecorder.body(answer, answer.lines, answer.at, answer.stream)

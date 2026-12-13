@@ -47,6 +47,8 @@ export interface DomEvent {
 export interface Recording {
   provider: string;
   origin: string;
+  /** The account that was recorded, as the journal names it (see `who` in index.ts). */
+  account?: string;
   startedAt: number;
   endedAt: number;
   entries: TimelineEntry[];
@@ -56,7 +58,7 @@ export interface Recording {
 
 export interface SessionRecorder {
   readonly active: boolean;
-  start(provider: string, origin: string, at: number): void;
+  start(provider: string, origin: string, at: number, account?: string): void;
   request(request: RequestInfo, recognized: boolean, at: number): void;
   /** The shape of an answer, as lines: one for a JSON answer, one per run of events for a stream. */
   body(
@@ -178,8 +180,8 @@ export function createSessionRecorder(): SessionRecorder {
     get active() {
       return session !== null;
     },
-    start(provider, origin, at) {
-      session = { provider, origin, startedAt: at, endedAt: at, entries: [], dropped: 0 };
+    start(provider, origin, at, account) {
+      session = { provider, origin, account, startedAt: at, endedAt: at, entries: [], dropped: 0 };
     },
     request(request, recognized, at) {
       if (!isShownRequest(request)) return;
@@ -277,6 +279,11 @@ export function formatRecording({
     ...recording.entries,
     ...journal
       .filter((e) => e.at >= recording.startedAt && e.at <= recording.endedAt)
+      // What was decided about another account is not about this page: only this account's
+      // entries, and the app's own (an entry without an account), are kept.
+      .filter(
+        (e) => recording.account === undefined || !e.account || e.account === recording.account
+      )
       .map(
         (e): TimelineEntry => ({ at: e.at, kind: 'journal', text: formatEntryBody(e), count: 1 })
       ),
@@ -289,6 +296,7 @@ export function formatRecording({
   const lines = [
     'Cénacle session recording',
     `Service: ${recording.provider} (${recording.origin})`,
+    ...(recording.account ? [`Account: ${recording.account}`] : []),
     `From ${formatMoment(recording.startedAt)} to ${formatMoment(recording.endedAt)} (${seconds} s)`,
     `Answers: ${answers}`,
     '',

@@ -72,16 +72,17 @@ export function momentDetail(at: number | undefined): string | null {
   return at === undefined || !Number.isFinite(at) ? null : formatMoment(at);
 }
 
-export function formatEntry(entry: JournalEntry): string {
-  const parts = [
-    formatMoment(entry.at),
-    entry.account ? `[${entry.account}]` : '[app]',
-    entry.event,
-  ];
+/** What an entry says, without its moment: `[account] event key=value ...`. */
+export function formatEntryBody(entry: JournalEntry): string {
+  const parts = [entry.account ? `[${entry.account}]` : '[app]', entry.event];
   for (const [key, value] of Object.entries(entry.detail ?? {})) {
     parts.push(`${key}=${formatValue(value)}`);
   }
   return parts.join(' ');
+}
+
+export function formatEntry(entry: JournalEntry): string {
+  return `${formatMoment(entry.at)} ${formatEntryBody(entry)}`;
 }
 
 function isDetailValue(value: unknown): value is string | number | boolean | null {

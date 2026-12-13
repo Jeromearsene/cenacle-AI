@@ -128,9 +128,17 @@ import {
   providerOf,
 } from './providers';
 import { createQuotaTracker } from './quota';
+import { createResponseProbe, type ResponseProbe } from './response-probe';
 import { captureScript, parseCaptureOutcome } from './search-capture';
 import { countRecognized, createRequestLog, formatRequests, type RequestLog } from './send-capture';
 import { watchSentMessages } from './sent-message';
+import {
+  cleanDomEvents,
+  createSessionRecorder,
+  formatRecording,
+  landmarksScript,
+  parseLandmarks,
+} from './session-recorder';
 import { createShortcutHint, shortcutModifierFor } from './shortcut-hint';
 import { isAccountColor, MAX_NAME, makeAccount, PALETTE, readState, writeStateFile } from './state';
 import { createSwitcher } from './switcher-view';
@@ -247,6 +255,11 @@ function requestLogOf(id: string): RequestLog {
   requestLogs.set(id, log);
   return log;
 }
+
+// Dev builds only: the session being recorded, if any (see session-recorder.ts). The probe reads
+// the shape of the answers through the page's debugger; it is null when that was not possible.
+const sessionRecorder = createSessionRecorder();
+let recording: { id: string; probe: ResponseProbe | null; answers: string } | null = null;
 
 // The "claude-" prefix is historical (the tool only handled Claude): it names the session
 // folder of every account, whatever the service. Changing it would lose the sign-ins.
@@ -992,14 +1005,20 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
   if (provider.ua === 'clean') session.fromPartition(partition).setUserAgent(CLEAN_USER_AGENT);
   // A message accepted by the service opens a usage window when the previous one has ended.
   if (provider.sentMessage) {
-    // Dev builds keep the POST requests of the page for View → Development → Capture send requests.
+    // Dev builds keep the POST requests of the page for View → Development → Capture send requests,
+    // and every request while a session is recorded (View → Development → Record session).
     const log = app.isPackaged ? null : requestLogOf(acc.id);
     watchSentMessages(
       session.fromPartition(partition),
       new URL(urlOf(acc)).origin,
       provider.sentMessage,
       () => quota.messageSent(acc.id),
-      log ? (request, recognized) => log.add(request, recognized, Date.now()) : undefined
+      log
+        ? (request, recognized) => {
+            log.add(request, recognized, Date.now());
+            if (recording?.id === acc.id) sessionRecorder.request(request, recognized, Date.now());
+          }
+        : undefined
     );
   }
 
@@ -1020,6 +1039,10 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
   attachContextMenu(wc, t);
   trackShortcutHint(wc);
   wc.on('page-favicon-updated', (_event, favicons) => void learnProviderIcon(acc, wc, favicons));
+  // A page that loads while its session is recorded (a reload, a new address) is told again.
+  wc.on('dom-ready', () => {
+    if (recording?.id === acc.id) wc.send('recorder:set', true);
+  });
   wc.on('did-create-window', (child) => {
     child.webContents.setWindowOpenHandler(onWindowOpen);
     attachContextMenu(child.webContents, t);
@@ -1796,6 +1819,81 @@ async function captureConversationDom(): Promise<void> {
   );
 }
 
+// View → Development → Record session (dev builds only, see session-recorder.ts): starts, then
+// stops, the recording of what the active account's page does, on one timeline with the decisions of
+// the diagnostics journal. The report is copied to the clipboard and saved next to state.json.
+async function toggleSessionRecording(): Promise<void> {
+  const info = async (detail: string) => {
+    const options = { type: 'info' as const, message: t('sessionRecord.title'), detail };
+    if (win && !win.isDestroyed()) await dialog.showMessageBox(win, options);
+    else await dialog.showMessageBox(options);
+  };
+
+  if (recording) {
+    const current = recording;
+    recording = null;
+    const wc = views.get(current.id)?.webContents;
+    const alive = wc && !wc.isDestroyed() ? wc : null;
+    // The page reports what it still holds, and the last answers are read, before it all stops.
+    alive?.send('recorder:set', false);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    current.probe?.stop();
+    const landmarks = alive
+      ? parseLandmarks(await alive.executeJavaScript(landmarksScript()).catch(() => null))
+      : [];
+    const done = sessionRecorder.finish(Date.now());
+    buildMenu();
+    if (!done) return;
+    const report = formatRecording({
+      recording: done,
+      journal: journal.entries(),
+      landmarks,
+      answers: current.answers,
+    });
+    const dir = path.join(app.getPath('userData'), 'session-recordings');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${done.provider}-${done.startedAt}.txt`);
+    fs.writeFileSync(file, report, 'utf8');
+    clipboard.writeText(report);
+    await info(
+      t('sessionRecord.done', {
+        count: String(done.entries.length),
+        seconds: String(Math.round((done.endedAt - done.startedAt) / 1000)),
+        path: file,
+      })
+    );
+    return;
+  }
+
+  const acc = findAccount(state.activeId);
+  const wc = activeContents();
+  if (!acc || !wc) {
+    await info(t('sessionRecord.noAccount'));
+    return;
+  }
+  // The requests are watched for the services whose way of taking a message is known.
+  if (!providerOf(acc.provider).sentMessage) {
+    await info(t('sessionRecord.unsupported', { provider: acc.provider }));
+    return;
+  }
+  const origin = new URL(urlOf(acc)).origin;
+  sessionRecorder.start(acc.provider, origin, Date.now());
+  recording = { id: acc.id, probe: null, answers: 'not read' };
+  const probe = createResponseProbe(wc.debugger, origin, (answer) =>
+    sessionRecorder.body(answer, answer.lines, answer.at, answer.stream)
+  );
+  const started = await probe.start();
+  if (recording) {
+    recording.probe = started.ok ? probe : null;
+    recording.answers = started.ok
+      ? 'shapes of JSON and event-stream answers read through the page debugger'
+      : `not read, the page debugger could not be attached (${started.reason})`;
+  }
+  wc.send('recorder:set', true);
+  buildMenu();
+  await info(t(started.ok ? 'sessionRecord.started' : 'sessionRecord.startedNoAnswers'));
+}
+
 // What View → Development → Send test message sends.
 const TEST_MESSAGE = 'Bonjour';
 
@@ -1969,6 +2067,16 @@ ipcMain.on('account:side-panel', (event, open: unknown) => {
   if (open) delete acc.sidePanelClosed;
   else acc.sidePanelClosed = true;
   scheduleSave();
+});
+
+// What the page does while its session is recorded (dev builds only, see session-recorder.ts): the
+// page is a website, so what it says is cleaned before it is kept.
+ipcMain.on('account:record-dom', (event, raw: unknown) => {
+  if (app.isPackaged || !recording) return;
+  const sender = senderAccount(event);
+  if (!sender || sender.id !== recording.id) return;
+  const now = Date.now();
+  sessionRecorder.dom(cleanDomEvents(raw, now), now);
 });
 
 function handle(channel: string, fn: (...args: unknown[]) => unknown): void {
@@ -2246,6 +2354,11 @@ function buildMenu(): void {
                     id: 'capture-conversation-dom',
                     label: t('menu.captureConversationDom'),
                     click: () => void captureConversationDom(),
+                  },
+                  {
+                    id: 'record-session',
+                    label: recording ? t('menu.stopSessionRecording') : t('menu.recordSession'),
+                    click: () => void toggleSessionRecording(),
                   },
                   {
                     id: 'send-test-message',

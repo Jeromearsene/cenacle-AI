@@ -25,6 +25,8 @@ const api: MultiApi = {
   testNotifications: () => ipcRenderer.invoke('notifications:test'),
   removeAccount: (id: string) => ipcRenderer.invoke('accounts:remove', id),
   moveAccount: (id, targetId, after) => ipcRenderer.invoke('accounts:move', id, targetId, after),
+  moveGroup: (providerId, targetId, after) =>
+    ipcRenderer.invoke('accounts:moveGroup', providerId, targetId, after),
   setLayout: (mode: Layout) => ipcRenderer.invoke('layout:set', mode),
   setAccountView: (view) => ipcRenderer.invoke('view:set', view),
   placeAccount: (id, targetId, zone) => ipcRenderer.invoke('grid:place', id, targetId, zone),

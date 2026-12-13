@@ -60,7 +60,7 @@ import {
 } from '../shared/i18n';
 import { isId } from '../shared/id';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
-import { activeFilter } from '../shared/provider-view';
+import { activeFilter, displayOrder, moveGroup } from '../shared/provider-view';
 import { formatTime, parseBanner, type QuotaInfo } from '../shared/quota';
 import {
   acceleratorFromChord,
@@ -1335,9 +1335,14 @@ function addAccount(providerId: string): string {
   return acc.id;
 }
 
+/** The accounts in the order of the sidebar, which the shortcut numbers follow. */
+function orderedAccounts(): Account[] {
+  return displayOrder(state.accounts, Object.values(PROVIDERS), state.accountView);
+}
+
 /** The accounts one can switch to: in grid mode, only the ones that are in the grid. */
 function selectableIds(): string[] {
-  return state.layout === 'grid' ? leaves(state.grid) : state.accounts.map((a) => a.id);
+  return state.layout === 'grid' ? leaves(state.grid) : orderedAccounts().map((a) => a.id);
 }
 
 function selectAccount(id: string): boolean {
@@ -1385,11 +1390,21 @@ function setLayout(mode: Layout): void {
   refresh();
 }
 
-/** Only the sidebar list changes: the pages, the grid and the shortcuts stay as they are. */
+/** Puts the group of a service before (or after) another one in the grouped view. */
+function reorderGroup(id: string, targetId: string, after: boolean): boolean {
+  const providers = Object.values(PROVIDERS);
+  const groups = moveGroup(state.accounts, providers, state.accountView, id, targetId, after);
+  if (!groups) return false;
+  state.accountView = { ...state.accountView, groups };
+  refresh({ relayout: false });
+  return true;
+}
+
+/** The sidebar list and the shortcut numbers follow it: the pages and the grid stay as they are. */
 function setAccountView(filter: unknown, sort: unknown): void {
   if (filter !== null && !isProviderId(filter)) return;
   if (sort !== 'manual' && sort !== 'provider') return;
-  state.accountView = { filter, sort };
+  state.accountView = { ...state.accountView, filter, sort };
   refresh({ relayout: false });
 }
 
@@ -2011,6 +2026,14 @@ handle(
   (id, targetId, after) =>
     isId(id) && isId(targetId) && typeof after === 'boolean' && reorderAccount(id, targetId, after)
 );
+handle(
+  'accounts:moveGroup',
+  (id, targetId, after) =>
+    isProviderId(id) &&
+    isProviderId(targetId) &&
+    typeof after === 'boolean' &&
+    reorderGroup(id, targetId, after)
+);
 handle('layout:set', (mode) => setLayout(mode as Layout));
 handle('view:set', (view) => {
   if (typeof view === 'object' && view !== null) {
@@ -2063,7 +2086,7 @@ const SIDEBAR_MODE_LABELS: Record<SidebarMode, MessageKey> = {
 };
 
 function buildMenu(): void {
-  const accountItems: MenuItemConstructorOptions[] = state.accounts
+  const accountItems: MenuItemConstructorOptions[] = orderedAccounts()
     .slice(0, MAX_ACCOUNT_SHORTCUTS)
     .map((acc, i) => ({
       label: acc.name.replace(/&/g, '&&'),

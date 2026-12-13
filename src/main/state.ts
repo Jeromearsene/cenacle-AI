@@ -116,9 +116,12 @@ function parseAccount(a: unknown): Account | null {
 /** A state saved before the sidebar could be filtered has no view: every account, in order. */
 export function parseAccountView(v: unknown, accounts: Account[]): AccountView {
   const raw = isRecord(v) ? v : {};
+  const groups = Array.isArray(raw.groups) ? [...new Set(raw.groups.filter(isProviderId))] : [];
   return {
     filter: activeFilter(accounts, isProviderId(raw.filter) ? raw.filter : null),
     sort: raw.sort === 'provider' ? 'provider' : 'manual',
+    // state v1 to v6: no "groups" field, the groups followed the order of the service list
+    ...(groups.length > 0 ? { groups } : {}),
   };
 }
 

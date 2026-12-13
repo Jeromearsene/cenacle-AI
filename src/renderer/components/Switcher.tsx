@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { translator } from '../../shared/i18n';
+import { displayOrder } from '../../shared/provider-view';
 import { accountShortcutLabel, formatAccelerator } from '../../shared/shortcuts';
 import type { SwitcherPanel } from '../../shared/switcher';
 import type { PublicState } from '../../shared/types';
@@ -40,6 +41,8 @@ function Panel({ state, panel }: { state: PublicState; panel: SwitcherPanel }) {
   const origin = useRef<{ x: number; y: number } | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const selected = state.accounts.find((a) => a.id === panel.selectedId);
+  // The order of the sidebar, which the shortcut numbers follow.
+  const ordered = displayOrder(state.accounts, state.providers, state.accountView);
 
   useSwitcherKeys(list, panel.ids);
   useSelectedInView(list, panel.selectedId);
@@ -103,7 +106,7 @@ function Panel({ state, panel }: { state: PublicState; panel: SwitcherPanel }) {
                   account={account}
                   selected={id === panel.selectedId}
                   shortcut={accountShortcutLabel(
-                    state.accounts.findIndex((a) => a.id === id),
+                    ordered.findIndex((a) => a.id === id),
                     isMac
                   )}
                   now={now}

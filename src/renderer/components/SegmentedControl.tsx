@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useRef } from 'preact/hooks';
+import { onRadioKeyDown } from './radio-keys';
 
 interface Option<T extends string> {
   value: T;
@@ -32,21 +32,6 @@ export function SegmentedControl<T extends string>({
   onChange,
   hint = null,
 }: Props<T>) {
-  const wrap = useRef<HTMLDivElement>(null);
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    let dir = 0;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') dir = 1;
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') dir = -1;
-    else return;
-    e.preventDefault();
-    const i = options.findIndex((o) => o.value === value);
-    const next = options[(i + dir + options.length) % options.length];
-    if (!next) return;
-    onChange(next.value);
-    wrap.current?.querySelectorAll<HTMLElement>('[role=radio]')[options.indexOf(next)]?.focus();
-  };
-
   return (
     <div>
       <div class={hideLabel ? 'sr-only' : LABEL_CLASS}>
@@ -58,10 +43,16 @@ export function SegmentedControl<T extends string>({
         )}
       </div>
       <div
-        ref={wrap}
         role="radiogroup"
         aria-label={label}
-        onKeyDown={onKeyDown}
+        onKeyDown={(e) =>
+          onRadioKeyDown(
+            e,
+            options.map((o) => o.value),
+            value,
+            onChange
+          )
+        }
         class="flex flex-wrap gap-0.5 rounded-lg bg-hover p-0.5"
       >
         {options.map((o) => (

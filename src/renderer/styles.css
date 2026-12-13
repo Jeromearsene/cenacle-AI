@@ -245,3 +245,186 @@
     color-mix(in srgb, var(--color-quota-est) 40%, transparent) 4px 7px
   );
 }
+
+/* The drawings of the Settings (settings/diagrams.tsx). Each is a complete picture at rest; it
+   moves only while it is hovered or focused, and never when the system asks for less motion.
+   It moves as soon as the pointer is there: someone who only passes by must see it. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.demo:hover, .demo:focus-visible) {
+    .diagram-to-full {
+      animation: diagram-to-full 2.4s ease-out infinite;
+    }
+    .diagram-to-icons {
+      animation: diagram-to-icons 2.4s ease-out infinite;
+    }
+    .diagram-to-hidden {
+      animation: diagram-to-hidden 2.4s ease-out infinite;
+    }
+    .diagram-first-cell {
+      animation: diagram-first-cell 3s ease-out infinite;
+    }
+    .diagram-other-cell {
+      animation: diagram-other-cell 3s ease-out infinite;
+    }
+    .diagram-highlight {
+      animation: diagram-highlight 4.5s steps(1, end) infinite;
+    }
+    .diagram-held-key {
+      animation: diagram-held-key 4.5s steps(1, end) infinite;
+    }
+    .diagram-pressed-key {
+      animation: diagram-pressed-key 4.5s steps(1, end) infinite;
+    }
+    .diagram-ring-recent {
+      animation: diagram-ring-recent 2.4s steps(1, end) -1.05s infinite;
+    }
+    .diagram-ring-list {
+      animation: diagram-ring-list 3.6s steps(1, end) -0.75s infinite;
+    }
+    .diagram-reveal {
+      animation: diagram-reveal 6s linear infinite;
+    }
+    .diagram-playhead {
+      animation: diagram-playhead 6s linear infinite;
+      opacity: 1;
+    }
+  }
+}
+
+@keyframes diagram-to-full {
+  0% {
+    width: 0;
+  }
+  35%,
+  100% {
+    width: 52px;
+  }
+}
+@keyframes diagram-to-icons {
+  0% {
+    width: 52px;
+  }
+  35%,
+  100% {
+    width: 18px;
+  }
+}
+@keyframes diagram-to-hidden {
+  0% {
+    width: 18px;
+  }
+  35%,
+  100% {
+    width: 0;
+  }
+}
+@keyframes diagram-first-cell {
+  0% {
+    flex-grow: 30;
+  }
+  35%,
+  100% {
+    flex-grow: 1;
+  }
+}
+@keyframes diagram-other-cell {
+  0% {
+    flex-grow: 0;
+    opacity: 0;
+    margin-left: -4px;
+  }
+  35%,
+  100% {
+    flex-grow: 1;
+    opacity: 1;
+    margin-left: 0;
+  }
+}
+@keyframes diagram-highlight {
+  0% {
+    transform: translateX(0);
+  }
+  22% {
+    transform: translateX(76px);
+  }
+  44%,
+  100% {
+    transform: translateX(152px);
+  }
+}
+/* The held key stays down until the switch is made; the other one is pressed twice. */
+@keyframes diagram-held-key {
+  0%,
+  65% {
+    transform: translateY(2px);
+    background: var(--color-accent);
+    color: #2b2a27;
+  }
+  66%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes diagram-pressed-key {
+  0%,
+  14% {
+    transform: none;
+  }
+  15% {
+    transform: translateY(2px);
+    background: var(--color-accent);
+    color: #2b2a27;
+  }
+  22% {
+    transform: none;
+  }
+  37% {
+    transform: translateY(2px);
+    background: var(--color-accent);
+    color: #2b2a27;
+  }
+  44%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes diagram-ring-recent {
+  0% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(92px);
+  }
+}
+@keyframes diagram-ring-list {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(46px);
+  }
+  50% {
+    transform: translateX(92px);
+  }
+  75% {
+    transform: translateX(138px);
+  }
+}
+@keyframes diagram-reveal {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  80%,
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes diagram-playhead {
+  0% {
+    left: 0;
+  }
+  80%,
+  100% {
+    left: 100%;
+  }
+}

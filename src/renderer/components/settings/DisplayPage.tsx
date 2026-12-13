@@ -1,4 +1,3 @@
-import type { ComponentType } from 'preact';
 import type { MessageKey } from '../../../shared/i18n';
 import { splitShortcut } from '../../../shared/shortcuts';
 import type { SidebarMode } from '../../../shared/sidebar';
@@ -6,19 +5,29 @@ import type { SwitcherOrder } from '../../../shared/switcher';
 import type { PublicState } from '../../../shared/types';
 import { useT } from '../../i18n';
 import { api } from '../../use-multi';
-import { SidebarFullIcon, SidebarHiddenIcon, SidebarIconsIcon } from '../icons';
-import { SegmentedControl } from '../SegmentedControl';
+import { ChoiceCards } from './ChoiceCards';
+import {
+  diagramColors,
+  LayoutDrawing,
+  OrderDrawing,
+  SidebarDrawing,
+  SwitcherDrawing,
+} from './diagrams';
 import { isMac, type Navigate, Section, ShortcutLink } from './parts';
 
-const SIDEBAR_MODES: { value: SidebarMode; label: MessageKey; icon: ComponentType }[] = [
-  { value: 'full', label: 'settings.sidebarFull', icon: SidebarFullIcon },
-  { value: 'icons', label: 'settings.sidebarIcons', icon: SidebarIconsIcon },
-  { value: 'hidden', label: 'settings.sidebarHidden', icon: SidebarHiddenIcon },
+const SIDEBAR_MODES: { value: SidebarMode; label: MessageKey }[] = [
+  { value: 'full', label: 'settings.sidebarFull' },
+  { value: 'icons', label: 'settings.sidebarIcons' },
+  { value: 'hidden', label: 'settings.sidebarHidden' },
 ];
 
-const SWITCHER_ORDERS: { value: SwitcherOrder; label: MessageKey }[] = [
-  { value: 'recent', label: 'settings.switcherOrderRecent' },
-  { value: 'list', label: 'settings.switcherOrderList' },
+const SWITCHER_ORDERS: { value: SwitcherOrder; label: MessageKey; hint: MessageKey }[] = [
+  {
+    value: 'recent',
+    label: 'settings.switcherOrderRecent',
+    hint: 'settings.switcherOrderRecentHint',
+  },
+  { value: 'list', label: 'settings.switcherOrderList', hint: 'settings.switcherOrderListHint' },
 ];
 
 export function DisplayPage({ state, navigate }: { state: PublicState; navigate: Navigate }) {
@@ -39,30 +48,30 @@ export function DisplayPage({ state, navigate }: { state: PublicState; navigate:
           />
         }
       >
-        <SegmentedControl
-          hideLabel
+        <ChoiceCards
           label={t('settings.sidebar')}
           value={state.sidebarMode}
-          options={SIDEBAR_MODES.map(({ value, label, icon: Glyph }) => ({
+          choices={SIDEBAR_MODES.map(({ value, label }) => ({
             value,
             label: t(label),
-            icon: <Glyph />,
+            drawing: <SidebarDrawing mode={value} colors={diagramColors(state, 3)} />,
           }))}
           onChange={(mode) => void api.setSidebarMode(mode)}
         />
       </Section>
-      <Section
-        title={t('settings.layout')}
-        hint={t('settings.layoutHint')}
-        aside={
+      <section class="flex flex-wrap items-center gap-5 border-t border-line pt-5">
+        <div class="min-w-[220px] flex-1">
+          <h3 class="m-0 text-[14px] font-semibold text-ink">{t('settings.layout')}</h3>
+          <p class="mt-0.5 mb-2 text-muted">{t('settings.layoutHint')}</p>
           <ShortcutLink
             target="layout"
             accelerator={state.layoutShortcut}
             name="settings.layoutShortcut"
             navigate={navigate}
           />
-        }
-      />
+        </div>
+        <LayoutDrawing colors={diagramColors(state, 3)} />
+      </section>
       <Section
         title={t('settings.switching')}
         hint={
@@ -77,19 +86,18 @@ export function DisplayPage({ state, navigate }: { state: PublicState; navigate:
           />
         }
       >
-        <SegmentedControl
+        <SwitcherDrawing held={held} pressed={key} colors={diagramColors(state, 4)} />
+        <ChoiceCards
           label={t('settings.switcherOrder')}
           value={state.switcherOrder}
-          options={SWITCHER_ORDERS.map(({ value, label }) => ({ value, label: t(label) }))}
+          choices={SWITCHER_ORDERS.map(({ value, label, hint }) => ({
+            value,
+            label: t(label),
+            hint: t(hint),
+            drawing: <OrderDrawing order={value} colors={diagramColors(state, 4)} />,
+          }))}
           onChange={(order) => void api.setSwitcherOrder(order)}
         />
-        <p class="m-0 mt-1.5 px-0.5 text-[11px] text-muted">
-          {t(
-            state.switcherOrder === 'recent'
-              ? 'settings.switcherOrderRecentHint'
-              : 'settings.switcherOrderListHint'
-          )}
-        </p>
       </Section>
     </>
   );

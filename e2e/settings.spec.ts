@@ -88,11 +88,14 @@ test('the panel: defaults, icons, closing, categories, keyboard and the menu ite
     );
     await closePanel(panel);
   });
-  await test.step('each sidebar mode has an icon, like the language and theme options', async () => {
-    const panel = await openSettings(sidebar, 'display');
-    const modes = panel.getByRole('radiogroup', { name: 'Sidebar' }).getByRole('radio');
-    await expect(modes).toHaveCount(3);
-    for (const mode of await modes.all()) await expect(mode.locator('svg')).toHaveCount(1);
+  await test.step('each theme, sidebar mode and order is drawn', async () => {
+    const panel = await openSettings(sidebar, 'general');
+    const drawings = (name: string) =>
+      panel.getByRole('radiogroup', { name }).locator('[data-drawing]');
+    await expect(drawings('Theme')).toHaveCount(3);
+    await showSettingsPage(panel, 'display');
+    await expect(drawings('Sidebar')).toHaveCount(3);
+    await expect(drawings('Order when switching accounts')).toHaveCount(2);
     await closePanel(panel);
   });
   await test.step('closes on Escape and on an outside click', async () => {
@@ -403,6 +406,29 @@ test.describe('shortcuts shown on other pages', () => {
       await expect(panel.locator('kbd', { hasText: shown(accelerator) })).not.toHaveCount(0);
     }
   });
+});
+
+test('the drawings move when hovered, unless less motion is asked for', async ({ launch }) => {
+  const { sidebar } = await launch();
+  await sidebar.emulateMedia({ reducedMotion: 'no-preference' });
+  const panel = await openSettings(sidebar, 'display');
+  const icons = panel.getByRole('radio', { name: 'Icons' });
+  const moving = () =>
+    icons.locator('.diagram-to-icons').evaluate((el) => getComputedStyle(el).animationName);
+
+  // at rest the drawing is a still picture
+  await panel.getByRole('tab', { name: 'Display' }).hover();
+  await expect.poll(moving).toBe('none');
+  await icons.hover();
+  await expect.poll(moving).toBe('diagram-to-icons');
+
+  await sidebar.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(moving).toBe('none');
+
+  // the keys drawn are those of the shortcut in use
+  const keys = panel.getByTestId('switcher-drawing').locator('kbd');
+  await expect(keys).toHaveCount(2);
+  await expect(keys.last()).toHaveText('Tab');
 });
 
 test('the diagnostics page can test the notifications', async ({ launch }) => {

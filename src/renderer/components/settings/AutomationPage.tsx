@@ -1,6 +1,7 @@
 import type { PublicState } from '../../../shared/types';
 import { useT } from '../../i18n';
 import { showWakeField, WakeField } from '../WakeField';
+import { RelaunchTimeline } from './diagrams';
 import { Facts, LINK_CLASS, Section, Steps, Subtitle } from './parts';
 import { RelaunchSwitch, relaunchable } from './RelaunchSwitch';
 
@@ -31,6 +32,7 @@ export function AutomationPage({ state }: { state: PublicState }) {
           </div>
         )}
         <Subtitle>{t('settings.onYourAccount')}</Subtitle>
+        <RelaunchTimeline />
         <Steps
           steps={[
             [t('settings.relaunchStep1'), t('settings.relaunchStep1Text')],

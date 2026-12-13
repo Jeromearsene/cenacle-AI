@@ -126,7 +126,7 @@ export function Steps({ steps }: { steps: [title: string, text: string][] }) {
 }
 
 /** The cases worth knowing, as pairs. */
-export function Facts({ facts }: { facts: [title: string, text: string][] }) {
+export function Facts({ facts }: { facts: [title: string, text: ComponentChildren][] }) {
   return (
     <dl class="m-0 rounded-[10px] border border-line px-3.5 py-1">
       {facts.map(([title, text]) => (

@@ -103,6 +103,7 @@ export function reservedAccelerators(isMac: boolean): ReadonlySet<string> {
     ...Array.from({ length: MAX_ACCOUNT_SHORTCUTS }, (_, i) => `CmdOrCtrl+${i + 1}`),
     'CmdOrCtrl+,',
     'CmdOrCtrl+R',
+    'CmdOrCtrl+Shift+F',
     'CmdOrCtrl+Plus',
     'CmdOrCtrl+=',
     'CmdOrCtrl+-',

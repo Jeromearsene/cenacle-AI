@@ -208,3 +208,11 @@ export const PulseIcon = () => (
     <path d="M2.5 11H6l2-6 3.5 10 2-6 1 2h3" />
   </Icon>
 );
+
+/** A magnifying glass: search. */
+export const SearchIcon = ({ size = 15 }: { size?: number }) => (
+  <Icon size={size}>
+    <circle cx="9" cy="9" r="6.5" />
+    <path d="M17 17l-5-5" />
+  </Icon>
+);

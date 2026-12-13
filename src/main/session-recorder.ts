@@ -11,7 +11,7 @@
 // What is kept, as in the other captures, never what a person wrote or read:
 //   - requests: method, path (ids masked), the NAMES of the query parameters (never their values),
 //     status, type of the answer. No header value other than the type, no body.
-//   - answers: only the shape of a JSON or event-stream answer, field names and kinds (see
+//   - answers: only the shape of a JSON, event-stream or protobuf answer, field names and kinds (see
 //     json-shape.ts); a moment shows as its distance from now (`time(+4h52m)`), never a text.
 //   - the page: elements that appeared, went away or changed (tag, `data-testid`, `role`, a few
 //     state attributes), never their text.
@@ -302,7 +302,7 @@ export function formatRecording({
     '',
     'Kinds of lines (nothing a person wrote or read is kept):',
     '  net      request seen by the app: method, path (ids masked), query parameter names, status, type of the answer',
-    '  body     shape of a JSON or event-stream answer: field names and kinds; time(+4h52m) is a moment, 4h52m from now',
+    '  body     shape of a JSON, event-stream or protobuf answer: field names and kinds (protobuf: field numbers); time(+4h52m) is a moment, 4h52m from now',
     '  dom      element of the page added (+), removed (-) or changed (~): tag, data-testid, role; composer = the message box',
     '  journal  what the app decided, as in the diagnostics journal',
     '',

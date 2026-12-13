@@ -47,6 +47,7 @@ test.describe('View → Development → Record session', () => {
     // What a conversation page does when a message is sent: calls, a reply that streams, a box
     // that empties.
     await send('/api/organizations/o1/chat_conversations/c1/title?token=abc123', 'secret body');
+    await send('/claudeai-rpc/anthropic.Usage/Get', 'secret call');
     await send('/api/organizations/o1/chat_conversations/c1/completion', 'secret prompt');
     await evalIn(
       app,
@@ -86,7 +87,7 @@ test.describe('View → Development → Record session', () => {
     expect(report).toContain(`Service: claude (${new URL(service.url).origin})`);
     expect(report).toMatch(/\nAccount: Claude 1 \(claude\) #\w+\n/);
     expect(report).toContain(
-      'Answers: shapes of JSON and event-stream answers read through the page debugger'
+      'Answers: shapes of JSON, event-stream and protobuf answers read through the page debugger'
     );
     // The calls: every verb is kept, the query by its names, the message marked.
     expect(report).toMatch(
@@ -103,6 +104,10 @@ test.describe('View → Development → Record session', () => {
       /body +POST \/api\/organizations\/o1\/chat_conversations\/c1\/completion {2}stream:/
     );
     expect(report).toContain('    message_stop {}');
+    // A protobuf answer: by field numbers, the moment as its distance from now.
+    expect(report).toMatch(
+      /body +POST \/claudeai-rpc\/anthropic\.Usage\/Get {2}\{1:string,2:varint\(7\),3:\{1:time\(\+2h5\dm\)\}\}/
+    );
     // The page: the box, the reply and its streaming mark.
     expect(report).toMatch(/dom +\+ div\[data-testid=chat-input\]\[role=textbox\]/);
     expect(report).toMatch(/dom +composer empty/);

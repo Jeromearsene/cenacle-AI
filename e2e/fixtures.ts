@@ -126,6 +126,34 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
       res.end(FAVICON);
       return;
     }
+    // A call to the service's own RPC (Connect): answered in protobuf, as the real one does. The
+    // answer holds a text, a number and a moment (3 hours from now, as a Timestamp).
+    if (req.method === 'POST' && req.url?.startsWith('/claudeai-rpc/')) {
+      req.resume();
+      req.on('end', () => {
+        const at = Math.floor(Date.now() / 1000) + 3 * 3600;
+        const varint = (value: number) => {
+          const out: number[] = [];
+          let rest = value;
+          while (rest >= 0x80) {
+            out.push((rest % 0x80) | 0x80);
+            rest = Math.floor(rest / 0x80);
+          }
+          out.push(rest);
+          return out;
+        };
+        const timestamp = [0x08, ...varint(at)];
+        res.setHeader('content-type', 'application/proto');
+        res.end(
+          Buffer.from([
+            ...[0x0a, 0x0c, ...Buffer.from('secret value')],
+            ...[0x10, 0x07],
+            ...[0x1a, timestamp.length, ...timestamp],
+          ])
+        );
+      });
+      return;
+    }
     // The request a service page makes to send a message (see providers.ts): accepted and
     // streamed, or refused (the limit is reached) when the conversation is called "refused". Any
     // other request of a conversation (its title, say) is answered with plain JSON.

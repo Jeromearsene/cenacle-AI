@@ -1886,7 +1886,7 @@ async function toggleSessionRecording(): Promise<void> {
   if (recording) {
     recording.probe = started.ok ? probe : null;
     recording.answers = started.ok
-      ? 'shapes of JSON and event-stream answers read through the page debugger'
+      ? 'shapes of JSON, event-stream and protobuf answers read through the page debugger'
       : `not read, the page debugger could not be attached (${started.reason})`;
   }
   wc.send('recorder:set', true);

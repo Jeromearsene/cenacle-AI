@@ -20,7 +20,7 @@ import {
   SIDEBAR_ICONS_W,
   sidebarWidthFor,
 } from '../src/shared/sidebar';
-import { expect, test, visibleViewX } from './fixtures';
+import { expect, openSettings, test, visibleViewX } from './fixtures';
 
 /** The shortcut to the next account on the machine running the tests. */
 const SWITCHER = defaultShortcut('switcher', process.platform === 'darwin');
@@ -297,14 +297,13 @@ test('settings: the mode can be picked, and Settings still opens with the sideba
   launch,
 }) => {
   const { app, sidebar } = await launch();
-  await sidebar.getByRole('button', { name: 'Settings' }).click();
-  const dialog = sidebar.getByRole('dialog');
+  const dialog = await openSettings(sidebar, 'display');
   await dialog.getByRole('radio', { name: 'Icons' }).click();
   await expect.poll(() => asideWidth(sidebar).then(Math.round)).toBe(SIDEBAR_ICONS_W);
   await dialog.getByRole('radio', { name: 'Hidden' }).click();
   await expect(sidebar.locator('aside')).toHaveCount(0);
   await expect(dialog).toBeVisible(); // the dialog is not part of the sidebar
-  await expect(dialog.getByTestId('sidebar-shortcut')).toHaveText(
+  await expect(dialog.getByTestId('sidebar-shortcut-shown')).toHaveText(
     formatAccelerator(DEFAULT_SIDEBAR_SHORTCUT, process.platform === 'darwin')
   );
   await dialog.getByRole('button', { name: 'Close' }).click();
@@ -329,8 +328,7 @@ test('the shortcut can be changed in the settings: it is captured, used by the m
   launch,
 }) => {
   const { app, sidebar } = await launch();
-  await sidebar.getByRole('button', { name: 'Settings' }).click();
-  const dialog = sidebar.getByRole('dialog');
+  const dialog = await openSettings(sidebar, 'shortcuts');
   const field = dialog.getByRole('group', { name: 'Shortcut to switch the sidebar mode' });
   await field.getByRole('button', { name: 'Change' }).click();
   await expect(field.getByRole('button', { name: /Press the new shortcut/ })).toBeVisible();
@@ -380,7 +378,7 @@ test('the shortcut can be changed in the settings: it is captured, used by the m
     .toBe('CmdOrCtrl+Alt+J');
 
   // and can be restored
-  await again.sidebar.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(again.sidebar, 'shortcuts');
   await again.sidebar.getByRole('button', { name: 'Restore the default shortcut' }).click();
   await expect
     .poll(() =>
@@ -405,8 +403,7 @@ test('the layout shortcut can be changed in the settings, and is used by the men
   launch,
 }) => {
   const { app, sidebar } = await launch();
-  await sidebar.getByRole('button', { name: 'Settings' }).click();
-  const dialog = sidebar.getByRole('dialog');
+  const dialog = await openSettings(sidebar, 'shortcuts');
   const field = dialog.getByRole('group', { name: 'Shortcut to switch the layout' });
   const mac = process.platform === 'darwin';
   await expect(field.getByTestId('layout-shortcut')).toHaveText(
@@ -448,8 +445,7 @@ test('the shortcut to the next account can be changed in the settings, and the m
   launch,
 }) => {
   const { app, sidebar } = await launch();
-  await sidebar.getByRole('button', { name: 'Settings' }).click();
-  const dialog = sidebar.getByRole('dialog');
+  const dialog = await openSettings(sidebar, 'shortcuts');
   const field = dialog.getByRole('group', { name: 'Shortcut to switch accounts' });
   const mac = process.platform === 'darwin';
   await expect(field.getByTestId('switcher-shortcut')).toHaveText(formatAccelerator(SWITCHER, mac));

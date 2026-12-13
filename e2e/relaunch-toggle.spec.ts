@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { addAccount, expect, readState, test } from './fixtures';
+import { addAccount, expect, openSettings, readState, test } from './fixtures';
 
 // The first account is a Claude one, the only service the app can write to by itself so far.
 const header = (sidebar: Page) => sidebar.locator('.cell-head').first();
@@ -75,8 +75,7 @@ test('the sidebar row has the same button on hover, and from the keyboard', asyn
 test('it is the same switch as in Settings', async ({ launch }) => {
   const { sidebar } = await launch();
   await header(sidebar).getByTestId('relaunch-toggle').click();
-  await sidebar.locator('#settings > button').click();
-  const panel = sidebar.locator('[role="dialog"]');
+  const panel = await openSettings(sidebar, 'automation');
   const setting = panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
   await expect(setting).toHaveAttribute('aria-checked', 'true');
   // From there too, the header and the sidebar follow.

@@ -277,3 +277,28 @@ export function formatAcceleratorRest(accelerator: string, isMac: boolean): stri
   if (!parts || parts.modifiers[0] !== 'CmdOrCtrl') return formatAccelerator(accelerator, isMac);
   return formatAccelerator([...parts.modifiers.slice(1), parts.key].join('+'), isMac);
 }
+
+/**
+ * A shortcut in two parts, for sentences such as "hold ⌃, press Tab": the modifiers that stay down
+ * (empty when the shortcut has none, a function key alone) and the key that is pressed.
+ */
+export function splitShortcut(accelerator: string, isMac: boolean): { held: string; key: string } {
+  const parts = splitAccelerator(accelerator);
+  if (!parts) return { held: '', key: accelerator };
+  const held = parts.modifiers.length
+    ? formatAccelerator([...parts.modifiers, 'X'].join('+'), isMac).slice(0, isMac ? -1 : -2)
+    : '';
+  return { held, key: formatAccelerator(parts.key, isMac) };
+}
+
+/** The shortcuts that cannot be changed, as the settings list them (see the application menu). */
+export function fixedAccelerators(isMac: boolean) {
+  return {
+    accounts: ['CmdOrCtrl+1', `CmdOrCtrl+${MAX_ACCOUNT_SHORTCUTS}`],
+    settings: ['CmdOrCtrl+,'],
+    reload: ['CmdOrCtrl+R'],
+    zoom: ['CmdOrCtrl+Plus', 'CmdOrCtrl+-', 'CmdOrCtrl+0'],
+    fullscreen: [isMac ? 'CmdOrCtrl+Ctrl+F' : 'F11'],
+    devTools: ['CmdOrCtrl+Alt+I'],
+  };
+}

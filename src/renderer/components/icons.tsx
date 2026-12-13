@@ -217,3 +217,36 @@ export const SingleLayoutIcon = () => (
     <rect x="3" y="3" width="14" height="14" rx="2" />
   </Icon>
 );
+
+/** Three sliders: the general settings. */
+export const SlidersIcon = () => (
+  <Icon size={17}>
+    <path d="M3 5h9M16 5h1M3 10h2M9 10h8M3 15h7M14 15h3" />
+    <circle cx="14" cy="5" r="1.8" />
+    <circle cx="7" cy="10" r="1.8" />
+    <circle cx="12" cy="15" r="1.8" />
+  </Icon>
+);
+
+/** A head and shoulders: the accounts. */
+export const PersonIcon = () => (
+  <Icon size={17}>
+    <circle cx="10" cy="6.7" r="3.2" />
+    <path d="M3.5 17c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5" />
+  </Icon>
+);
+
+/** A keyboard: the shortcuts. */
+export const KeyboardIcon = () => (
+  <Icon size={17}>
+    <rect x="2.5" y="5" width="15" height="10" rx="2" />
+    <path d="M5.5 8h.1M8.5 8h.1M11.5 8h.1M14.5 8h.1M6 12h8" />
+  </Icon>
+);
+
+/** A heartbeat: diagnostics. */
+export const PulseIcon = () => (
+  <Icon size={17}>
+    <path d="M2.5 11H6l2-6 3.5 10 2-6 1 2h3" />
+  </Icon>
+);

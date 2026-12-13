@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
+import { BUTTON_CLASS, Section } from './settings/parts';
 
 /** Exports the diagnostics journal (see diagnostics-log.ts) to a text file, and copies it. */
 export function DiagnosticsField() {
@@ -18,15 +19,12 @@ export function DiagnosticsField() {
     );
   };
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a <fieldset> brings its own border and layout; a labelled group is all that is needed
-    <div role="group" aria-label={t('settings.diagnostics')}>
-      <div class="mb-1 px-0.5 text-[11px] text-muted">{t('settings.diagnostics')}</div>
-      <p class="mb-1.5 px-0.5 text-[11px] text-muted">{t('settings.diagnosticsHint')}</p>
+    <Section title={t('settings.diagnostics')} hint={t('settings.diagnosticsHint')}>
       <button
         type="button"
         disabled={busy}
         data-testid="diagnostics-export"
-        class="cursor-pointer rounded-[7px] border border-line bg-transparent px-2.5 py-1 text-[12px] text-ink hover:bg-hover disabled:opacity-60 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+        class={BUTTON_CLASS}
         onClick={() => void exportJournal()}
       >
         {t('settings.diagnosticsExport')}
@@ -36,6 +34,6 @@ export function DiagnosticsField() {
           {message}
         </p>
       )}
-    </div>
+    </Section>
   );
 }

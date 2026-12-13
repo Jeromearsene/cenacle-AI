@@ -1,45 +1,34 @@
 import type { ComponentType } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
-import { LOCALE_LABELS, LOCALES, type MessageKey } from '../../shared/i18n';
-import type { SidebarMode } from '../../shared/sidebar';
-import type { SwitcherOrder } from '../../shared/switcher';
-import type { PublicState, Theme } from '../../shared/types';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import type { MessageKey } from '../../shared/i18n';
+import type { ShortcutTarget } from '../../shared/shortcuts';
+import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
-import { api } from '../use-multi';
 import { hideServiceViews } from '../views-hidden';
-import { AccountsField } from './AccountsField';
-import { AutoGreetingField } from './AutoGreetingField';
-import { DiagnosticsField } from './DiagnosticsField';
 import { IconButton } from './IconButton';
 import {
-  LanguageBadge,
-  MoonIcon,
-  SidebarFullIcon,
-  SidebarHiddenIcon,
-  SidebarIconsIcon,
-  SunIcon,
-  SystemIcon,
+  KeyboardIcon,
+  PersonIcon,
+  PulseIcon,
+  RelaunchIcon,
+  SidebarIcon,
+  SlidersIcon,
 } from './icons';
-import { SegmentedControl } from './SegmentedControl';
-import { ShortcutField } from './ShortcutField';
-import { WakeField } from './WakeField';
+import { AccountsPage } from './settings/AccountsPage';
+import { AutomationPage } from './settings/AutomationPage';
+import { DiagnosticsPage } from './settings/DiagnosticsPage';
+import { DisplayPage } from './settings/DisplayPage';
+import { GeneralPage } from './settings/GeneralPage';
+import type { Navigate, SettingsPageId } from './settings/parts';
+import { ShortcutsPage } from './settings/ShortcutsPage';
 
-// "System" comes first in both groups: it is the default, and the same place in each.
-const THEMES: { value: Theme; label: MessageKey; icon: ComponentType }[] = [
-  { value: 'system', label: 'settings.system', icon: SystemIcon },
-  { value: 'light', label: 'settings.themeLight', icon: SunIcon },
-  { value: 'dark', label: 'settings.themeDark', icon: MoonIcon },
-];
-
-const SIDEBAR_MODES: { value: SidebarMode; label: MessageKey; icon: ComponentType }[] = [
-  { value: 'full', label: 'settings.sidebarFull', icon: SidebarFullIcon },
-  { value: 'icons', label: 'settings.sidebarIcons', icon: SidebarIconsIcon },
-  { value: 'hidden', label: 'settings.sidebarHidden', icon: SidebarHiddenIcon },
-];
-
-const SWITCHER_ORDERS: { value: SwitcherOrder; label: MessageKey }[] = [
-  { value: 'recent', label: 'settings.switcherOrderRecent' },
-  { value: 'list', label: 'settings.switcherOrderList' },
+const PAGES: { id: SettingsPageId; label: MessageKey; icon: ComponentType }[] = [
+  { id: 'general', label: 'settings.general', icon: SlidersIcon },
+  { id: 'display', label: 'settings.display', icon: () => <SidebarIcon size={17} /> },
+  { id: 'accounts', label: 'settings.accounts', icon: PersonIcon },
+  { id: 'automation', label: 'settings.automation', icon: () => <RelaunchIcon size={17} /> },
+  { id: 'shortcuts', label: 'settings.shortcuts', icon: KeyboardIcon },
+  { id: 'diagnostics', label: 'settings.diagnostics', icon: PulseIcon },
 ];
 
 /** The button that opens the settings: wide in the full sidebar, a small icon in the rail. */
@@ -78,9 +67,10 @@ export function SettingsButton({
 }
 
 /**
- * The settings dialog. It is mounted once, by the app, whatever the sidebar looks like: changing
- * the sidebar mode from here swaps the sidebar for another one, and must not close the dialog.
- * ⌘, / Ctrl+, (and the menu) open it even when there is no button on screen.
+ * The settings dialog: the categories at the left, one page at a time at the right. It is mounted
+ * once, by the app, whatever the sidebar looks like: changing the sidebar mode from here swaps the
+ * sidebar for another one, and must not close the dialog. ⌘, / Ctrl+, (and the menu) open it even
+ * when there is no button on screen.
  */
 export function Settings({
   state,
@@ -93,149 +83,150 @@ export function Settings({
 }) {
   const t = useT();
   const dialog = useRef<HTMLDivElement>(null);
+  // Kept while the app runs: the dialog opens again where it was left.
+  const [page, setPage] = useState<SettingsPageId>('general');
+  // The shortcut a link of another page leads to.
+  const [shortcut, setShortcut] = useState<ShortcutTarget | null>(null);
+
+  const focusTab = useCallback((id: SettingsPageId) => {
+    dialog.current?.querySelector<HTMLElement>(`#settings-tab-${id}`)?.focus();
+  }, []);
+  const navigate: Navigate = (next, target) => {
+    setPage(next);
+    setShortcut(target ?? null);
+    // The link that was pressed goes away with its page: the focus must stay in the dialog. A
+    // shortcut takes it itself (see ShortcutField).
+    if (!target) focusTab(next);
+  };
 
   // The service pages are WebContentsViews, native layers the main process stacks above this
   // window's own page (see main/index.ts), so this dialog can only ever appear to cover them if
   // main hides those views while it's open, and shows them again once it's closed.
   useEffect(() => (open ? hideServiceViews() : undefined), [open]);
 
+  // Only when it opens: a page change moves the focus itself.
+  const opened = useRef(page);
+  opened.current = page;
   useEffect(() => {
     if (!open) return;
-    // The default selection ('system' for both groups' first render) is also the only tabbable
-    // radio in its group (roving tabindex, see SegmentedControl): target that one, not just "the
-    // first button", which may no longer be reachable by Tab.
-    dialog.current
-      ?.querySelector<HTMLElement>('[role=radiogroup] [role=radio][tabindex="0"]')
-      ?.focus();
-    // "Outside" means outside the panel itself: the backdrop behind it (and, incidentally, the
-    // gear button, which already toggles via its own onClick) both count as outside.
-    const onClick = (e: MouseEvent) => {
-      if (!dialog.current?.contains(e.target as Node)) onClose();
-    };
+    focusTab(opened.current);
+    return () => setShortcut(null);
+  }, [open, focusTab]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
         document.getElementById('settings-button')?.focus();
         return;
       }
-      // Keep Tab inside the open panel: nothing behind it should be reachable while it's shown,
-      // and the dialog has no backdrop to make that obvious otherwise.
+      // Keep Tab inside the open panel: nothing behind it should be reachable while it's shown.
       if (e.key !== 'Tab') return;
       const focusable = dialog.current?.querySelectorAll<HTMLElement>(
-        'button:not([tabindex="-1"])'
+        'button:not([tabindex="-1"]):not(:disabled), input:not(:disabled)'
       );
       if (!focusable || focusable.length === 0) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const inside = dialog.current?.contains(document.activeElement);
+      if (e.shiftKey && (!inside || document.activeElement === first)) {
         e.preventDefault();
         last?.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
         e.preventDefault();
         first?.focus();
       }
     };
-    document.addEventListener('click', onClick);
     document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('click', onClick);
-      document.removeEventListener('keydown', onKey);
-    };
+    return () => document.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
   if (!open) return null;
+
+  // The WAI-ARIA "tabs" pattern, vertical: one Tab stop, the arrows move and select.
+  const onTabKey = (e: KeyboardEvent) => {
+    const step =
+      e.key === 'ArrowDown' || e.key === 'ArrowRight'
+        ? 1
+        : e.key === 'ArrowUp' || e.key === 'ArrowLeft'
+          ? -1
+          : 0;
+    if (!step) return;
+    e.preventDefault();
+    const i = PAGES.findIndex((p) => p.id === page);
+    const next = PAGES[(i + step + PAGES.length) % PAGES.length];
+    if (next) navigate(next.id);
+  };
+
   // Full-window backdrop: a big, centered dialog (⌘, is a "stop and configure the app" moment, not
-  // a quick tweak), closer to VS Code's or Discord's preferences than to the small anchored
-  // popover this used to be.
+  // a quick tweak), closer to VS Code's or Discord's preferences than to an anchored popover.
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes the dialog (see the effect above)
+    // biome-ignore lint/a11y/noStaticElementInteractions: a click beside the dialog closes it
     <div
       data-testid="settings-backdrop"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-6"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-6 max-[640px]:p-2"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-heading"
-        class="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-line bg-bg shadow-2xl"
+        class="flex h-[min(720px,85vh)] w-full max-w-[920px] flex-col overflow-hidden rounded-xl border border-line bg-bg shadow-2xl"
       >
-        <div class="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 id="settings-heading" class="text-[15px] font-semibold text-ink">
+        <div class="flex items-center justify-between border-b border-line px-5 py-3.5">
+          <h2 id="settings-heading" class="m-0 text-[15px] font-semibold text-ink">
             {t('settings.title')}
           </h2>
           <IconButton label={t('settings.close')} glyph="✕" onClick={onClose} />
         </div>
-        <div class="flex flex-col gap-6 overflow-y-auto p-5">
-          <SegmentedControl
-            label={t('settings.language')}
-            value={state.localeOverride ?? 'system'}
-            options={[
-              { value: 'system', label: t('settings.system'), icon: <SystemIcon /> },
-              ...LOCALES.map((l) => ({
-                value: l,
-                label: LOCALE_LABELS[l],
-                icon: <LanguageBadge code={l} />,
-              })),
-            ]}
-            onChange={(pref) => void api.setLocale(pref)}
-          />
-          <SegmentedControl
-            label={t('settings.theme')}
-            value={state.theme}
-            options={THEMES.map(({ value, label, icon: Glyph }) => ({
-              value,
-              label: t(label),
-              icon: <Glyph />,
-            }))}
-            onChange={(pref) => void api.setTheme(pref)}
-          />
-          <AccountsField state={state} />
-          <SegmentedControl
-            label={t('settings.sidebar')}
-            value={state.sidebarMode}
-            options={SIDEBAR_MODES.map(({ value, label, icon: Glyph }) => ({
-              value,
-              label: t(label),
-              icon: <Glyph />,
-            }))}
-            onChange={(mode) => void api.setSidebarMode(mode)}
-          />
-          <ShortcutField
-            target="sidebar"
-            accelerator={state.sidebarShortcut}
-            label="settings.sidebarShortcut"
-            hint="settings.sidebarShortcutHint"
-          />
-          <ShortcutField
-            target="layout"
-            accelerator={state.layoutShortcut}
-            label="settings.layoutShortcut"
-            hint="settings.layoutShortcutHint"
-          />
-          <ShortcutField
-            target="switcher"
-            accelerator={state.switcherShortcut}
-            label="settings.switcherShortcut"
-            hint="settings.switcherShortcutHint"
-          />
-          <div>
-            <SegmentedControl
-              label={t('settings.switcherOrder')}
-              value={state.switcherOrder}
-              options={SWITCHER_ORDERS.map(({ value, label }) => ({ value, label: t(label) }))}
-              onChange={(order) => void api.setSwitcherOrder(order)}
-            />
-            <p class="m-0 mt-1.5 px-0.5 text-[11px] text-muted">
-              {t(
-                state.switcherOrder === 'recent'
-                  ? 'settings.switcherOrderRecentHint'
-                  : 'settings.switcherOrderListHint'
-              )}
-            </p>
+        <div class="flex min-h-0 flex-1">
+          <div
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label={t('settings.categories')}
+            onKeyDown={onTabKey}
+            class="flex w-48 flex-none flex-col gap-0.5 border-r border-line bg-panel p-2.5 max-[640px]:w-14"
+          >
+            {PAGES.map(({ id, label, icon: Glyph }) => (
+              <button
+                key={id}
+                id={`settings-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={page === id}
+                aria-controls="settings-page"
+                tabIndex={page === id ? 0 : -1}
+                title={t(label)}
+                class="flex h-9 cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left text-muted aria-selected:bg-bg aria-selected:font-semibold aria-selected:text-ink aria-selected:shadow-sm hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+                onClick={() => navigate(id)}
+              >
+                <span aria-hidden="true" class="grid w-[17px] flex-none place-items-center">
+                  <Glyph />
+                </span>
+                <span class="truncate max-[640px]:sr-only">{t(label)}</span>
+              </button>
+            ))}
           </div>
-          <AutoGreetingField state={state} />
-          <WakeField state={state} />
-          <DiagnosticsField />
+          <div
+            // a new element for each page: it starts at its top
+            key={page}
+            id="settings-page"
+            role="tabpanel"
+            aria-labelledby={`settings-tab-${page}`}
+            class="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-7 py-5 max-[640px]:px-4 [&>*]:flex-none"
+          >
+            {page === 'general' && <GeneralPage state={state} />}
+            {page === 'display' && <DisplayPage state={state} navigate={navigate} />}
+            {page === 'accounts' && <AccountsPage state={state} navigate={navigate} />}
+            {page === 'automation' && <AutomationPage state={state} />}
+            {page === 'shortcuts' && <ShortcutsPage state={state} focused={shortcut} />}
+            {page === 'diagnostics' && <DiagnosticsPage />}
+          </div>
         </div>
       </div>
     </div>

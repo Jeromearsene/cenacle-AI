@@ -1,0 +1,80 @@
+import type { PublicState } from '../../../shared/types';
+import { useT } from '../../i18n';
+import { showWakeField, WakeField } from '../WakeField';
+import { Facts, LINK_CLASS, Section, Steps, Subtitle } from './parts';
+import { RelaunchSwitch, relaunchable } from './RelaunchSwitch';
+
+export function AutomationPage({ state }: { state: PublicState }) {
+  const t = useT();
+  const { accounts, services } = relaunchable(state);
+  return (
+    <>
+      <Section title={t('settings.autoGreeting')} hint={t('settings.relaunchIntro')}>
+        {accounts.length === 0 ? (
+          <p class="m-0 text-muted">{t('settings.relaunchNoAccount', { services })}</p>
+        ) : (
+          // biome-ignore lint/a11y/useSemanticElements: a <fieldset> brings its own border and layout; a labelled group is all that is needed
+          <div
+            role="group"
+            aria-label={t('settings.autoGreeting')}
+            class="rounded-[10px] border border-line p-1"
+          >
+            {accounts.map((account) => (
+              <RelaunchSwitch
+                key={account.id}
+                state={state}
+                account={account}
+                title={account.name}
+                color={account.color}
+              />
+            ))}
+          </div>
+        )}
+        <Subtitle>{t('settings.onYourAccount')}</Subtitle>
+        <Steps
+          steps={[
+            [t('settings.relaunchStep1'), t('settings.relaunchStep1Text')],
+            [t('settings.relaunchStep2'), t('settings.relaunchStep2Text')],
+            [t('settings.relaunchStep3'), t('settings.relaunchStep3Text')],
+            [t('settings.relaunchStep4'), t('settings.relaunchStep4Text')],
+          ]}
+        />
+        <Subtitle>{t('settings.goodToKnow')}</Subtitle>
+        <Facts
+          facts={[
+            [t('settings.factHistory'), t('settings.factHistoryText')],
+            [t('settings.factQuota'), t('settings.factQuotaText')],
+            [t('settings.factNothing'), t('settings.factNothingText')],
+            [t('settings.factFailure'), t('settings.factFailureText')],
+            [
+              t('settings.factAsleep'),
+              <>
+                {t('settings.factAsleepText')}
+                {state.wake.supported && (
+                  <>
+                    {' '}
+                    {t('settings.factAsleepWake')}{' '}
+                    <button type="button" class={LINK_CLASS} onClick={showWakeField}>
+                      {t('settings.factAsleepWakeLink')}
+                    </button>
+                  </>
+                )}
+              </>,
+            ],
+            [
+              t('settings.factClosed'),
+              state.wake.supported
+                ? `${t('settings.factClosedText')} ${t('settings.factClosedWake')}`
+                : t('settings.factClosedText'),
+            ],
+          ]}
+        />
+      </Section>
+      <section class="rounded-[10px] border border-dashed border-line px-3.5 py-3">
+        <h3 class="m-0 text-[13px] font-semibold text-ink">{t('settings.scheduledTitle')}</h3>
+        <p class="mt-1 mb-0 text-muted">{t('settings.scheduledText')}</p>
+      </section>
+      <WakeField state={state} />
+    </>
+  );
+}

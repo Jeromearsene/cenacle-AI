@@ -142,7 +142,7 @@ const en = {
   'diagram.window': '5 h window',
   'diagram.full': 'limit reached',
   'diagram.nothing': 'nothing runs',
-  'diagram.yourMessage': 'your message → 10 p.m.',
+  'diagram.yourMessage': 'your message 5 p.m. → 10 p.m.',
   'diagram.hello': '“Hello” → 8 p.m.',
   'diagram.windowEnds': 'ends: 3 p.m.',
   'diagram.relaunchAlt':
@@ -544,7 +544,7 @@ const fr: Record<MessageKey, string> = {
   'diagram.window': 'fenêtre de 5 h',
   'diagram.full': 'quota plein',
   'diagram.nothing': 'rien ne court',
-  'diagram.yourMessage': 'ton message → 22 h',
+  'diagram.yourMessage': 'ton message à 17 h → 22 h',
   'diagram.hello': '«\u00a0Bonjour\u00a0» → 20 h',
   'diagram.windowEnds': 'fin : 15 h',
   'diagram.relaunchAlt':

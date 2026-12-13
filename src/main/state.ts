@@ -108,6 +108,8 @@ function parseAccount(a: unknown): Account | null {
     ...(typeof lastUrl === 'string' && lastUrl.length <= MAX_URL_LENGTH ? { lastUrl } : {}),
     // state v1 to v6: no "autoGreeting" field, nothing was sent by itself
     ...(a.autoGreeting === true ? { autoGreeting: true as const } : {}),
+    // state v1 to v6: no "sidePanelClosed" field, the side panel was left as the service opens it
+    ...(a.sidePanelClosed === true ? { sidePanelClosed: true as const } : {}),
   };
 }
 

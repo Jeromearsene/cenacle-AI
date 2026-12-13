@@ -33,7 +33,7 @@ Un forfait gratuit ici, un compte pro là, un compte perso à côté. Cénacle l
 - **Les limites d'utilisation d'un coup d'œil** : quand Claude annonce que tu approches de ta limite, le compte affiche une pastille, l'heure de retour et un sablier, et tu es notifié quand il est de nouveau utilisable.
 - **Des notifications qu'on distingue** : le nom et la couleur du compte sur chaque notification ; un clic t'amène au bon compte.
 - **Rapide à piloter** : ⌘1…⌘9 pour aller à un compte, Ctrl+Tab pour les parcourir (maintiens-le pour voir les comptes). Les comptes masqués continuent de tourner : une longue réponse n'est pas interrompue.
-- **Aucune télémétrie, aucune collecte des conversations** : Cénacle n'a pas de serveur applicatif et ne nous envoie aucune statistique, donnée d'usage ou contenu de conversation. Les messages vont directement au service choisi ; l'app observe seulement en local la courte bannière de limite de Claude pour afficher l'heure de réinitialisation.
+- **Aucune télémétrie, aucune collecte des conversations** : Cénacle n'a pas de serveur applicatif et ne nous envoie aucune statistique, donnée d'usage ou contenu de conversation. Les messages vont directement au service choisi ; en local, l'app observe seulement la courte bannière de limite de Claude (pour afficher l'heure de réinitialisation), le début d'une réponse et l'ouverture du panneau latéral (pour le garder fermé si vous l'avez fermé).
 - **Multiplateforme, en français et en anglais** : macOS, Windows et Linux, avec un thème clair, sombre ou système ([⚙ Paramètres](docs/fr/usage.md#langue-et-thème)).
 
 ## ⬇️ Télécharger

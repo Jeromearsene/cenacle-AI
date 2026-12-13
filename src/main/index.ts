@@ -4,6 +4,7 @@ import path from 'node:path';
 import type {
   HandlerDetails,
   IpcMainEvent,
+  IpcMainInvokeEvent,
   MenuItemConstructorOptions,
   MessageBoxOptions,
   Rectangle,
@@ -1917,7 +1918,7 @@ ipcMain.on('account:notification-click', (event) => {
 });
 
 // The account whose service page (main frame) sent this message, if any.
-function accountOfPage(event: IpcMainEvent): Account | undefined {
+function accountOfPage(event: IpcMainEvent | IpcMainInvokeEvent): Account | undefined {
   const entry = [...views].find(([, view]) => view.webContents === event.sender);
   if (!entry || event.senderFrame !== event.sender.mainFrame) return undefined;
   return findAccount(entry[0]);
@@ -1952,6 +1953,22 @@ ipcMain.on('account:message-sent', (event) => {
   const acc = accountOfPage(event);
   if (!acc || !providerOf(acc.provider).sentMessageInPage) return;
   noteMessageSent(acc.id, 'page');
+});
+
+// The side panel of a service page (see preload/service.ts): the page asks, each time it loads,
+// whether the user had closed it, then tells when that changes.
+ipcMain.handle('account:side-panel-closed', (event) => {
+  const acc = accountOfPage(event);
+  return !!acc && providerOf(acc.provider).sidePanel === true && acc.sidePanelClosed === true;
+});
+
+ipcMain.on('account:side-panel', (event, open: unknown) => {
+  const acc = accountOfPage(event);
+  if (!acc || !providerOf(acc.provider).sidePanel || typeof open !== 'boolean') return;
+  if (open === !acc.sidePanelClosed) return;
+  if (open) delete acc.sidePanelClosed;
+  else acc.sidePanelClosed = true;
+  scheduleSave();
 });
 
 function handle(channel: string, fn: (...args: unknown[]) => unknown): void {

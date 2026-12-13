@@ -3,10 +3,11 @@ import { ipcRenderer, webFrame } from 'electron';
 
 // Preload for service pages (Claude, ChatGPT, Gemini…). It exposes NOTHING to the page: it
 // dresses up web notifications with the account's name and color dot, so you can tell which
-// account they come from, and it reports two things to the app: the text of the service's
-// usage-limit banner, and the fact that a reply started to stream (nothing else is read, nothing
-// leaves the machine). This file is self-contained (no local imports): a sandboxed preload cannot
-// load other modules.
+// account they come from, and it reports three things to the app: the text of the service's
+// usage-limit banner, the fact that a reply started to stream, and whether its side panel is open
+// or closed (nothing else is read, nothing leaves the machine). The one thing it does in a page is
+// to close that panel again when the user had closed it. This file is self-contained (no local
+// imports): a sandboxed preload cannot load other modules.
 
 const ARG_PREFIX = '--cenacle-notifications=';
 const CLICK_EVENT = 'cenacle:notification-click';
@@ -154,6 +155,77 @@ function reportStartedReplies(): void {
   if (started) ipcRenderer.send('account:message-sent');
 }
 
+// The side panel (Claude: the one that shows artifacts). The service opens it again by itself when a
+// conversation is loaded, so Cénacle remembers that the user closed it, and closes it again after a
+// restart or a reload. Its button is found by its test id, whatever the interface language; the
+// markup is the service's to change, and nothing happens when it is not found.
+const SIDE_PANEL_OPEN = '[data-testid="side-panel-toggle"][aria-expanded="true"]';
+// A panel that goes away this long after a click or a key press was closed by the user. Without
+// one, the service did it (the window got narrow, say), which is not a choice to remember.
+const GESTURE_MS = 2000;
+// Time the service is given to close the panel before its button is pressed again.
+const CLOSE_RETRY_MS = 500;
+
+// null until the app has answered; true until the user touches the page: from then on the panel is
+// theirs, and what they do with it is what gets remembered.
+let keepPanelClosed: boolean | null = null;
+let lastGestureAt = 0;
+let lastCloseAt = 0;
+// The page the panel was last seen open on: going to another conversation closes it too.
+let panelOpenOn: string | null = null;
+
+/** The button that closes the side panel, when the panel is open. */
+function openPanelButton(): HTMLElement | null {
+  for (const button of document.querySelectorAll<HTMLElement>(SIDE_PANEL_OPEN)) {
+    if (!button.closest('[inert], [hidden]')) return button;
+  }
+  return null;
+}
+
+function closeSidePanel(): void {
+  const button = openPanelButton();
+  if (!button || Date.now() - lastCloseAt < CLOSE_RETRY_MS) return;
+  lastCloseAt = Date.now();
+  button.click();
+}
+
+// Noted as soon as it shows: it can be closed again before the next scan.
+function noteOpenPanel(): void {
+  if (keepPanelClosed !== false || !openPanelButton()) return;
+  if (panelOpenOn === null) ipcRenderer.send('account:side-panel', true);
+  panelOpenOn = location.pathname;
+}
+
+// Told at the next scan only, once the page has settled: when the user goes to another
+// conversation, the panel can go away a moment before the address changes.
+function noteClosedPanel(): void {
+  if (keepPanelClosed !== false || panelOpenOn === null || openPanelButton()) return;
+  const closedByUser = panelOpenOn === location.pathname && Date.now() - lastGestureAt < GESTURE_MS;
+  if (closedByUser) ipcRenderer.send('account:side-panel', false);
+  panelOpenOn = null;
+}
+
+// Only real input counts (the click made above is not one), and a modifier alone is not: ⌘ / Ctrl
+// is held to see the account numbers.
+function noteGesture(event: Event): void {
+  if (!event.isTrusted) return;
+  if (event instanceof KeyboardEvent && ['Meta', 'Control', 'Alt', 'Shift'].includes(event.key)) {
+    return;
+  }
+  lastGestureAt = Date.now();
+  keepPanelClosed = false;
+}
+
+window.addEventListener('pointerdown', noteGesture, true);
+window.addEventListener('keydown', noteGesture, true);
+
+void ipcRenderer.invoke('account:side-panel-closed').then((closed: unknown) => {
+  // A click made while waiting for the answer already settled it.
+  keepPanelClosed ??= closed === true;
+  if (keepPanelClosed) closeSidePanel();
+  scheduleScan();
+});
+
 let lastBanner: string | null = null;
 let scanTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -169,6 +241,9 @@ function scan(): void {
   scanTimer = undefined;
   reportBanner();
   reportStartedReplies();
+  if (keepPanelClosed) closeSidePanel();
+  noteOpenPanel();
+  noteClosedPanel();
 }
 
 function scheduleScan(): void {
@@ -176,13 +251,18 @@ function scheduleScan(): void {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  new MutationObserver(scheduleScan).observe(document.documentElement, {
+  new MutationObserver(() => {
+    // At once: a panel to close is then hardly seen, and one that opens is not missed.
+    if (keepPanelClosed) closeSidePanel();
+    noteOpenPanel();
+    scheduleScan();
+  }).observe(document.documentElement, {
     childList: true,
     subtree: true,
     characterData: true,
-    // A reply starts to stream when its attribute changes.
+    // A reply starts to stream, or the side panel opens or closes, when an attribute changes.
     attributes: true,
-    attributeFilter: ['data-is-streaming'],
+    attributeFilter: ['data-is-streaming', 'aria-expanded', 'hidden', 'inert'],
   });
   scan();
 });

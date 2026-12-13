@@ -80,6 +80,37 @@ box.addEventListener('keydown', (e) => {
 });
 </script>`;
 
+/**
+ * A conversation with a side panel, marked up like Claude's: it opens by itself a moment after the
+ * page loads, its own button closes it and the one of the header opens it again. `opened` counts
+ * the times it was shown.
+ */
+const PANEL_PAGE = `<!doctype html><title>faux chat</title>
+<main id="thread"><button id="open" data-action="panel" aria-pressed="false">open panel</button></main>
+<aside id="panel"></aside>
+<script>
+window.opened = 0;
+const panel = document.getElementById('panel');
+const header = document.getElementById('open');
+const show = (open) => {
+  header.hidden = open;
+  header.setAttribute('aria-pressed', String(open));
+  panel.replaceChildren();
+  if (!open) return;
+  window.opened++;
+  const close = document.createElement('button');
+  close.id = 'close';
+  close.textContent = 'close panel';
+  close.setAttribute('data-testid', 'side-panel-toggle');
+  close.setAttribute('aria-expanded', 'true');
+  close.addEventListener('click', () => show(false));
+  panel.append(close);
+};
+window.showPanel = show;
+header.addEventListener('click', () => show(true));
+setTimeout(() => show(true), 600);
+</script>`;
+
 async function startService(): Promise<{ service: FakeService; close: () => Promise<void> }> {
   const pageUserAgents: string[] = [];
   const service: FakeService = {
@@ -127,6 +158,11 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
       res.statusCode = 302;
       res.setHeader('location', '/login');
       res.end();
+      return;
+    }
+    if (req.method === 'GET' && pathname === '/chat/panel') {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(PANEL_PAGE);
       return;
     }
     if (req.method === 'GET' && (pathname === '/new' || pathname.startsWith('/chat/'))) {
@@ -340,7 +376,7 @@ export const publicState = (sidebar: Page): Promise<PublicState> =>
 
 /** The parts of state.json that tests read or change between two launches. */
 export interface SavedState {
-  accounts: { id: string; autoGreeting?: boolean }[];
+  accounts: { id: string; autoGreeting?: boolean; sidePanelClosed?: boolean }[];
   usage?: Record<string, SavedUsage>;
   scheduled?: Record<string, { text: string; url: string | null }>;
   providerIcons?: Record<string, string>;

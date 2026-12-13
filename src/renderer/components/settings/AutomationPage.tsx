@@ -1,7 +1,7 @@
 import type { PublicState } from '../../../shared/types';
 import { useT } from '../../i18n';
-import { WakeField } from '../WakeField';
-import { Facts, Section, Steps, Subtitle } from './parts';
+import { showWakeField, WakeField } from '../WakeField';
+import { Facts, LINK_CLASS, Section, Steps, Subtitle } from './parts';
 import { RelaunchSwitch, relaunchable } from './RelaunchSwitch';
 
 export function AutomationPage({ state }: { state: PublicState }) {
@@ -46,7 +46,27 @@ export function AutomationPage({ state }: { state: PublicState }) {
             [t('settings.factQuota'), t('settings.factQuotaText')],
             [t('settings.factNothing'), t('settings.factNothingText')],
             [t('settings.factFailure'), t('settings.factFailureText')],
-            [t('settings.factAsleep'), t('settings.factAsleepText')],
+            [
+              t('settings.factAsleep'),
+              <>
+                {t('settings.factAsleepText')}
+                {state.wake.supported && (
+                  <>
+                    {' '}
+                    {t('settings.factAsleepWake')}{' '}
+                    <button type="button" class={LINK_CLASS} onClick={showWakeField}>
+                      {t('settings.factAsleepWakeLink')}
+                    </button>
+                  </>
+                )}
+              </>,
+            ],
+            [
+              t('settings.factClosed'),
+              state.wake.supported
+                ? `${t('settings.factClosedText')} ${t('settings.factClosedWake')}`
+                : t('settings.factClosedText'),
+            ],
           ]}
         />
       </Section>

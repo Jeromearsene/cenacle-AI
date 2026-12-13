@@ -149,12 +149,12 @@ const en = {
   'settings.relaunchOff': 'Off: the next window starts with your next message.',
   'settings.relaunchAt': 'Next relaunch around {time}, when the current window ends.',
   'settings.relaunchWaiting':
-    'Waiting: the end of the window will be known after your next message.',
+    'Waiting: Cénacle does not know yet when the window of this account ends.',
   'settings.relaunchWoken': 'The Mac is woken if it sleeps.',
   'settings.relaunchOnResume': 'If the computer sleeps, it goes out when it wakes.',
   'settings.relaunchScheduled': 'A scheduled message is waiting: it goes out first.',
   'settings.relaunchIntro':
-    'With Claude, the 5-hour window starts with your first message. If you only come back at 5 p.m., it only starts at 5 p.m. The relaunch sends a short “Hello” as soon as the previous one ends, so the count starts again without you.',
+    'With Claude, the 5-hour window starts with your first message. To make the most of your daily slots, the relaunch sends a short “Hello”, in a single conversation, as soon as the previous window ends, so that the count starts again without you.',
   'settings.onYourAccount': 'What happens on your account',
   'settings.onYourMac': 'What happens on your Mac',
   'settings.goodToKnow': 'Good to know',
@@ -175,16 +175,21 @@ const en = {
   'settings.factQuotaText': 'The “Hello” and its reply count like an exchange sent by hand.',
   'settings.factNothing': 'Nothing is sent',
   'settings.factNothingText':
-    'If you already opened a window yourself, or if Cénacle has never seen a window on this account.',
+    'If you already wrote after the window ended: the next one is running. Or while Cénacle does not know when it ends: on a new account, it learns it the first time Claude shows its limit banner.',
   'settings.factFailure': 'If it fails',
   'settings.factFailureText':
     'It tries again for about 15 minutes, then a notification says why. If you are signed out, it comes at once.',
-  'settings.factAsleep': 'Asleep or closed',
-  'settings.factAsleepText':
-    'Computer asleep: it goes out when it wakes. Cénacle closed when the window ends: it is not caught up.',
+  'settings.factAsleep': 'Computer asleep',
+  'settings.factAsleepText': 'It goes out when the computer wakes.',
+  'settings.factAsleepWake': 'The experimental “Wake the Mac” option can wake it on time.',
+  'settings.factAsleepWakeLink': 'See “Wake the Mac”',
+  'settings.factClosed': 'Cénacle closed',
+  'settings.factClosedText':
+    'The relaunch is not sent, not even when you open it again: Cénacle has to stay open (minimized is fine).',
+  'settings.factClosedWake': 'Waking the Mac does not change that.',
   'settings.scheduledTitle': 'What about scheduled messages?',
   'settings.scheduledText':
-    'The ◷ button at the top of a Claude account prepares a message ahead of time. It goes out once, at the end of the window, in the conversation shown when you scheduled it. It goes before the relaunch and, unlike it, is caught up when Cénacle opens if it was closed.',
+    'With the ◷ button at the top of a Claude account, you write a message ahead of time. Cénacle sends it once, when your 5-hour window ends (so when your quota starts again), in the conversation shown when you scheduled it. It then replaces the relaunch’s “Hello”. And if Cénacle was closed at that time, the message goes out as soon as you open it again.',
   'settings.wakeStep1': 'A permission',
   'settings.wakeStep1Text': 'The first time, macOS asks for your administrator password.',
   'settings.wakeStep2': 'A planned wake',
@@ -526,12 +531,12 @@ const fr: Record<MessageKey, string> = {
   'settings.relaunchOff': 'Désactivée : la prochaine fenêtre commencera à ton prochain message.',
   'settings.relaunchAt': 'Prochaine relance vers {time}, à la fin de la fenêtre en cours.',
   'settings.relaunchWaiting':
-    'En attente : la fin de la fenêtre sera connue après ton prochain message.',
+    'En attente : Cénacle ne connaît pas encore l’heure de fin de la fenêtre sur ce compte.',
   'settings.relaunchWoken': 'Le Mac sera réveillé s’il dort.',
   'settings.relaunchOnResume': 'Si l’ordinateur dort, elle partira à son réveil.',
   'settings.relaunchScheduled': 'Un message est programmé : il partira en premier.',
   'settings.relaunchIntro':
-    'Chez Claude, la fenêtre de 5 heures démarre à ton premier message. Si tu ne reviens qu’à 17 h, elle ne commence qu’à 17 h. La relance envoie un court «\u00a0Bonjour\u00a0» dès que la précédente se termine, pour que le décompte reparte sans t’attendre.',
+    'Chez Claude, la fenêtre de 5 heures démarre à ton premier message. Pour optimiser l’usage de tes créneaux journaliers, la relance envoie un court «\u00a0Bonjour\u00a0», dans une discussion unique, dès que la fenêtre précédente se termine, afin que le décompte reparte sans t’attendre.',
   'settings.onYourAccount': 'Comment ça se passe sur ton compte',
   'settings.onYourMac': 'Comment ça se passe sur ton Mac',
   'settings.goodToKnow': 'Bon à savoir',
@@ -553,16 +558,22 @@ const fr: Record<MessageKey, string> = {
     'Le «\u00a0Bonjour\u00a0» et sa réponse comptent comme un échange envoyé à la main.',
   'settings.factNothing': 'Rien n’est envoyé',
   'settings.factNothingText':
-    'Si tu as déjà ouvert une fenêtre toi-même, ou si Cénacle n’a encore jamais vu de fenêtre sur ce compte.',
+    'Si tu as déjà écrit après la fin de la fenêtre : la suivante est lancée. Ou tant que Cénacle ne connaît pas l’heure de fin : sur un nouveau compte, il l’apprend la première fois que Claude affiche son bandeau de limite.',
   'settings.factFailure': 'En cas d’échec',
   'settings.factFailureText':
     'Nouvelles tentatives pendant environ 15 minutes, puis une notification donne la raison. Si tu es déconnecté, elle arrive tout de suite.',
-  'settings.factAsleep': 'Mac ou app éteints',
-  'settings.factAsleepText':
-    'Ordinateur en veille : l’envoi part à son réveil. Cénacle fermé à la fin de la fenêtre : pas de rattrapage.',
+  'settings.factAsleep': 'Ordinateur en veille',
+  'settings.factAsleepText': 'L’envoi part quand l’ordinateur se réveille.',
+  'settings.factAsleepWake':
+    'L’option expérimentale «\u00a0Réveil du Mac\u00a0» peut le réveiller à l’heure.',
+  'settings.factAsleepWakeLink': 'Voir «\u00a0Réveil du Mac\u00a0»',
+  'settings.factClosed': 'Cénacle fermé',
+  'settings.factClosedText':
+    'La relance n’est pas envoyée, même à la réouverture : Cénacle doit rester ouvert (réduit, c’est très bien).',
+  'settings.factClosedWake': 'Le réveil du Mac n’y change rien.',
   'settings.scheduledTitle': 'Et les messages programmés ?',
   'settings.scheduledText':
-    'Le bouton ◷ en haut d’un compte Claude prépare un message à l’avance. Il part une seule fois, à la fin de la fenêtre, dans la discussion affichée au moment où tu le programmes. Il passe avant la relance et, lui, est rattrapé à l’ouverture si Cénacle était fermé.',
+    'Avec le bouton ◷ en haut d’un compte Claude, tu écris un message à l’avance. Cénacle l’envoie une seule fois, quand ta fenêtre de 5 heures se termine (donc quand ton quota repart), dans la discussion affichée au moment où tu le programmes. Il remplace alors le «\u00a0Bonjour\u00a0» de la relance. Et si Cénacle était fermé à ce moment-là, le message part dès que tu le rouvres.',
   'settings.wakeStep1': 'Une autorisation',
   'settings.wakeStep1Text': 'La première fois, macOS demande ton mot de passe administrateur.',
   'settings.wakeStep2': 'Un réveil prévu',

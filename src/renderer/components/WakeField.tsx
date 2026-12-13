@@ -4,6 +4,15 @@ import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { BUTTON_CLASS, Facts, Steps, Subtitle, SwitchTrack } from './settings/parts';
 
+const WAKE_SECTION_ID = 'settings-wake';
+
+/** Brings the wake setting into view, with the focus on its switch. */
+export function showWakeField(): void {
+  const section = document.getElementById(WAKE_SECTION_ID);
+  section?.scrollIntoView({ block: 'start' });
+  section?.querySelector<HTMLElement>('[role="switch"]')?.focus({ preventScroll: true });
+}
+
 /**
  * The setting that wakes the Mac from sleep at the end of a usage window. A button with the
  * `switch` role, like the other switches of the settings (the dialog keeps Tab inside by looking
@@ -34,7 +43,12 @@ export function WakeField({ state }: { state: PublicState }) {
   const missing = enabled && !allowed;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a <fieldset> brings its own border and layout; a labelled group is all that is needed
-    <div role="group" aria-label={t('settings.wake')} class="border-t border-line pt-5">
+    <div
+      id={WAKE_SECTION_ID}
+      role="group"
+      aria-label={t('settings.wake')}
+      class="border-t border-line pt-5"
+    >
       <button
         type="button"
         role="switch"

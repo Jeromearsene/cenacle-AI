@@ -240,6 +240,7 @@ test.describe('in the app', () => {
     const { sidebar } = await launch();
     const panel = await openSettings(sidebar, 'automation');
     await expect(panel.getByRole('switch', { name: /Wake the Mac/ })).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: 'See “Wake the Mac”' })).toHaveCount(0);
   });
 
   test('turning it on asks for the permission once, then plans the wake for the earliest window', async ({
@@ -262,6 +263,10 @@ test.describe('in the app', () => {
     const panel = await openSettings(sidebar, 'automation');
     const wake = panel.getByTestId('wake-mac');
     await expect(wake).toHaveAttribute('aria-checked', 'false');
+    // the note on a sleeping computer leads to this setting
+    await panel.getByRole('button', { name: 'See “Wake the Mac”' }).click();
+    await expect(wake).toBeFocused();
+    await expect(wake).toBeInViewport();
     // Nothing is asked of the Mac before the user turns it on.
     expect(readLog(log)).not.toContain('osascript');
     expect(readLog(log)).not.toContain('sudo -n /usr/bin/pmset schedule wake');

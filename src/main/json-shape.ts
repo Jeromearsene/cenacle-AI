@@ -19,8 +19,9 @@ const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
 const TOKEN_RE = /[A-Za-z0-9_-]{12,}/g;
 const ISO_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
 // A name that looks like the name of a field. Anything else (a space, a symbol) may be something
-// a person wrote, used as a key.
-const KEY_RE = /^[A-Za-z_$][A-Za-z0-9_.$:-]*$/;
+// a person wrote, used as a key. A name can start with a digit when it is a short count with a unit
+// (`5h`, `7d`, `24h`): usage windows are named so. A number alone is not a name.
+const KEY_RE = /^(?:[A-Za-z_$][A-Za-z0-9_.$:-]*|\d{1,3}[A-Za-z_][A-Za-z0-9_]{0,11})$/;
 
 /** Replaces what looks like an identifier (a UUID, a long token with a digit) by `{id}`. */
 export function maskIdentifiers(text: string): string {

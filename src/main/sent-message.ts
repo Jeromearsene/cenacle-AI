@@ -11,6 +11,8 @@ export interface RequestInfo {
   statusCode: number;
   /** Headers of the answer, as Electron gives them (names in any case, several values). */
   responseHeaders?: Record<string, string[]>;
+  /** What the page asked for, as Electron tells it: `xhr` (fetch included), `script`, `image`... */
+  resourceType?: string;
 }
 
 /** What a service's message request looks like: where it is made, and how the answer comes. */

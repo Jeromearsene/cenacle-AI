@@ -270,3 +270,136 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   scan();
 });
+
+// ---- Session recording (dev builds only).
+//
+// While View → Development → Record session runs, the main process asks (`recorder:set`) for what
+// this page does to be reported: elements that appear, go away or change, told by tag, `data-testid`,
+// role and a few state attributes, and whether the message box holds something. Never a text. A
+// packaged app never asks, and ignores what it would be told (see src/main/session-recorder.ts).
+const MARKED = '[data-testid],[role="alert"],[role="status"],[aria-live]';
+const COMPOSER =
+  '[data-testid="chat-input"], div[contenteditable="true"][role="textbox"], div.ProseMirror[contenteditable="true"]';
+const WATCHED_ATTRIBUTES = [
+  'data-is-streaming',
+  'aria-busy',
+  'aria-disabled',
+  'aria-expanded',
+  'disabled',
+  'data-state',
+];
+const MAX_QUEUED = 500;
+const MAX_PER_ELEMENT = 8;
+
+interface RecordedEvent {
+  at: number;
+  kind: 'added' | 'removed' | 'attr' | 'composer';
+  selector: string;
+  attr?: string;
+  value?: string;
+}
+
+let recorderObserver: MutationObserver | undefined;
+const recorderQueue: RecordedEvent[] = [];
+let recorderTimer: ReturnType<typeof setTimeout> | undefined;
+let composerFilled: boolean | undefined;
+
+/** `div[data-testid=x][role=y]`: how the recorder names an element, or null if it says nothing. */
+function describeElement(el: Element): string | null {
+  const testId = el.getAttribute('data-testid');
+  const role = el.getAttribute('role');
+  const live = el.getAttribute('aria-live');
+  if (!testId && !role && !live) return null;
+  let text = el.tagName.toLowerCase();
+  if (testId) text += `[data-testid=${testId}]`;
+  if (role) text += `[role=${role}]`;
+  if (live) text += `[aria-live=${live}]`;
+  return text;
+}
+
+function queueEvent(event: RecordedEvent): void {
+  if (recorderQueue.length < MAX_QUEUED) recorderQueue.push(event);
+}
+
+/** An element that came or went, and the marked elements inside it. */
+function queueElement(node: Node, kind: 'added' | 'removed', at: number): void {
+  if (!(node instanceof Element)) return;
+  const own = describeElement(node);
+  if (own) queueEvent({ at, kind, selector: own });
+  let shown = 0;
+  for (const inner of node.querySelectorAll(MARKED)) {
+    if (shown++ >= MAX_PER_ELEMENT) break;
+    const selector = describeElement(inner);
+    if (selector) queueEvent({ at, kind, selector });
+  }
+}
+
+function flushRecorder(): void {
+  recorderTimer = undefined;
+  const filled = (document.querySelector(COMPOSER)?.textContent ?? '').trim().length > 0;
+  if (filled !== composerFilled) {
+    composerFilled = filled;
+    queueEvent({
+      at: Date.now(),
+      kind: 'composer',
+      selector: 'composer',
+      value: filled ? 'filled' : 'empty',
+    });
+  }
+  while (recorderQueue.length > 0) {
+    ipcRenderer.send('account:record-dom', recorderQueue.splice(0, 200));
+  }
+}
+
+function scheduleFlush(): void {
+  if (recorderTimer === undefined) recorderTimer = setTimeout(flushRecorder, 200);
+}
+
+function startRecorder(): void {
+  if (recorderObserver) return;
+  composerFilled = undefined;
+  recorderObserver = new MutationObserver((mutations) => {
+    const at = Date.now();
+    for (const mutation of mutations) {
+      if (mutation.type === 'attributes') {
+        const target = mutation.target;
+        const name = mutation.attributeName;
+        if (!(target instanceof Element) || !name) continue;
+        const value = target.getAttribute(name);
+        const selector = describeElement(target);
+        if (selector && value !== mutation.oldValue) {
+          queueEvent({ at, kind: 'attr', selector, attr: name, value: value ?? '' });
+        }
+      } else if (mutation.type === 'childList') {
+        for (const node of mutation.addedNodes) queueElement(node, 'added', at);
+        for (const node of mutation.removedNodes) queueElement(node, 'removed', at);
+      }
+    }
+    scheduleFlush();
+  });
+  recorderObserver.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    // What is typed in the message box changes its text: only whether it is empty is told.
+    characterData: true,
+    attributes: true,
+    attributeOldValue: true,
+    attributeFilter: WATCHED_ATTRIBUTES,
+  });
+  document.addEventListener('input', scheduleFlush, true);
+  // A first look, so that the recording says what the page already shows.
+  scheduleFlush();
+}
+
+function stopRecorder(): void {
+  recorderObserver?.disconnect();
+  recorderObserver = undefined;
+  document.removeEventListener('input', scheduleFlush, true);
+  if (recorderTimer !== undefined) clearTimeout(recorderTimer);
+  flushRecorder();
+}
+
+ipcRenderer.on('recorder:set', (_event, on: unknown) => {
+  if (on === true) startRecorder();
+  else stopRecorder();
+});

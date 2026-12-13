@@ -100,6 +100,7 @@ import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
 import { attachContextMenu } from './context-menu';
 import { createDiagnosticsLog, momentDetail } from './diagnostics-log';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
+import { checkEstimate, createWindowGaps } from './estimate-accuracy';
 import { closeHiddenPages, createHiddenPage } from './hidden-window';
 import type { KeyInput } from './key-input';
 import { OAUTH_PATH, restorableUrl } from './last-url';
@@ -306,6 +307,8 @@ function noteMessageSent(id: string, from: 'page' | 'auto'): void {
   journal.record('message-sent', who(id), {
     from,
     windowOpened: opened,
+    // How long the account stayed idle after its window ended, before this first message.
+    ...(opened ? { afterEndMin: windowGaps.opened(id, Date.now()) } : {}),
     // Why no window was deduced: one is known already, or the last one was never seen ending.
     ...(opened ? {} : { reason: known ? 'window-already-known' : 'window-end-unknown' }),
   });
@@ -423,6 +426,9 @@ function scheduleSave(): void {
 
 // ------------------------------------------------------------------ usage limits
 
+// When each account's last window ended, to tell in the journal how long it stayed idle after it.
+const windowGaps = createWindowGaps();
+
 // The service pages report the usage banner they show (see preload/service.ts); the tracker
 // turns it into a state per account and wakes up when the limit is reset.
 const quota = createQuotaTracker({
@@ -441,6 +447,7 @@ const quota = createQuotaTracker({
   // What ended while the computer slept is told when it wakes (see `powerMonitor` below), what
   // ended while the app was closed when the state is put back (`launching`).
   onWindowEnded: (id, end) => {
+    windowGaps.ended(id, end.endedAt);
     journal.record('window-ended', who(id), {
       endedAt: momentDetail(end.endedAt),
       exact: end.exact,
@@ -1657,6 +1664,7 @@ async function removeAccount(id: string): Promise<boolean> {
 
   destroyView(id);
   quota.forget(id);
+  windowGaps.forget(id);
   autoMessage.cancel(id);
   delete state.greetingChats[id];
   delete state.scheduled[id];
@@ -1941,23 +1949,31 @@ function accountOfPage(event: IpcMainEvent | IpcMainInvokeEvent): Account | unde
 
 // The usage banner read in a service page. Only the main frame of a service that has such a
 // banner is listened to, and the text is bounded: it is parsed, never displayed or stored.
-ipcMain.on('account:quota-banner', (event, text: unknown) => {
+ipcMain.on('account:quota-banner', (event, text: unknown, how: unknown) => {
   const acc = accountOfPage(event);
   if (!acc || !providerOf(acc.provider).usageBanner) return;
   if (typeof text !== 'string' || text.length === 0 || text.length > 500) return;
+  // How the page found it: by its marker, or by reading the text of the page (see preload/service.ts).
+  const found = how === 'marked' || how === 'scan' ? how : 'unknown';
   const read = parseBanner(text, Date.now());
+  // A banner replaces the estimate of the window: what it was has to be taken before.
+  const estimated = quota.sessions()[acc.id];
   const changed = quota.report(acc.id, text);
   if (!read) {
     // The text is the service's notice, not the user's: its start helps to see what was not understood.
     journal.record('banner-unreadable', who(acc.id), {
       length: text.length,
       start: text.slice(0, 80),
+      found,
     });
   } else if (changed) {
     journal.record('banner-read', who(acc.id), {
       level: read.level,
       resetsAt: momentDetail(read.resetsAt),
+      found,
     });
+    // The first real end after an estimate says how far the estimate was.
+    if (estimated) journal.record('estimate-checked', who(acc.id), checkEstimate(estimated, read));
     noteWindow(acc.id, 'banner');
   }
 });

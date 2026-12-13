@@ -107,10 +107,13 @@ const MAX_BANNER_CHARS = 240;
 
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
 
-/** The text of the usage banner shown right now, or null. */
-function findBanner(): string | null {
+/** How a banner was found: by its marker, or by reading the text of the page. */
+type BannerFound = 'marked' | 'scan';
+
+/** The text of the usage banner shown right now, and how it was found, or null. */
+function findBanner(): { text: string; how: BannerFound } | null {
   const marked = document.querySelector(BANNER_SELECTOR)?.textContent;
-  if (marked) return squash(marked).slice(0, 400);
+  if (marked) return { text: squash(marked).slice(0, 400), how: 'marked' };
   if (!document.body) return null;
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -124,7 +127,7 @@ function findBanner(): string | null {
       block = block.parentElement;
     }
     const text = squash(block?.textContent ?? own);
-    if (text.length <= MAX_BANNER_CHARS && LIMIT_RE.test(text)) return text;
+    if (text.length <= MAX_BANNER_CHARS && LIMIT_RE.test(text)) return { text, how: 'scan' };
   }
   return null;
 }
@@ -230,11 +233,12 @@ let lastBanner: string | null = null;
 let scanTimer: ReturnType<typeof setTimeout> | undefined;
 
 function reportBanner(): void {
-  const text = findBanner();
+  const banner = findBanner();
+  const text = banner?.text ?? null;
   if (text === lastBanner) return;
   lastBanner = text;
   // A vanished banner says nothing: the limit stays until its reset time.
-  if (text) ipcRenderer.send('account:quota-banner', text);
+  if (banner) ipcRenderer.send('account:quota-banner', banner.text, banner.how);
 }
 
 function scan(): void {

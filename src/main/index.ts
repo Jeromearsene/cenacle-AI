@@ -1456,8 +1456,33 @@ function setSearchOpen(open: boolean): void {
   }
 }
 
+// How long to give an account's page to finish loading before giving up on waiting and trying to
+// search it anyway (see runSearch below): an account that has not been opened in a long time can
+// easily take longer than ACCOUNT_SEARCH_TIMEOUT_MS just to load, let alone focus its own search
+// and answer — generous on purpose, since this is a one-off for that account, not something a
+// person is sitting watching load the way they would if they had just clicked it themselves.
+const COLD_LOAD_TIMEOUT_MS = 15000;
+
+/** Waits for `wc`'s current load to finish, or `ms` to pass, whichever comes first. Never
+ * rejects, and never throws if the load itself fails (offline, a bad redirect, anything):
+ * searchAccount is handed the page either way, and has its own budget and its own
+ * "nothing to work with" fallback if the page never became usable at all. */
+function waitForLoad(wc: WebContents, ms: number): Promise<void> {
+  if (!wc.isLoading()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      wc.removeListener('did-stop-loading', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    wc.once('did-stop-loading', done);
+  });
+}
+
 // Runs `query` live against every account's own search (see search-drive.ts), in parallel, each
-// against that account's own page — whether or not it is the one currently shown. Returns at
+// against that account's own page — whether or not it is the one currently shown, and whether or
+// not it even has a page yet (see the "not currently placed anywhere" branch below). Returns at
 // once with a generation number; each account's own outcome is pushed separately, as it settles,
 // through 'search:result' (see MultiApi.onSearchResult), rather than waited for here: one slow or
 // unreachable account must not hold up the others, and the interface can show each group's result
@@ -1482,7 +1507,6 @@ function runSearch(query: string): number {
   searchGeneration += 1;
   const gen = searchGeneration;
   for (const acc of state.accounts) {
-    const wc = views.get(acc.id)?.webContents;
     const send = (result: {
       status: SearchResultEvent['status'];
       hits: SearchResultEvent['hits'];
@@ -1494,12 +1518,40 @@ function runSearch(query: string): number {
     const sendLater = (result: Parameters<typeof send>[0]) => {
       setImmediate(() => send(result));
     };
-    if (!wc || wc.isDestroyed()) {
+    const origin = new URL(urlOf(acc)).origin;
+    const existingWc = views.get(acc.id)?.webContents;
+    if (existingWc && !existingWc.isDestroyed()) {
+      void searchAccount(existingWc, acc.provider, acc.id, origin, query)
+        .then(sendLater)
+        .catch(() => sendLater({ status: 'search-unavailable', hits: [] }));
+      continue;
+    }
+    // Not currently placed anywhere — excluded from the grid, or simply not opened this session
+    // (see placeViews/createView: a view is only ever created for an account placeViews is asked
+    // to show) — so there is no page at all yet to search. Load one now, purely to search it, the
+    // same way actually clicking the account would; kept off-screen the same way placeViews
+    // already keeps any account hidden once it is not the one shown (see its own comment: hiding a
+    // view only stops it being painted, a search already driving it live is unaffected — the same
+    // holds for a view that starts out hidden, since sendInputEvent is delivered to the renderer
+    // directly and does not depend on the view ever having been on screen). It is left in `views`
+    // afterward, loaded, the same as any other account that has been shown at least once — so a
+    // second search, or actually opening the account, finds it ready rather than starting cold
+    // again.
+    if (!win || win.isDestroyed()) {
       sendLater({ status: 'search-unavailable', hits: [] });
       continue;
     }
-    const origin = new URL(urlOf(acc)).origin;
-    void searchAccount(wc, acc.provider, acc.id, origin, query)
+    const view = createView(acc, win);
+    const bounds = win.getContentBounds();
+    view.setBounds({
+      x: 0,
+      y: 0,
+      width: Math.max(bounds.width, 1),
+      height: Math.max(bounds.height, 1),
+    });
+    view.setVisible(false);
+    void waitForLoad(view.webContents, COLD_LOAD_TIMEOUT_MS)
+      .then(() => searchAccount(view.webContents, acc.provider, acc.id, origin, query))
       .then(sendLater)
       .catch(() => sendLater({ status: 'search-unavailable', hits: [] }));
   }

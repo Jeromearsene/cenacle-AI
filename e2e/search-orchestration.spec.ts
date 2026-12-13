@@ -139,24 +139,34 @@ test('a second search supersedes the first: only its own generation is waited fo
   expect(results).toEqual([{ gen: gens[1], accountId, status: 'search-unavailable', hits: [] }]);
 });
 
-test('an account whose page is gone when the search starts still reports in correctly, whichever of its own two replies gets there first', async ({
+test('an account whose page is gone when the search starts gets a fresh one loaded for it, and still reports in correctly, whichever of its own two replies gets there first', async ({
   launch,
   service,
 }) => {
   // Confirmed live: an account not currently shown has no page at all yet (views are created
   // lazily — see placeViews in main/index.ts), which runSearch treats the same way as a page that
-  // was destroyed out from under it — the branch this test destroys the page to reach. That
-  // branch used to reply synchronously, inside runSearch itself, so its 'search:result' could
-  // reach the renderer before window.multi.search(query)'s own promise had — guaranteed to, every
-  // time. runSearch now defers every reply past its own return (see its own comment in
-  // main/index.ts), which makes that far less likely, but 'search:result' and the search() call's
-  // own reply are still two separate messages from main with nothing promising their relative
-  // order, so this doesn't assert one happens before the other — under load, either can still win
-  // (and this test did, once, before the fix below). What actually fixed the symptom (that
-  // account's group stuck on "loading" forever) is on the renderer side: SearchPanel.tsx buffers a
-  // 'search:result' that arrives before its own generation is known, rather than dropping it (see
-  // splitBufferedResults in shared/search-groups.ts, unit-tested there) — so this only checks that
-  // the result itself is correct and really does arrive, once both legs are in, in whichever order.
+  // was destroyed out from under it — the branch this test destroys the page to reach. Both used
+  // to be dead ends, reported back as search-unavailable without even trying: an account that had
+  // not been opened in a while (excluded from the grid, or just not visited this session) was
+  // silently left out of "search every account", the opposite of what the feature promises.
+  // runSearch now loads a page for it instead — hidden, purely to search it — the same one this
+  // test proves came up by waiting for a fresh service page to appear at this account's origin.
+  //
+  // Separately: that branch used to reply synchronously, inside runSearch itself, so its
+  // 'search:result' could reach the renderer before window.multi.search(query)'s own promise had —
+  // guaranteed to, every time. runSearch now defers every reply past its own return (see its own
+  // comment in main/index.ts), which makes that far less likely, but 'search:result' and the
+  // search() call's own reply are still two separate messages from main with nothing promising
+  // their relative order, so this doesn't assert one happens before the other — under load, either
+  // can still win (and this test did, once, before the fix below). What actually fixed the symptom
+  // (that account's group stuck on "loading" forever) is on the renderer side: SearchPanel.tsx
+  // buffers a 'search:result' that arrives before its own generation is known, rather than
+  // dropping it (see splitBufferedResults in shared/search-groups.ts, unit-tested there) — so this
+  // only checks that the result itself is correct and really does arrive, once both legs are in,
+  // in whichever order. The final status is still search-unavailable either way: the fixture page
+  // has no real command palette of its own for searchAccount to ever focus (see fixtures.ts) — the
+  // point of this test is that it gets there by actually trying the freshly reloaded page, not by
+  // giving up on the spot.
   const { app, sidebar } = await launch();
   const accountId = await sidebar
     .locator('#accounts .account')
@@ -165,7 +175,7 @@ test('an account whose page is gone when the search starts still reports in corr
   const [wcId] = await waitForServices(app, service.url, 1);
   await app.evaluate(({ webContents }, id) => webContents.fromId(id)?.close(), wcId);
 
-  const { gen, result } = await sidebar.evaluate(
+  const resultPromise = sidebar.evaluate(
     (query) =>
       new Promise<{ gen: number; result: SearchResultEvent }>((resolve) => {
         let gen: number | null = null;
@@ -186,6 +196,10 @@ test('an account whose page is gone when the search starts still reports in corr
     'widget'
   );
 
+  const [newWcId] = await waitForServices(app, service.url, 1);
+  expect(newWcId).not.toBe(wcId);
+
+  const { gen, result } = await resultPromise;
   expect(result).toEqual({ gen, accountId, status: 'search-unavailable', hits: [] });
 });
 

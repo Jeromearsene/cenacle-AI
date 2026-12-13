@@ -1,17 +1,18 @@
-import type { ComponentType } from 'preact';
 import { LOCALE_LABELS, LOCALES, type MessageKey } from '../../../shared/i18n';
 import type { PublicState, Theme } from '../../../shared/types';
 import { useT } from '../../i18n';
 import { api } from '../../use-multi';
-import { LanguageBadge, MoonIcon, SunIcon, SystemIcon } from '../icons';
+import { LanguageBadge, SystemIcon } from '../icons';
 import { SegmentedControl } from '../SegmentedControl';
+import { ChoiceCards } from './ChoiceCards';
+import { ThemeDrawing } from './diagrams';
 import { Section } from './parts';
 
 // "System" comes first in both groups: it is the default, and the same place in each.
-const THEMES: { value: Theme; label: MessageKey; icon: ComponentType }[] = [
-  { value: 'system', label: 'settings.system', icon: SystemIcon },
-  { value: 'light', label: 'settings.themeLight', icon: SunIcon },
-  { value: 'dark', label: 'settings.themeDark', icon: MoonIcon },
+const THEMES: { value: Theme; label: MessageKey }[] = [
+  { value: 'system', label: 'settings.system' },
+  { value: 'light', label: 'settings.themeLight' },
+  { value: 'dark', label: 'settings.themeDark' },
 ];
 
 export function GeneralPage({ state }: { state: PublicState }) {
@@ -35,14 +36,13 @@ export function GeneralPage({ state }: { state: PublicState }) {
         />
       </Section>
       <Section title={t('settings.theme')} hint={t('settings.themeHint')}>
-        <SegmentedControl
-          hideLabel
+        <ChoiceCards
           label={t('settings.theme')}
           value={state.theme}
-          options={THEMES.map(({ value, label, icon: Glyph }) => ({
+          choices={THEMES.map(({ value, label }) => ({
             value,
             label: t(label),
-            icon: <Glyph />,
+            drawing: <ThemeDrawing theme={value} />,
           }))}
           onChange={(pref) => void api.setTheme(pref)}
         />

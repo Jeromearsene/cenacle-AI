@@ -126,21 +126,6 @@ export const RelaunchIcon = ({ size = 14 }: { size?: number }) => (
   </svg>
 );
 
-/** A sun: the light theme. */
-export const SunIcon = () => (
-  <Icon size={14}>
-    <circle cx="10" cy="10" r="3.2" />
-    <path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7l1.3 1.3M14 14l1.3 1.3M4.7 15.3L6 14M14 6l1.3-1.3" />
-  </Icon>
-);
-
-/** A crescent moon: the dark theme. */
-export const MoonIcon = () => (
-  <Icon size={14}>
-    <path d="M16.5 11.5A6.5 6.5 0 0 1 8.5 3.5a6.5 6.5 0 1 0 8 8z" />
-  </Icon>
-);
-
 /** A clock face: a time of day (the estimated reset). */
 export const ClockIcon = ({ size = 12 }: { size?: number }) => (
   <Icon size={size}>
@@ -164,33 +149,6 @@ export const SidebarIcon = ({ size = 16 }: { size?: number }) => (
   <Icon size={size}>
     <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" />
     <path d="M8 3.5v13" />
-  </Icon>
-);
-
-/** A window with a wide panel on its left, lines in it: the full sidebar (icons and names). */
-export const SidebarFullIcon = () => (
-  <Icon size={14}>
-    <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" />
-    <path d="M9 3.5v13M4.8 7.5h2.4M4.8 10h2.4M4.8 12.5h2.4" />
-  </Icon>
-);
-
-/** A window with a narrow panel on its left, dots in it: the sidebar reduced to its icons. */
-export const SidebarIconsIcon = () => (
-  <Icon size={14}>
-    <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" />
-    <path d="M6.5 3.5v13" />
-    {[7.5, 10, 12.5].map((y) => (
-      <circle key={y} cx="4.5" cy={y} r="0.9" fill="currentColor" stroke="none" />
-    ))}
-  </Icon>
-);
-
-/** A window whose left panel is only a dashed outline: the sidebar is hidden. */
-export const SidebarHiddenIcon = () => (
-  <Icon size={14}>
-    <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" />
-    <path d="M6.5 3.5v13" stroke-dasharray="2.2 3.2" />
   </Icon>
 );
 

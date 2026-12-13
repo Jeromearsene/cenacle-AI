@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
+import { WakeTimeline } from './settings/diagrams';
 import { BUTTON_CLASS, Facts, Steps, Subtitle, SwitchTrack } from './settings/parts';
 
 /**
@@ -62,6 +63,7 @@ export function WakeField({ state }: { state: PublicState }) {
         </p>
       )}
       <Subtitle>{t('settings.onYourMac')}</Subtitle>
+      <WakeTimeline />
       <Steps
         steps={[
           [t('settings.wakeStep1'), t('settings.wakeStep1Text')],

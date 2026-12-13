@@ -230,7 +230,7 @@ export function AccountItem({
       )}
       {!quota && session && !editing && (
         <div class="session-detail flex flex-col gap-1.5 pb-1.5">
-          <span class="flex flex-wrap items-center gap-x-1.5 gap-y-1 pr-0.5 pl-[32px] text-[11px] text-quota-est">
+          <span class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-quota-est">
             <SessionAt session={session} now={now} t={t} locale={locale} />
             <span class="session-left whitespace-nowrap rounded-full bg-quota-est/10 px-1.5 py-px font-medium tabular-nums">
               {t('quota.left', { left: formatRemaining(session.resetsAt - now) })}

@@ -845,6 +845,41 @@ test('a banner without any marker is recognized, even with a link inside the sen
   await expect(sidebar.locator('.account .quota-pill')).toHaveText('Plein');
 });
 
+test('the page tells whether it found the banner by its marker or by reading the page', async ({
+  launch,
+  service,
+}) => {
+  const { app } = await launch();
+  const [id] = await waitForServices(app, service.url, 1);
+  await app.evaluate(({ ipcMain }) => {
+    const store = globalThis as { found?: string[] };
+    const found: string[] = [];
+    store.found = found;
+    ipcMain.on('account:quota-banner', (_event, _text, how) => found.push(String(how)));
+  });
+  const found = () => app.evaluate(() => (globalThis as { found?: string[] }).found);
+
+  await evalIn(
+    app,
+    id as number,
+    showBanner(`You have used over 90% of your usage limit. Resets at ${clockIn(2)}.`)
+  );
+  await expect.poll(found, { intervals: [50] }).toEqual(['marked']);
+
+  // The same notice without its marker: the page has to recognize it by what it says.
+  await evalIn(
+    app,
+    id as number,
+    `document.querySelector('[data-testid="message-warning"]')?.remove()`
+  );
+  await evalIn(
+    app,
+    id as number,
+    showMarkup(`<div><p>Vous n’avez plus de messages gratuits jusqu’à ${clockIn(3)}.</p></div>`)
+  );
+  await expect.poll(found, { intervals: [50] }).toEqual(['marked', 'scan']);
+});
+
 test('a time in a conversation is not mistaken for a banner', async ({ launch, service }) => {
   const { app, sidebar } = await launch();
   const [id] = await waitForServices(app, service.url, 1);

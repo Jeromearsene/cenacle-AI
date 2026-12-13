@@ -160,7 +160,7 @@ const en = {
   'settings.goodToKnow': 'Good to know',
   'settings.relaunchStep1': 'The window ends',
   'settings.relaunchStep1Text':
-    'Cénacle knows when from Claude’s limit banner, or from your first message.',
+    'Cénacle knows when from Claude’s limit banner, then, for later windows, from your first message.',
   'settings.relaunchStep2': 'It writes “Hello”',
   'settings.relaunchStep2Text':
     'From a hidden page, with the account’s session, as if you typed it. No API.',
@@ -542,7 +542,7 @@ const fr: Record<MessageKey, string> = {
   'settings.goodToKnow': 'Bon à savoir',
   'settings.relaunchStep1': 'La fenêtre finit',
   'settings.relaunchStep1Text':
-    'Cénacle en connaît l’heure par le bandeau de limite de Claude, ou par ton premier message.',
+    'Cénacle en connaît l’heure par le bandeau de limite de Claude, puis, pour les fenêtres suivantes, par ton premier message.',
   'settings.relaunchStep2': 'Il écrit «\u00a0Bonjour\u00a0»',
   'settings.relaunchStep2Text':
     'Depuis une page cachée, avec la session du compte, comme si tu le tapais. Sans API.',

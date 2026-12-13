@@ -50,6 +50,17 @@ class FakeDebugger extends EventEmitter implements DebuggerLike {
   }
 }
 
+const varintOf = (value: number): number[] => {
+  const out: number[] = [];
+  let rest = value;
+  while (rest >= 0x80) {
+    out.push((rest % 0x80) | 0x80);
+    rest = Math.floor(rest / 0x80);
+  }
+  out.push(rest);
+  return out;
+};
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function probeOf(options = {}) {
@@ -130,6 +141,48 @@ test.describe('response probe', () => {
       ['(not valid JSON)'],
     ]);
     expect(JSON.stringify(answers)).not.toContain('not json at all');
+  });
+
+  test('reads a protobuf answer, which the debugger gives in base64', async () => {
+    const { dbg, answers, probe } = probeOf();
+    await probe.start();
+    const at = Math.floor((now + 4 * 3600e3) / 1000);
+    // field 1: a text, field 2: a moment
+    const message = Buffer.from([0x0a, 0x03, 0x61, 0x20, 0x62, 0x10, ...varintOf(at)]);
+    dbg.bodies.set('u', { body: message.toString('base64'), base64Encoded: true });
+    const framed = Buffer.concat([
+      Buffer.from([0, 0, 0, 0, message.length]),
+      message,
+      Buffer.from([0, 0, 0, 0, message.length]),
+      message,
+    ]);
+    dbg.bodies.set('f', { body: framed.toString('base64'), base64Encoded: true });
+    dbg.bodies.set('x', {
+      body: Buffer.from('<html>secret</html>').toString('base64'),
+      base64Encoded: true,
+    });
+    const call = { method: 'POST', url: `${origin}/claudeai-rpc/x.Service/Method` };
+    dbg.exchange('u', call, 'application/proto');
+    dbg.exchange('f', call, 'application/connect+proto');
+    dbg.exchange('x', call, 'application/proto');
+    await settle();
+    expect(answers.map(({ lines, stream }) => ({ lines, stream }))).toEqual([
+      { lines: ['{1:string,2:time(+4h00m)}'], stream: false },
+      { lines: ['message ×2 {1:string,2:time(+4h00m)}'], stream: true },
+      { lines: ['(not valid protobuf)'], stream: false },
+    ]);
+    expect(JSON.stringify(answers)).not.toContain('secret');
+  });
+
+  test('a protobuf answer that is too large is told, not read', async () => {
+    const { dbg, answers, probe } = probeOf({ maxBytes: 1000 });
+    await probe.start();
+    dbg.exchange('big', { method: 'POST', url: `${origin}/rpc` }, 'application/proto', 5000);
+    await settle();
+    expect(answers.map((a) => a.lines)).toEqual([
+      ['(application/proto, 5000 bytes: too large to read)'],
+    ]);
+    expect(dbg.commands).not.toContain('Network.getResponseBody');
   });
 
   test('a body that is gone is not an error', async () => {

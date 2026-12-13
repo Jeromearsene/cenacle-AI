@@ -42,7 +42,7 @@ export function formatOffset(ms: number): string {
 }
 
 /** The moment a value holds (epoch seconds or milliseconds, or an ISO date), if it is a recent one. */
-function momentOf(value: unknown, now: number): number | null {
+export function momentOf(value: unknown, now: number): number | null {
   let at: number | null = null;
   if (typeof value === 'number' && Number.isFinite(value)) {
     if (value >= 1e9 && value < 1e10) at = value * 1000;

@@ -1,15 +1,17 @@
-// Reads the SHAPE of the JSON and event-stream answers a service page receives, for the session
+// Reads the SHAPE of the JSON, event-stream and protobuf answers a service page receives, for the session
 // recorder (see session-recorder.ts). Electron's `webRequest` never gives an answer's body, so this
 // goes through the page's debugger (`webContents.debugger`, the same protocol as the DevTools'
 // Network tab): it is only attached while a recording runs, in a dev build.
 //
 // The body is read here, in memory, and reduced at once to field names and kinds (json-shape.ts):
-// nothing of it, no text, leaves this function. If the debugger cannot be attached (DevTools is
+// nothing of it, no text, leaves this function (a protobuf answer, which the debugger gives in
+// base64, is decoded here and reduced the same way: proto-shape.ts). If the debugger cannot be attached (DevTools is
 // open on the page, say) the recorder carries on with its request list alone.
 //
 // The Electron debugger is taken through a small interface, so that this can be tested without
 // launching the app.
 import { eventStreamShape, jsonShape } from './json-shape';
+import { framedProtoShape, isFramedProto, isUnaryProto, protoShape } from './proto-shape';
 
 export interface DebuggerLike {
   attach(protocolVersion?: string): void;
@@ -25,9 +27,12 @@ export interface ProbedAnswer {
   at: number;
   method: string;
   url: string;
-  /** The shape of the answer, as lines (one for JSON, one per run of events for a stream). */
+  /**
+   * The shape of the answer, as lines (one for JSON or a protobuf message, one per run of events
+   * or frames for a stream).
+   */
   lines: string[];
-  /** Was it an event stream? */
+  /** Was it a sequence of events or frames? */
   stream: boolean;
 }
 
@@ -74,10 +79,14 @@ export function createResponseProbe(
     const call = pending.get(requestId);
     pending.delete(requestId);
     const mime = call?.mime;
-    if (!call || !mime || (!isJson(mime) && mime !== 'text/event-stream')) return;
+    if (!call || !mime) return;
+    const unaryProto = isUnaryProto(mime);
+    const framedProto = isFramedProto(mime);
+    const json = isJson(mime);
+    if (!json && mime !== 'text/event-stream' && !unaryProto && !framedProto) return;
     if (!running || read >= maxAnswers) return;
     read++;
-    const stream = mime === 'text/event-stream';
+    const stream = mime === 'text/event-stream' || framedProto;
     const answer = (lines: string[]) =>
       onAnswer({ at: now(), method: call.method, url: call.url, lines, stream });
     if (size > maxBytes) {
@@ -88,7 +97,20 @@ export function createResponseProbe(
       const { body, base64Encoded } = asRecord(
         await debuggerOf.sendCommand('Network.getResponseBody', { requestId })
       );
-      if (typeof body !== 'string' || base64Encoded === true) return;
+      if (typeof body !== 'string') return;
+      if (unaryProto || framedProto) {
+        // A binary body comes in base64; a protobuf one is never anything else.
+        const bytes =
+          base64Encoded === true ? Buffer.from(body, 'base64') : Buffer.from(body, 'latin1');
+        if (framedProto) {
+          const lines = framedProtoShape(bytes, now());
+          answer(lines.length > 0 ? lines : ['(empty answer)']);
+        } else {
+          answer([protoShape(bytes, now())]);
+        }
+        return;
+      }
+      if (base64Encoded === true) return;
       if (stream) {
         const lines = eventStreamShape(body, now());
         answer(lines.length > 0 ? lines : ['(empty event stream)']);

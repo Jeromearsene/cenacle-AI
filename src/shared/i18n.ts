@@ -175,7 +175,7 @@ const en = {
   'settings.factQuotaText': 'The “Hello” and its reply count like an exchange sent by hand.',
   'settings.factNothing': 'Nothing is sent',
   'settings.factNothingText':
-    'If you already wrote after the window ended: the next one is running. Or while Cénacle does not know when it ends: on a new account, it learns it the first time Claude shows its limit banner.',
+    'If you already wrote from Cénacle after the window ended: the next one is running. Or while Cénacle does not know when it ends: on a new account, it learns it the first time Claude shows its limit banner.',
   'settings.factFailure': 'If it fails',
   'settings.factFailureText':
     'It tries again for about 15 minutes, then a notification says why. If you are signed out, it comes at once.',
@@ -558,7 +558,7 @@ const fr: Record<MessageKey, string> = {
     'Le «\u00a0Bonjour\u00a0» et sa réponse comptent comme un échange envoyé à la main.',
   'settings.factNothing': 'Rien n’est envoyé',
   'settings.factNothingText':
-    'Si tu as déjà écrit après la fin de la fenêtre : la suivante est lancée. Ou tant que Cénacle ne connaît pas l’heure de fin : sur un nouveau compte, il l’apprend la première fois que Claude affiche son bandeau de limite.',
+    'Si tu as déjà écrit depuis Cénacle après la fin de la fenêtre : la suivante est lancée. Ou tant que Cénacle ne connaît pas l’heure de fin : sur un nouveau compte, il l’apprend la première fois que Claude affiche son bandeau de limite.',
   'settings.factFailure': 'En cas d’échec',
   'settings.factFailureText':
     'Nouvelles tentatives pendant environ 15 minutes, puis une notification donne la raison. Si tu es déconnecté, elle arrive tout de suite.',

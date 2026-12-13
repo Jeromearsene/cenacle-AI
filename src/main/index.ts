@@ -130,7 +130,14 @@ import {
 import { createQuotaTracker } from './quota';
 import { captureScript, parseCaptureOutcome } from './search-capture';
 import { formatDiagnosisReport, runSearchDiagnosis } from './search-diagnose';
-import { DRIVERS, openReplay, searchAccount } from './search-drive';
+import {
+  COLD_FOCUS_SCHEDULE,
+  COLD_RESULTS_SCHEDULE,
+  COLD_SEARCH_TIMEOUT_MS,
+  DRIVERS,
+  openReplay,
+  searchAccount,
+} from './search-drive';
 import { countRecognized, createRequestLog, formatRequests, type RequestLog } from './send-capture';
 import { watchSentMessages } from './sent-message';
 import { createShortcutHint, shortcutModifierFor } from './shortcut-hint';
@@ -1728,8 +1735,20 @@ function runSearch(query: string): number {
       height: Math.max(bounds.height, 1),
     });
     view.setVisible(false);
+    // searchAccount gets the longer, cold-specific schedules here (see their own comment in
+    // search-drive.ts): waitForLoad only waits for the page's own network load to finish, not for
+    // its client-side data to be ready, and the two confirmed live to be different things —
+    // worth the extra wait precisely because this account would otherwise come back empty on its
+    // very first search after a while, for no reason a person retrying the same search would ever
+    // suspect.
     void waitForLoad(view.webContents, COLD_LOAD_TIMEOUT_MS)
-      .then(() => searchAccount(view.webContents, acc.provider, acc.id, origin, query))
+      .then(() =>
+        searchAccount(view.webContents, acc.provider, acc.id, origin, query, {
+          focusSchedule: COLD_FOCUS_SCHEDULE,
+          resultsSchedule: COLD_RESULTS_SCHEDULE,
+          timeoutMs: COLD_SEARCH_TIMEOUT_MS,
+        })
+      )
       .then(sendLater)
       .catch(() => sendLater({ status: 'search-unavailable', hits: [] }));
   }

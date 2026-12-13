@@ -1,4 +1,6 @@
 import {
+  COLD_FOCUS_SCHEDULE,
+  COLD_RESULTS_SCHEDULE,
   closeKeyEvents,
   DRIVERS,
   openKeyEvents,
@@ -333,6 +335,68 @@ test.describe('searchAccount', () => {
         snippet: null,
         date: null,
         target: { kind: 'url', url: 'https://claude.ai/chat/00000000-0000-4000-8000-0000000000f2' },
+      },
+    ]);
+  });
+
+  test('a cold-loaded account whose data is still catching up needs the longer cold schedule to find its result at all', async () => {
+    // Exactly the shape confirmed live: a freshly cold-loaded page's own 'did-stop-loading' having
+    // fired (see COLD_LOAD_TIMEOUT_MS / waitForLoad in index.ts) says nothing about whether its
+    // client-side conversation data has arrived yet — the panel can keep answering empty for
+    // several reads past the plain (warm-page) schedule's own budget before its one real match
+    // ever shows up. Same exact sequence of page answers run against both schedules: the plain
+    // one gives up with nothing, the cold one — COLD_FOCUS_SCHEDULE / COLD_RESULTS_SCHEDULE —
+    // reaches the real hit.
+    const empty = { items: [] };
+    const realHit = {
+      items: [
+        {
+          id: 'command-palette-item-00000000-0000-4000-8000-000000000003',
+          title: 'Analyse UX du site Cenacle',
+          date: null,
+        },
+      ],
+    };
+    const answers = [
+      { focused: true, tag: 'INPUT' }, // focus: right away
+      empty, // baseline
+      empty,
+      empty,
+      empty,
+      empty,
+      empty,
+      empty,
+      empty, // results poll: still nothing, 8 reads over
+      realHit, // the 9th results read: the account has finally caught up
+    ];
+
+    const plain = await searchAccount(
+      fakeWebContents(answers).wc,
+      'claude',
+      'acc1',
+      'https://claude.ai',
+      'UI/UX',
+      { focusSchedule: [1], resultsSchedule: [1, 1, 1, 1, 1], sleep: noSleep }
+    );
+    expect(plain).toEqual({ status: 'ok', hits: [] });
+
+    const cold = await searchAccount(
+      fakeWebContents(answers).wc,
+      'claude',
+      'acc1',
+      'https://claude.ai',
+      'UI/UX',
+      { focusSchedule: COLD_FOCUS_SCHEDULE, resultsSchedule: COLD_RESULTS_SCHEDULE, sleep: noSleep }
+    );
+    expect(cold.status).toBe('ok');
+    expect(cold.hits).toEqual([
+      {
+        accountId: 'acc1',
+        provider: 'claude',
+        title: 'Analyse UX du site Cenacle',
+        snippet: null,
+        date: null,
+        target: { kind: 'url', url: 'https://claude.ai/chat/00000000-0000-4000-8000-000000000003' },
       },
     ]);
   });

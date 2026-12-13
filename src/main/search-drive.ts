@@ -186,6 +186,32 @@ export async function pollUntil<T>(
 export const FOCUS_SCHEDULE = [60, 120, 200, 320];
 export const RESULTS_SCHEDULE = [150, 250, 400, 600, 900];
 
+/** The longer leash a freshly cold-loaded account's search gets (see COLD_LOAD_TIMEOUT_MS in
+ * index.ts, which waits for a page's own network load to finish before handing it to
+ * searchAccount at all): 'did-stop-loading' marks the end of that network load, not of a
+ * service's own client-side hydration — confirmed live, a search against an account loaded this
+ * way found nothing, then found its one real match once that same account had been opened by
+ * hand in the meantime (which gave its data-fetch plenty of real time to finish, before being
+ * searched again). FOCUS_SCHEDULE and RESULTS_SCHEDULE above are calibrated for a page that is
+ * already up and running, not for one whose own conversation data may still be in flight —
+ * pollUntil only ever retries as many times as its schedule has entries, independent of
+ * whatever overall timeout wraps it (see pollUntil and withTimeout), so a bigger timeoutMs alone
+ * would not have bought this case a single extra try. Generous, for the same one-off reason
+ * COLD_LOAD_TIMEOUT_MS is: this is not something a person sits and watches the way they would an
+ * account they just clicked themselves. */
+export const COLD_FOCUS_SCHEDULE = [...FOCUS_SCHEDULE, 500, 800, 1200];
+export const COLD_RESULTS_SCHEDULE = [
+  ...RESULTS_SCHEDULE,
+  1200,
+  1500,
+  2000,
+  2000,
+  2000,
+  2000,
+  2000,
+];
+export const COLD_SEARCH_TIMEOUT_MS = 20000;
+
 /** The hard ceiling on one account's whole search (confirmed live: a service's own page can leave
  * `executeJavaScript` itself never resolving — not rejecting, just never settling — most likely
  * when a native "no results, try X instead" state of its own triggers a navigation or a busy

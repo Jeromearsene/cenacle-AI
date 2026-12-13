@@ -182,9 +182,18 @@ export async function pollUntil<T>(
 /** How long to wait, and how many times, for the dialog to focus its input after the open
  * shortcut, and then for its results to settle after the query is typed. Short and a few tries:
  * the account whose results are still not in gets left out of this run rather than holding up the
- * rest (see pollUntil) — frequent in practice would mean the schedule itself needs lengthening. */
+ * rest (see pollUntil) — frequent in practice would mean the schedule itself needs lengthening.
+ *
+ * RESULTS_SCHEDULE used to stop at 900ms past the first read (2.3s of polling in all) — enough
+ * for a provider whose results panel is an instant client-side filter over data it already has
+ * (confirmed live: Claude's own resting list of recent conversations is there from the first
+ * read, no separate loading state at all). Confirmed live too, on a provider that is not like
+ * that: ChatGPT's panel visibly shows a loading placeholder — not the final answer — for a beat
+ * after every query, including one it had already answered moments before, because its answer is
+ * a real round trip, not a lookup against data already in the page. The old budget was tuned
+ * against the first kind, and gave the second nowhere near enough room. */
 export const FOCUS_SCHEDULE = [60, 120, 200, 320];
-export const RESULTS_SCHEDULE = [150, 250, 400, 600, 900];
+export const RESULTS_SCHEDULE = [150, 250, 400, 600, 900, 1200, 1800];
 
 /** The longer leash a freshly cold-loaded account's search gets (see COLD_LOAD_TIMEOUT_MS in
  * index.ts, which waits for a page's own network load to finish before handing it to
@@ -210,7 +219,7 @@ export const COLD_RESULTS_SCHEDULE = [
   2000,
   2000,
 ];
-export const COLD_SEARCH_TIMEOUT_MS = 20000;
+export const COLD_SEARCH_TIMEOUT_MS = 23000;
 
 /** The hard ceiling on one account's whole search (confirmed live: a service's own page can leave
  * `executeJavaScript` itself never resolving — not rejecting, just never settling — most likely
@@ -220,8 +229,8 @@ export const COLD_SEARCH_TIMEOUT_MS = 20000;
  * whole generation forever (see runSearch in index.ts, and searchSettled in shared/search-groups,
  * which a stuck generation keeps from ever becoming true — so a query typed while it hangs is
  * queued, per SearchPanel.tsx, but never gets to run either). Generous: well past the FOCUS_ and
- * RESULTS_SCHEDULE budgets combined (≈3s), so a merely slow account is never cut off early. */
-export const ACCOUNT_SEARCH_TIMEOUT_MS = 8000;
+ * RESULTS_SCHEDULE budgets combined (≈6s), so a merely slow account is never cut off early. */
+export const ACCOUNT_SEARCH_TIMEOUT_MS = 10000;
 
 /** Races `promise` against a hard deadline, rejecting with a plain timeout error if it loses —
  * the one thing that can rescue a read that never settles (see ACCOUNT_SEARCH_TIMEOUT_MS above).

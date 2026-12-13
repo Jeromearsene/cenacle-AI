@@ -349,6 +349,11 @@ test.describe('View → Development → Diagnose search', () => {
     launch,
     service,
   }) => {
+    // Four accounts, run one after another (not in parallel), each sampling its results panel
+    // for resultsFor's own default (9000ms, search-diagnose.ts) on top of its focus/value
+    // sampling — comfortably past the suite's plain 60s test timeout in the worst case, not just
+    // past the default expect.poll's own.
+    test.setTimeout(120_000);
     const { app, sidebar } = await launch();
     // The default account is Claude; add one of each other provider, so the combined report is
     // checked against more than a single, repeated provider.
@@ -359,7 +364,11 @@ test.describe('View → Development → Diagnose search', () => {
     const visibleBefore = await nativeViewsVisible(app);
 
     await trigger(app);
-    await expect.poll(async () => (await shown(app)).length, { timeout: 30000 }).toBe(1);
+    // Four accounts, run one after another (not in parallel — see diagnoseSearch), each sampling
+    // its results panel for resultsFor's own default (9000ms, search-diagnose.ts) on top of its
+    // focus/value sampling: comfortably past a minute in the worst case, so the poll timeout
+    // needs real headroom over that, not just over how long a single account takes.
+    await expect.poll(async () => (await shown(app)).length, { timeout: 60000 }).toBe(1);
     const detail = (await shown(app))[0] as string;
     // "4 account(s) diagnosed …" — the count is the one thing this dialog needs to get right;
     // the rest of the English sentence isn't this test's concern.

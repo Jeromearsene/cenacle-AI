@@ -172,8 +172,9 @@ export interface DiagnoseOptions {
   valueFor?: number;
   valueEvery?: number;
   /** How long to sample the results panel for, and how often (ms) — long, and on a loose
-   * interval: search-drive.ts itself only waits a couple of seconds, so this is deliberately well
-   * past that budget, to see whether a slow service ever catches up outside it. */
+   * interval: search-drive.ts itself only waits a few seconds (RESULTS_SCHEDULE), so this is
+   * deliberately well past that budget, to see whether a slow service ever catches up outside
+   * it. */
   resultsFor?: number;
   resultsEvery?: number;
   /** Overrides PER_READ_TIMEOUT_MS — tests only. */
@@ -198,7 +199,7 @@ export async function runSearchDiagnosis(
     focusEvery = 60,
     valueFor = 400,
     valueEvery = 80,
-    resultsFor = 6000,
+    resultsFor = 9000,
     resultsEvery = 250,
     perReadTimeoutMs = PER_READ_TIMEOUT_MS,
   } = options;

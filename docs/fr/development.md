@@ -72,7 +72,7 @@ src/main/state.ts                 lecture / validation / écriture de state.json
 src/main/context-menu*.ts         menu du clic droit (modèle pur + branchement)
 src/main/account-notifications.ts titre et pastille de couleur des notifications d'un compte
 src/preload/index.ts              pont minimal vers l'interface (contextBridge)
-src/preload/service.ts            preload des pages de service : n'expose rien ; habille les notifications, lit le bandeau de limite
+src/preload/service.ts            preload des pages de service : n'expose rien ; habille les notifications, lit le bandeau de limite, garde le panneau latéral fermé
 src/shared/grid.ts                arbre de la grille : dépôts, redimensionnement, géométrie (pur, testé)
 src/shared/quota.ts               lecture du bandeau de limite, calculs du sablier (pur, testé)
 src/shared/metrics.ts             mémoire / CPU par compte à partir de la liste des processus (pur, testé)

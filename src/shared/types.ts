@@ -36,6 +36,8 @@ export interface Account {
   provider: string;
   /** Address of the conversation the account was on, reopened at the next launch. */
   lastUrl?: string;
+  /** The user closed the side panel of the service's page: it is closed again when reloaded. */
+  sidePanelClosed?: boolean;
   /**
    * Say hello when a usage window ends, so the next one starts by itself (see
    * main/auto-greeting.ts). Only for services that can be written to from a hidden page.

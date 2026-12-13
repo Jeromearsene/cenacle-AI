@@ -72,7 +72,7 @@ src/main/state.ts                 reading / validating / writing state.json
 src/main/context-menu*.ts         right-click menu (pure template + wiring)
 src/main/account-notifications.ts notification title and color dot of an account
 src/preload/index.ts              minimal bridge to the interface (contextBridge)
-src/preload/service.ts            preload of service pages: exposes nothing; dresses up notifications, reads the usage banner
+src/preload/service.ts            preload of service pages: exposes nothing; dresses up notifications, reads the usage banner, keeps the side panel closed
 src/shared/grid.ts                grid layout tree: drops, resizing, geometry (pure, tested)
 src/shared/quota.ts               reading the usage-limit banner, hourglass maths (pure, tested)
 src/shared/metrics.ts             memory / CPU per account from the process list (pure, tested)

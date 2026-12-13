@@ -3,9 +3,9 @@ import { useRef } from 'preact/hooks';
 import { stepSlot } from '../../shared/account-order';
 import { providersInUse, visibleAccounts } from '../../shared/provider-view';
 import { clampSidebarW, SIDEBAR_MAX_W, SIDEBAR_MIN_W } from '../../shared/sidebar';
-import type { PublicState } from '../../shared/types';
+import type { Account, PublicState } from '../../shared/types';
 import { useT } from '../i18n';
-import type { DragState } from '../use-grid-drag';
+import { type DragState, useDragCursor, useGroupDrag } from '../use-grid-drag';
 import { api } from '../use-multi';
 import { useNow } from '../use-now';
 import { AccountItem } from './AccountItem';
@@ -76,6 +76,17 @@ export function Sidebar({
   // The filter and the grouping only matter once there are several services to tell apart.
   const several = inUse.length > 1;
   const listed = visibleAccounts(state.accounts, state.providers, state.accountView);
+  const grouped = several && sort === 'provider';
+  const groups = [...new Set(listed.map((a) => a.provider))];
+  const { groupDrag, start: startGroupDrag } = useGroupDrag(state);
+  useDragCursor(groupDrag ? 'grabbing' : null);
+  /** Where the line of a dragged group or account shows on this row, if it does. */
+  const dropEdgeOf = (acc: Account, next: Account | undefined): 'before' | 'after' | null => {
+    if (drag?.slot?.targetId === acc.id) return drag.slot.after ? 'after' : 'before';
+    // A group dropped after another one: the line is under its last account.
+    const { id, after } = groupDrag?.target ?? {};
+    return after && id === acc.provider && next?.provider !== acc.provider ? 'after' : null;
+  };
   return (
     <aside
       class="absolute inset-y-0 left-0 flex flex-col border-r border-line bg-panel px-2.5 pb-3"
@@ -118,11 +129,22 @@ export function Sidebar({
       >
         {listed.map((acc, i) => (
           <Fragment key={acc.id}>
-            {several && sort === 'provider' && acc.provider !== listed[i - 1]?.provider && (
+            {grouped && acc.provider !== listed[i - 1]?.provider && (
               <ProviderGroupHead
+                id={acc.provider}
                 label={providerLabel(acc.provider)}
                 icon={state.providers.find((p) => p.id === acc.provider)?.icon}
                 count={listed.filter((a) => a.provider === acc.provider).length}
+                movable={groups.length > 1}
+                dragging={groupDrag?.id === acc.provider}
+                dropBefore={
+                  groupDrag?.target?.id === acc.provider && groupDrag.target.after === false
+                }
+                onDragStart={(e) => startGroupDrag(acc.provider, e)}
+                onMove={(step) => {
+                  const target = groups[groups.indexOf(acc.provider) + step];
+                  return target ? api.moveGroup(acc.provider, target, step === 1) : undefined;
+                }}
               />
             )}
             <AccountItem
@@ -136,10 +158,8 @@ export function Sidebar({
               relaunch={canRelaunch.has(acc.provider) ? acc.autoGreeting === true : undefined}
               outsideGrid={state.layout === 'grid' && !gridIds.has(acc.id)}
               onDragStart={(e) => onDragStart(acc.id, e)}
-              dragging={drag?.id === acc.id}
-              dropEdge={
-                drag?.slot?.targetId === acc.id ? (drag.slot.after ? 'after' : 'before') : null
-              }
+              dragging={drag?.id === acc.id || groupDrag?.id === acc.provider}
+              dropEdge={dropEdgeOf(acc, listed[i + 1])}
               onMove={(step) => {
                 const slot = stepSlot(state.accounts, listed, sort, acc.id, step);
                 return slot ? api.moveAccount(acc.id, slot.targetId, slot.after) : undefined;

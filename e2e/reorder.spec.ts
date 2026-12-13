@@ -1,7 +1,10 @@
-import type { Page } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
+import { shortcutModifierFor } from '../src/main/shortcut-hint';
 import { moveAccount, reorderSlot, stepSlot } from '../src/shared/account-order';
-import type { Account } from '../src/shared/types';
-import { accountNames, addAccount, expect, test } from './fixtures';
+import { displayOrder, moveGroup } from '../src/shared/provider-view';
+import { accountShortcutLabel } from '../src/shared/shortcuts';
+import type { Account, ProviderInfo } from '../src/shared/types';
+import { accountNames, addAccount, expect, test, waitForServices } from './fixtures';
 
 const acc = (id: string, provider = 'claude'): Account => ({
   id,
@@ -50,6 +53,46 @@ test.describe('account order (without launching the app)', () => {
   test('stepping past either end does nothing', () => {
     expect(stepSlot(list, list, 'manual', 'a', -1)).toBeNull();
     expect(stepSlot(list, list, 'manual', 'c', 1)).toBeNull();
+  });
+});
+
+test.describe('order of the groups (without launching the app)', () => {
+  const providers: ProviderInfo[] = [
+    { id: 'claude', label: 'Claude' },
+    { id: 'chatgpt', label: 'ChatGPT' },
+    { id: 'gemini', label: 'Gemini' },
+  ];
+  const list = [acc('c1'), acc('g1', 'chatgpt'), acc('c2')];
+  const grouped = { filter: null, sort: 'provider' as const };
+
+  test('the numbers follow the view, and a filter does not change them', () => {
+    expect(ids(displayOrder(list, providers, { filter: null, sort: 'manual' }))).toEqual([
+      'c1',
+      'g1',
+      'c2',
+    ]);
+    expect(ids(displayOrder(list, providers, grouped))).toEqual(['c1', 'c2', 'g1']);
+    expect(ids(displayOrder(list, providers, { ...grouped, filter: 'chatgpt' }))).toEqual([
+      'c1',
+      'c2',
+      'g1',
+    ]);
+  });
+
+  test('a moved group keeps its place, whatever happens inside it', () => {
+    const groups = moveGroup(list, providers, grouped, 'chatgpt', 'claude', false);
+    expect(groups).toEqual(['chatgpt', 'claude', 'gemini']);
+    const view = { ...grouped, groups: groups ?? [] };
+    expect(ids(displayOrder(list, providers, view))).toEqual(['g1', 'c1', 'c2']);
+    const moved = moveAccount(list, 'c2', 'c1', false) ?? [];
+    expect(ids(displayOrder(moved, providers, view))).toEqual(['g1', 'c2', 'c1']);
+  });
+
+  test('a move that shows no difference is not one', () => {
+    expect(moveGroup(list, providers, grouped, 'claude', 'claude', true)).toBeNull();
+    expect(moveGroup(list, providers, grouped, 'claude', 'chatgpt', false)).toBeNull();
+    // Gemini has no account
+    expect(moveGroup(list, providers, grouped, 'gemini', 'claude', false)).toBeNull();
   });
 });
 
@@ -132,4 +175,75 @@ test('Alt+Arrow moves the focused account one place and keeps its focus', async 
   await expect.poll(() => accountNames(sidebar)).toEqual(['Claude 3', 'Claude 1', 'Claude 2']);
   await sidebar.keyboard.press('Alt+ArrowUp'); // already first: nothing happens
   expect(await accountNames(sidebar)).toEqual(['Claude 3', 'Claude 1', 'Claude 2']);
+});
+
+/** The account names in the order of their ⌘1…⌘9 entries in the "Accounts" menu. */
+const menuNames = (app: ElectronApplication) =>
+  app.evaluate(({ Menu }) =>
+    (Menu.getApplicationMenu()?.items ?? [])
+      .flatMap((item) => item.submenu?.items ?? [])
+      .filter((item) => /^CmdOrCtrl\+[1-9]$/.test(item.accelerator ?? ''))
+      .map((item) => item.label)
+  );
+
+test('grouped view: the numbers follow the order shown, and groups can be moved', async ({
+  launch,
+}) => {
+  const first = await launch();
+  const { sidebar, app } = first;
+  await addAccount(sidebar, 'ChatGPT');
+  await addAccount(sidebar, 'Claude');
+  await expect.poll(() => menuNames(app)).toEqual(['Claude 1', 'ChatGPT 1', 'Claude 2']);
+
+  await sidebar.getByRole('radio', { name: 'Grouped' }).click();
+  await expect.poll(() => menuNames(app)).toEqual(['Claude 1', 'Claude 2', 'ChatGPT 1']);
+
+  // drag the ChatGPT header onto the first Claude account
+  const head = sidebar.locator('#accounts .group-head', { hasText: 'ChatGPT' });
+  const from = await head.boundingBox();
+  const to = await sidebar.locator('#accounts .account').first().boundingBox();
+  if (!from || !to) throw new Error('rows not visible');
+  await sidebar.mouse.move(from.x + 30, from.y + from.height / 2);
+  await sidebar.mouse.down();
+  await sidebar.mouse.move(to.x + 30, to.y + to.height / 2, { steps: 12 });
+  await expect(sidebar.locator('.drop-line[data-edge="before"]')).toHaveCount(1);
+  await sidebar.mouse.up();
+
+  const moved = ['ChatGPT 1', 'Claude 1', 'Claude 2'];
+  await expect.poll(() => accountNames(sidebar)).toEqual(moved);
+  await expect.poll(() => menuNames(app)).toEqual(moved);
+
+  await app.close();
+  const second = await launch();
+  await expect.poll(() => accountNames(second.sidebar)).toEqual(moved);
+
+  // the keyboard moves it back, and the header keeps the focus
+  const again = second.sidebar.locator('#accounts .group-head', { hasText: 'ChatGPT' });
+  await again.focus();
+  await second.sidebar.keyboard.press('Alt+ArrowDown');
+  await expect.poll(() => menuNames(second.app)).toEqual(['Claude 1', 'Claude 2', 'ChatGPT 1']);
+  await expect(again).toBeFocused();
+});
+
+test('grouped view: the numbers shown while ⌘ / Ctrl is held go down the list in order', async ({
+  launch,
+  service,
+}) => {
+  const { app, sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  await addAccount(sidebar, 'Claude');
+  await sidebar.getByRole('radio', { name: 'Grouped' }).click();
+
+  const [id] = await waitForServices(app, new URL(service.url).origin, 3);
+  await app.evaluate(
+    ({ webContents }, { id, key }) =>
+      webContents
+        .fromId(id)
+        ?.emit('before-input-event', { preventDefault() {} }, { type: 'keyDown', key }),
+    { id: id as number, key: shortcutModifierFor(process.platform) }
+  );
+  const isMac = process.platform === 'darwin';
+  await expect(sidebar.locator('#accounts .shortcut')).toHaveText(
+    [0, 1, 2].map((i) => accountShortcutLabel(i, isMac) as string)
+  );
 });

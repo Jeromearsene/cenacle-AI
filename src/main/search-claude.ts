@@ -34,10 +34,15 @@ export interface ClaudeRawHit {
  * panel into a plain `{ items: ClaudeRawHit[] }`, nothing else.
  *
  * Each result is `<button role="option" data-item-type="conversation">` with two direct
- * children: a `<div>` holding an icon then the title (several `<span>`s, split around the
- * highlighted word), and a `<span>` holding an icon then the date as free text. Both icons are
- * empty elements, so taking the *last* child of each is simpler and no less robust than naming
- * the icon away.
+ * children: a `<div>` holding an icon, then the title (itself one or more `<span>`s, split around
+ * the highlighted word when a query matches inside it), then — a later addition — a trailing
+ * item-type label (`" Conversation"`, free text, no markup of its own); and a `<span>` holding
+ * either just the date as free text, or, for the currently-selected result only, an icon before
+ * it. The icon is always an empty element, so it contributes nothing to a `textContent` read —
+ * taking the *whole* date span's text, icon or no icon, is simpler and no less robust than
+ * naming the icon away. The title div's icon (always first) and trailing label (present once
+ * there is more than one child left besides it) are dropped positionally instead, since the
+ * label's own text cannot be told apart from a genuinely-titled conversation by content alone.
  */
 export function claudeSearchExtractScript(): string {
   return `(() => {
@@ -45,8 +50,13 @@ export function claudeSearchExtractScript(): string {
     if (!container) return { items: [] };
     const squash = (s) => (s || '').replace(/\\s+/g, ' ').trim();
     const items = [...container.querySelectorAll(${JSON.stringify(ITEM_SELECTOR)})].map((el) => {
-      const title = squash(el.querySelector(':scope > div > :last-child')?.textContent);
-      const date = squash(el.querySelector(':scope > span > :last-child')?.textContent) || null;
+      const kids = [...(el.querySelector(':scope > div')?.children ?? [])];
+      // Drop the icon (always first, always empty) and, when present, the trailing item-type
+      // label that now follows the title — whatever is left in between is the title, however
+      // many spans it is split across.
+      const titleKids = kids.length > 2 ? kids.slice(1, -1) : kids.slice(1);
+      const title = squash(titleKids.map((k) => k.textContent).join(''));
+      const date = squash(el.querySelector(':scope > span')?.textContent) || null;
       return { id: el.id || null, title, date };
     });
     return { items };

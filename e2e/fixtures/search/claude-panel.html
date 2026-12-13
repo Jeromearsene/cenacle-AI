@@ -1,8 +1,15 @@
 <!--
   Claude's conversation-search results panel (claude.ai), captured via View → Development →
-  Capture search DOM (see src/main/search-capture.ts) and anonymized: the real title and item id
-  are replaced with placeholders, everything else (structure, attributes, the relative-date
+  Capture search DOM (see src/main/search-capture.ts) and anonymized: the real titles and item
+  ids are replaced with placeholders, everything else (structure, attributes, the relative-date
   wording) is kept as captured.
+
+  Recaptured after Claude added a trailing item-type label (a third child of each result's title
+  <div>, free text reading " Conversation") — the previous capture only had two children there
+  (icon, title), which is why `:last-child` used to land on the title and now lands on the label
+  instead. Two results are kept here on purpose: the first (selected) result's date span carries
+  its own icon before the date text, the second (not selected) is bare text with no icon at all —
+  both need to extract to the same date.
 
   Classes and inline styles were stripped by the capture tool's cleanup pass, so this fixture
   cannot say whether (or how) Claude visually highlights the matched term in a result's title.
@@ -12,8 +19,9 @@
     <div role="presentation">
       <button role="option" aria-selected="true" tabindex="-1" id="command-palette-item-00000000-0000-4000-8000-000000000001" data-item-type="conversation" aria-keyshortcuts="Alt+Enter">
         <div>
-          <div><span data-cds="Icon" aria-hidden="true"></span></div>
+          <span data-cds="Icon" aria-hidden="true"></span>
           <span><span>Example conversation about </span><span>widgets</span><span> and gears</span></span>
+          <span> Conversation</span>
         </div>
         <span>
           <span><span data-cds="Icon" data-cds-mirror="" dir="ltr" aria-hidden="true"></span></span>
@@ -22,6 +30,22 @@
       </button>
       <span aria-hidden="true" data-palette-own-keys="">
         <button type="button" data-cds="Button" data-cds-icon-only="" data-cds-ghost="" data-size="xs" aria-label="Actions" tabindex="-1" data-testid="palette-row-actions-button" id="_r_b7_" data-base-ui-tooltip-trigger="">
+          <span aria-hidden="true"><span data-cds-part="paint"></span></span>
+          <span><span data-cds="Icon" aria-hidden="true"></span></span>
+        </button>
+      </span>
+    </div>
+    <div role="presentation">
+      <button role="option" aria-selected="false" tabindex="-1" id="command-palette-item-00000000-0000-4000-8000-000000000002" data-item-type="conversation">
+        <div>
+          <span data-cds="Icon" aria-hidden="true"></span>
+          <span><span>A second, unrelated conversation</span></span>
+          <span> Conversation</span>
+        </div>
+        <span>Année écoulée</span>
+      </button>
+      <span aria-hidden="true" data-palette-own-keys="">
+        <button type="button" data-cds="Button" data-cds-icon-only="" data-cds-ghost="" data-size="xs" aria-label="Actions" tabindex="-1" data-testid="palette-row-actions-button" id="_r_b8_" data-base-ui-tooltip-trigger="">
           <span aria-hidden="true"><span data-cds-part="paint"></span></span>
           <span><span data-cds="Icon" aria-hidden="true"></span></span>
         </button>

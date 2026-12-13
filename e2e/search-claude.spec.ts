@@ -75,11 +75,20 @@ test.describe('Claude search: reading the real results panel', () => {
       `document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(FIXTURE)})`
     );
     const raw = await evalIn<unknown>(app, id as number, claudeSearchExtractScript());
+    // The first (selected) result's date span has its own icon before the date text; the second
+    // (not selected) is bare text with no icon — both must extract to a plain date string, and
+    // neither result's title should pick up the trailing " Conversation" item-type label that
+    // follows the title in both results' markup.
     expect(parseClaudeSearchOutcome(raw)).toEqual([
       {
         id: 'command-palette-item-00000000-0000-4000-8000-000000000001',
         title: 'Example conversation about widgets and gears',
         date: 'Mois dernier',
+      },
+      {
+        id: 'command-palette-item-00000000-0000-4000-8000-000000000002',
+        title: 'A second, unrelated conversation',
+        date: 'Année écoulée',
       },
     ]);
   });

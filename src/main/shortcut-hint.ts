@@ -30,7 +30,7 @@ interface Options {
 export function createShortcutHint({
   modifier,
   onChange,
-  delayMs = 250,
+  delayMs = 100,
   setTimer = (fn, ms) => setTimeout(fn, ms),
   clearTimer = (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
 }: Options): ShortcutHint {

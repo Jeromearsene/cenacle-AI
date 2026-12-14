@@ -11,7 +11,12 @@ async function openSearch(app: ElectronApplication, sidebar: Page) {
       if (hit) hit.click();
     }
   });
-  return sidebar.locator('[role="dialog"]');
+  const panel = sidebar.locator('[role="dialog"]');
+  // The panel resets its query and takes the focus in an effect that runs after it is shown: a
+  // `fill` that lands before that is wiped by the reset (the results never show). The focus is
+  // the last thing the effect does, so waiting for it is waiting for the reset to be over.
+  await expect(panel.locator('#global-search-input')).toBeFocused();
+  return panel;
 }
 
 test('opens from the menu with the input focused, the shortcut badge, and nothing else showing', async ({

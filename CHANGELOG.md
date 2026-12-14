@@ -1,5 +1,17 @@
 # cenacle-ai
 
+## 0.21.0
+
+### Minor Changes
+
+- [#194](https://github.com/Jeromearsene/cenacle-AI/pull/194) [`3bbffe0`](https://github.com/Jeromearsene/cenacle-AI/commit/3bbffe04c3caba03445ac859c8d3de0f04768baa) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The account shortcuts (⌘1…⌘9 / Ctrl+1…9) now follow the order shown in the sidebar, in the grouped view too, and a service's group can be moved by dragging its header (or Alt+↑ / Alt+↓).
+
+- [#191](https://github.com/Jeromearsene/cenacle-AI/pull/191) [`53cc13f`](https://github.com/Jeromearsene/cenacle-AI/commit/53cc13f8dd887421f9214e66eca9e136d4ed8dc8) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Claude's side panel (the one that shows artifacts) stays closed after a restart or a reload when you had closed it.
+
+### Patch Changes
+
+- [#185](https://github.com/Jeromearsene/cenacle-AI/pull/185) [`2a353a8`](https://github.com/Jeromearsene/cenacle-AI/commit/2a353a8fa90515c12dab3606a0c953814d0e2e44) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The diagnostics journal now tells how far an estimated usage window was from the end the page showed afterwards, how long an account stayed idle before the message that opened a window, and how a usage banner was found, so that a week of use shows how well the estimate holds.
+
 ## 0.20.0
 
 ### Minor Changes

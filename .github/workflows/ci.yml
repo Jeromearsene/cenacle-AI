@@ -98,22 +98,23 @@ jobs:
       # the shards of a system; none means equal shares). Playwright cuts the list of tests in
       # consecutive blocks, and the slow tests of some files end up in the same block: with equal
       # shares the last Windows shard took about 40 s longer than the others, and the second Ubuntu
-      # one about 20 s. The weights come from the time each shard took on the runners; they do not
-      # have to be exact (a shard that is a bit off only costs a few seconds), but may be looked at
-      # again when the suite changes a lot. Playwright reads whole numbers only.
-      # The later files of the suite are the slower ones, so the last shards get fewer tests, and the
-      # first macOS shard more (the packaging check is not counted in its share, it adds ~30 s).
+      # one about 20 s. The weights are the number of tests each shard gets, worked out from the
+      # time each test took on the runners (the slow tests are not spread evenly, and the many
+      # "pure logic" tests, which take a few ms, are all in the same files): they are cut where the
+      # shards end together, the first macOS one counting its ~35 s of packaging check. They are
+      # not exact (moving a cut by a few tests can move a slow one to the next shard) and need to be
+      # worked out again when the suite changes a lot. Playwright reads whole numbers only.
       matrix:
         include:
-          - { os: macos-latest, shard: "1/4", weights: "12:11:9:8" }
-          - { os: macos-latest, shard: "2/4", weights: "12:11:9:8" }
-          - { os: macos-latest, shard: "3/4", weights: "12:11:9:8" }
-          - { os: macos-latest, shard: "4/4", weights: "12:11:9:8" }
-          - { os: ubuntu-latest, shard: "1/2", weights: "11:6" }
-          - { os: ubuntu-latest, shard: "2/2", weights: "11:6" }
-          - { os: windows-latest, shard: "1/3", weights: "9:7:6" }
-          - { os: windows-latest, shard: "2/3", weights: "9:7:6" }
-          - { os: windows-latest, shard: "3/3", weights: "9:7:6" }
+          - { os: macos-latest, shard: "1/4", weights: "146:186:110:109" }
+          - { os: macos-latest, shard: "2/4", weights: "146:186:110:109" }
+          - { os: macos-latest, shard: "3/4", weights: "146:186:110:109" }
+          - { os: macos-latest, shard: "4/4", weights: "146:186:110:109" }
+          - { os: ubuntu-latest, shard: "1/2", weights: "339:212" }
+          - { os: ubuntu-latest, shard: "2/2", weights: "339:212" }
+          - { os: windows-latest, shard: "1/3", weights: "244:145:162" }
+          - { os: windows-latest, shard: "2/3", weights: "244:145:162" }
+          - { os: windows-latest, shard: "3/3", weights: "244:145:162" }
     steps:
       - uses: actions/checkout@v7
 

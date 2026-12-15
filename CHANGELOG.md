@@ -1,5 +1,11 @@
 # cenacle-ai
 
+## 0.21.1
+
+### Patch Changes
+
+- [#201](https://github.com/Jeromearsene/cenacle-AI/pull/201) [`10c7995`](https://github.com/Jeromearsene/cenacle-AI/commit/10c7995325b3e8f2d8abe5eeb78039d9053df340) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The icons of the header and row buttons now all have the same size and stroke.
+
 ## 0.21.0
 
 ### Minor Changes

@@ -46,7 +46,8 @@ yarn lint        # Biome : lint + vérification du format (yarn lint:fix pour co
 yarn typecheck   # TypeScript, processus principal + interface
 yarn check       # lint + typecheck
 yarn test:e2e    # construit l'app puis lance les tests de bout en bout
-yarn test:scripts # tests du dossier scripts/ (la mise à jour du cask Homebrew)
+yarn test:scripts # tests du dossier scripts/ (cask Homebrew, signature de dev)
+yarn sign:electron   # macOS : signe l’Electron.app de `yarn dev` pour que les notifications s’affichent (lancé par `yarn install`)
 yarn screenshots  # compile l'app, puis reprend les captures de la doc et du site
 yarn site:images  # copies WebP plus légères de ces captures pour le site (demande ImageMagick)
 yarn site:dev     # construit le site et le sert sur http://localhost:8080/cenacle-AI/

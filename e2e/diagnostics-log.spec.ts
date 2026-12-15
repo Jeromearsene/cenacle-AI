@@ -1,6 +1,7 @@
 import { type AutoMessageTrace, createAutoMessage } from '../src/main/auto-message';
 import type { SendResult } from '../src/main/auto-send';
 import {
+  bannerStart,
   createDiagnosticsLog,
   formatEntry,
   formatMoment,
@@ -237,5 +238,19 @@ test.describe('trace of the automatic messages', () => {
     });
     await auto.windowEnded('a');
     expect(sent).toEqual(['a']);
+  });
+});
+
+test.describe('start of a banner that was not understood', () => {
+  const notice = 'Arrêté en raison d’une limite d’utilisation. '.repeat(8);
+
+  test('a banner found by its marker keeps more, the others stay short', () => {
+    expect(bannerStart(notice, 'marked')).toBe(notice.slice(0, 160));
+    expect(bannerStart(notice, 'scan')).toBe(notice.slice(0, 80));
+    expect(bannerStart(notice, 'unknown')).toBe(notice.slice(0, 80));
+  });
+
+  test('a short banner is kept whole', () => {
+    expect(bannerStart('En pause.', 'marked')).toBe('En pause.');
   });
 });

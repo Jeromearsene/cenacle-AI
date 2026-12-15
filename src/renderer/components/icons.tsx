@@ -144,11 +144,11 @@ export const ScheduleIcon = ({ size }: { size?: number }) => (
   </ActionIcon>
 );
 
-/** A turning arrow: load the page again. */
+/** A turning arrow: load the page again. Its head sticks out in a corner, hence the smaller ring. */
 export const ReloadIcon = () => (
   <ActionIcon>
-    <path d="M14 8a6 6 0 1 1-1.8-4.3L14 5.4" />
-    <path d="M14 2v3.4h-3.4" />
+    <path d="M13.25 8a5.25 5.25 0 1 1-1.57-3.76l1.57 1.49" />
+    <path d="M13.25 2.75v2.98h-2.98" />
   </ActionIcon>
 );
 

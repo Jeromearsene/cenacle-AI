@@ -97,7 +97,10 @@ export function createResponseProbe(
       const { body, base64Encoded } = asRecord(
         await debuggerOf.sendCommand('Network.getResponseBody', { requestId })
       );
-      if (typeof body !== 'string') return;
+      if (typeof body !== 'string') {
+        answer(['(no body)']);
+        return;
+      }
       if (unaryProto || framedProto) {
         // A binary body comes in base64; a protobuf one is never anything else.
         const bytes =
@@ -110,7 +113,10 @@ export function createResponseProbe(
         }
         return;
       }
-      if (base64Encoded === true) return;
+      if (base64Encoded === true) {
+        answer([`(${mime}, binary body: not read)`]);
+        return;
+      }
       if (stream) {
         const lines = eventStreamShape(body, now());
         answer(lines.length > 0 ? lines : ['(empty event stream)']);
@@ -121,8 +127,11 @@ export function createResponseProbe(
       } catch {
         answer(['(not valid JSON)']);
       }
-    } catch {
-      // The body is gone (the page was left, the answer was evicted): nothing to say about it.
+    } catch (error) {
+      // The body is gone (the page was left, the answer was evicted, a stream the page read as it
+      // came): said, with what the protocol answered, so that a recording shows what it could not read.
+      const reason = error instanceof Error ? error.message : '';
+      answer([`(body not available${/^[\w .,:'()-]{1,100}$/.test(reason) ? `: ${reason}` : ''})`]);
     }
   };
 

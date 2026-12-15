@@ -7,6 +7,7 @@ import { useT } from '../i18n';
 import { hideServiceViews } from '../views-hidden';
 import { IconButton } from './IconButton';
 import {
+  CloseIcon,
   KeyboardIcon,
   PersonIcon,
   PulseIcon,
@@ -182,7 +183,7 @@ export function Settings({
           <h2 id="settings-heading" class="m-0 text-[15px] font-semibold text-ink">
             {t('settings.title')}
           </h2>
-          <IconButton label={t('settings.close')} glyph="✕" onClick={onClose} />
+          <IconButton label={t('settings.close')} glyph={<CloseIcon />} onClick={onClose} />
         </div>
         <div class="flex min-h-0 flex-1">
           <div

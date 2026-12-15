@@ -108,22 +108,62 @@ export const SystemIcon = () => (
   </Icon>
 );
 
+/** The frame shared by the icons of the header and row buttons: same box and same stroke, so that
+    none of them looks bigger or bolder than its neighbor. */
+function ActionIcon({ children, size = 14 }: { children: ComponentChildren; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
 /** A ring with a "play" inside: the next usage window is started again by itself. */
-export const RelaunchIcon = ({ size = 14 }: { size?: number }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 16 16"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.6"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
+export const RelaunchIcon = ({ size }: { size?: number }) => (
+  <ActionIcon size={size}>
     <circle cx="8" cy="8" r="6" />
     <path d="M6.9 5.7v4.6l3.7-2.3z" fill="currentColor" stroke="none" />
-  </svg>
+  </ActionIcon>
+);
+
+/** A clock of the same ring as the relaunch: a message to send later. */
+export const ScheduleIcon = ({ size }: { size?: number }) => (
+  <ActionIcon size={size}>
+    <circle cx="8" cy="8" r="6" />
+    <path d="M8 4.8V8l2.2 1.4" />
+  </ActionIcon>
+);
+
+/** A turning arrow: load the page again. */
+export const ReloadIcon = () => (
+  <ActionIcon>
+    <path d="M14 8a6 6 0 1 1-1.8-4.3L14 5.4" />
+    <path d="M14 2v3.4h-3.4" />
+  </ActionIcon>
+);
+
+/** A cross: close or remove. It reaches less far than the rings, which look smaller than it. */
+export const CloseIcon = ({ size }: { size?: number }) => (
+  <ActionIcon size={size}>
+    <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+  </ActionIcon>
+);
+
+/** A pencil: rename or edit. */
+export const EditIcon = ({ size }: { size?: number }) => (
+  <ActionIcon size={size}>
+    <path d="M10.8 2.7a1.77 1.77 0 0 1 2.5 2.5L5.5 13 2.3 13.7 3 10.5zM9.6 3.9l2.5 2.5" />
+  </ActionIcon>
 );
 
 /** A clock face: a time of day (the estimated reset). */

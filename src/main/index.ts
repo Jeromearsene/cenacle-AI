@@ -98,7 +98,7 @@ import { dockIconFile, windowIconFile } from './app-icon';
 import { type AutoMessageTrace, createAutoMessage } from './auto-message';
 import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
 import { attachContextMenu } from './context-menu';
-import { createDiagnosticsLog, momentDetail } from './diagnostics-log';
+import { bannerStart, createDiagnosticsLog, momentDetail } from './diagnostics-log';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
 import { checkEstimate, createWindowGaps } from './estimate-accuracy';
 import { closeHiddenPages, createHiddenPage } from './hidden-window';
@@ -2061,7 +2061,7 @@ ipcMain.on('account:quota-banner', (event, text: unknown, how: unknown) => {
     // The text is the service's notice, not the user's: its start helps to see what was not understood.
     journal.record('banner-unreadable', who(acc.id), {
       length: text.length,
-      start: text.slice(0, 80),
+      start: bannerStart(text, found),
       found,
     });
   } else if (changed) {

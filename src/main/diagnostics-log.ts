@@ -178,3 +178,15 @@ export function createDiagnosticsLog({
     },
   };
 }
+
+const BANNER_START = 80;
+const BANNER_START_MARKED = 160;
+
+/**
+ * The start of a banner the app could not understand, for the journal. A banner the page found by
+ * its marker is the service's own notice for sure, so more of it is kept; one found by scanning the
+ * page's text could be anything, so it stays short.
+ */
+export function bannerStart(text: string, found: 'marked' | 'scan' | 'unknown'): string {
+  return text.slice(0, found === 'marked' ? BANNER_START_MARKED : BANNER_START);
+}

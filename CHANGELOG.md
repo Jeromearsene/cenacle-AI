@@ -1,5 +1,15 @@
 # cenacle-ai
 
+## 0.21.2
+
+### Patch Changes
+
+- [#208](https://github.com/Jeromearsene/cenacle-AI/pull/208) [`6baca03`](https://github.com/Jeromearsene/cenacle-AI/commit/6baca036690bf59a4aa815308779017141d8e8ba) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The diagnostics journal now keeps more of a usage banner it could not understand (the first 160 characters instead of 80) when the page found it by its marker, so that its wording can be read.
+
+- [#207](https://github.com/Jeromearsene/cenacle-AI/pull/207) [`9360edd`](https://github.com/Jeromearsene/cenacle-AI/commit/9360edd3b6c1a7003d5e44ae0ab465e9a239bd07) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The diagnostics journal's estimate check now also tells how far the estimate would have been if it were rounded down to 10 minutes, since the two window ends read on real pages were both a multiple of 10 minutes.
+
+- [#196](https://github.com/Jeromearsene/cenacle-AI/pull/196) [`e56af7c`](https://github.com/Jeromearsene/cenacle-AI/commit/e56af7cf0cac66bd52004bfe966b77d5fd16048e) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - When Claude refuses a message because a usage limit is reached, its answer tells the weekly window too, which the page's banner does not. Cénacle now reads that answer through the page's debugger (only the refused messages, only the times and how much is used), keeps the weekly reset, and tells both windows in the diagnostics journal. Nothing is shown for it yet.
+
 ## 0.21.1
 
 ### Patch Changes

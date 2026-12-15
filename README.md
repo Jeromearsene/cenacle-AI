@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"><img src="https://img.shields.io/github/v/release/Jeromearsene/cenacle-AI?label=release" alt="Latest release"></a>
+  <a href="https://github.com/Jeromearsene/cenacle-AI/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fjeromearsene.github.io%2Fcenacle-AI%2Fbadges%2Fdownloads-total.json" alt="Downloads"></a>
   <a href="https://github.com/Jeromearsene/cenacle-AI/actions/workflows/ci.yml"><img src="https://github.com/Jeromearsene/cenacle-AI/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="Platforms: macOS, Windows, Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey" alt="License: CC BY-NC-SA 4.0"></a>
@@ -40,11 +41,11 @@ A free plan here, a work account there, a personal one on the side. Cénacle put
 
 Get the latest installer from the [releases page](https://github.com/Jeromearsene/cenacle-AI/releases/latest):
 
-| System  | File                             |
-| ------- | -------------------------------- |
-| macOS   | `.dmg` (Apple Silicon and Intel) |
-| Windows | `.exe` installer                 |
-| Linux   | AppImage or `.deb`               |
+| System  | File                             | Downloads                                                                                                                                     |
+| ------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS   | `.dmg` (Apple Silicon and Intel) | ![Downloads macOS](https://img.shields.io/endpoint?url=https%3A%2F%2Fjeromearsene.github.io%2Fcenacle-AI%2Fbadges%2Fdownloads-macos.json)     |
+| Windows | `.exe` installer                 | ![Downloads Windows](https://img.shields.io/endpoint?url=https%3A%2F%2Fjeromearsene.github.io%2Fcenacle-AI%2Fbadges%2Fdownloads-windows.json) |
+| Linux   | AppImage or `.deb`               | ![Downloads Linux](https://img.shields.io/endpoint?url=https%3A%2F%2Fjeromearsene.github.io%2Fcenacle-AI%2Fbadges%2Fdownloads-linux.json)     |
 
 On a Mac you can also install it with [Homebrew](https://brew.sh):
 

@@ -45,14 +45,23 @@ The [development guide](docs/development.md) explains the project layout, the te
 On macOS the system only displays an app's notifications when the app is **code-signed**; an
 ad-hoc signature (free, no Apple account) is enough. Packaged builds are signed that way by
 electron-builder (`mac.identity` in `electron-builder.yml`). `yarn dev` runs the `Electron.app`
-of `node_modules`, which is not signed, so no notification appears there until you sign it once:
+of `node_modules`, which Electron ships with only the linker's automatic signature (`codesign -dv`
+says `linker-signed` and `Sealed Resources=none`): the system then refuses every notification
+(`UNErrorDomain error 1`) and nothing appears.
+
+`yarn install` signs that copy for you (`scripts/dev/sign-electron.mjs`, run by `postinstall`),
+so it is signed again after every reinstall or update of Electron. To do it without
+reinstalling:
 
 ```bash
-codesign --force --deep --sign - node_modules/electron/dist/Electron.app
+yarn sign:electron
 ```
 
-Quit the app and run `yarn dev` again. Do it again after reinstalling Electron
-(`rm -rf node_modules/electron && yarn install` also puts back the unsigned one).
+A copy that is already signed properly, with a certificate of your own for example, is left
+alone. Nothing is done outside macOS or in CI, and `CENACLE_SKIP_DEV_SIGN=1` turns it off. If
+you prefer to do it by hand: `codesign --force --deep --sign - node_modules/electron/dist/Electron.app`.
+
+Quit the app and run `yarn dev` again after signing.
 
 **View → Development → Test notifications…** raises one system notification and one web
 notification (from the active account's page) and tells what happened to each: shown,

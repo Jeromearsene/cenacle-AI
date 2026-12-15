@@ -6,7 +6,7 @@ import { api } from '../use-multi';
 import { useNow } from '../use-now';
 import { useRecentChange } from '../use-recent-change';
 import { IconButton } from './IconButton';
-import { GripIcon, RelaunchIcon, SidebarIcon } from './icons';
+import { CloseIcon, GripIcon, RelaunchIcon, ReloadIcon, ScheduleIcon, SidebarIcon } from './icons';
 import {
   QuotaBar,
   QuotaPill,
@@ -211,19 +211,19 @@ export function CellHeaders({
             {canSchedule.has(acc.provider) && !(acc.id in state.scheduled) && (
               <IconButton
                 label={t('scheduled.open')}
-                glyph="◷"
+                glyph={<ScheduleIcon />}
                 onClick={() => onSchedule(acc.id)}
               />
             )}
             <IconButton
               label={t('cell.reload')}
-              glyph="↻"
+              glyph={<ReloadIcon />}
               onClick={() => void api.reloadAccount(acc.id)}
             />
             {editable && (
               <IconButton
                 label={t('cell.remove')}
-                glyph="✕"
+                glyph={<CloseIcon />}
                 onClick={() => void api.removeFromGrid(acc.id)}
               />
             )}

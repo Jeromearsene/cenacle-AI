@@ -5,6 +5,7 @@ import type { Account } from '../../shared/types';
 import { useT } from '../i18n';
 import { useResourceUsage, useResourceUsageToggle } from '../use-multi';
 import { IconButton } from './IconButton';
+import { CloseIcon } from './icons';
 
 interface Props {
   accounts: Account[];
@@ -51,7 +52,7 @@ export function ResourceUsagePanel({ accounts, locale }: Props) {
     >
       <div class="mb-1.5 flex items-center justify-between">
         <h2 class="m-0 text-[12px] font-semibold">{t('usage.title')}</h2>
-        <IconButton label={t('usage.close')} glyph="✕" onClick={() => setOpen(false)} />
+        <IconButton label={t('usage.close')} glyph={<CloseIcon />} onClick={() => setOpen(false)} />
       </div>
       <table class="w-full border-collapse text-[12px] tabular-nums">
         <thead class="text-muted">

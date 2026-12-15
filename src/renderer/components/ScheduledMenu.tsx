@@ -3,6 +3,7 @@ import { formatTime } from '../../shared/quota';
 import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
 import { hideServiceViews } from '../views-hidden';
+import { CloseIcon, EditIcon } from './icons';
 
 /** Width of the menu, and the space kept between it and the edges of the window (px). */
 const MENU_WIDTH = 288;
@@ -103,14 +104,14 @@ export function ScheduledMenu({
           </p>
         </div>
         <button type="button" role="menuitem" class={item} onClick={onEdit}>
-          <span aria-hidden="true" class="w-4 text-center text-muted">
-            ✎
+          <span class="flex w-4 justify-center text-muted">
+            <EditIcon />
           </span>
           {t('scheduled.modify')}
         </button>
         <button type="button" role="menuitem" class={`${item} text-danger`} onClick={onCancel}>
-          <span aria-hidden="true" class="w-4 text-center">
-            ✕
+          <span class="flex w-4 justify-center">
+            <CloseIcon />
           </span>
           {t('scheduled.cancelSchedule')}
         </button>

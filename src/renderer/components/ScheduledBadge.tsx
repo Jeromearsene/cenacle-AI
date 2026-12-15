@@ -1,6 +1,7 @@
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
 import { useT } from '../i18n';
+import { ScheduleIcon } from './icons';
 
 /** What the marks of a scheduled message can do (provided by the app, see ScheduledMenu). */
 export interface ScheduledActions {
@@ -17,7 +18,8 @@ export const ScheduledActionsContext = createContext<ScheduledActions>({
   restore: () => {},
 });
 
-const pill = 'flex-none cursor-pointer whitespace-nowrap rounded-full border-0 px-1.5 text-[11px]';
+const pill =
+  'inline-flex flex-none items-center gap-1 cursor-pointer whitespace-nowrap rounded-full border-0 px-1.5 text-[11px]';
 const focus = 'focus-visible:outline-2 focus-visible:outline-accent';
 
 /**
@@ -49,10 +51,10 @@ export function ScheduledMark({
           actions.openMenu(accountId, e.currentTarget);
         }}
       >
-        <span aria-hidden="true">◷</span>
-        {withText && <span aria-hidden="true"> {t('scheduled.badge')}</span>}
+        <ScheduleIcon size={12} />
+        {withText && <span aria-hidden="true">{t('scheduled.badge')}</span>}
         {withText && (
-          <span aria-hidden="true" class="ml-0.5 text-[9px] opacity-80">
+          <span aria-hidden="true" class="text-[9px] opacity-80">
             ▾
           </span>
         )}

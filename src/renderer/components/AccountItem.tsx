@@ -5,7 +5,7 @@ import { api } from '../use-multi';
 import { AccountBadge } from './AccountBadge';
 import { AccountEditor } from './AccountEditor';
 import { IconButton } from './IconButton';
-import { RelaunchIcon } from './icons';
+import { CloseIcon, EditIcon, RelaunchIcon } from './icons';
 import {
   QuotaBar,
   QuotaPill,
@@ -202,11 +202,11 @@ export function AccountItem({
                 onClick={() => void api.setAutoGreeting(account.id, !relaunch)}
               />
             )}
-            <IconButton label={t('account.rename')} glyph="✎" onClick={onStartRename} />
+            <IconButton label={t('account.rename')} glyph={<EditIcon />} onClick={onStartRename} />
             {removable && (
               <IconButton
                 label={t('account.delete')}
-                glyph="✕"
+                glyph={<CloseIcon />}
                 onClick={() => void api.removeAccount(account.id)}
               />
             )}

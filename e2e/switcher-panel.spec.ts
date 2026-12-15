@@ -506,9 +506,13 @@ test('a panel whose page crashed ends the switch, and the next one works', async
   await expect(active).toHaveText('Claude 1');
 });
 
-test('cancelling gives the focus back to where it was', async ({ launch }) => {
+test('cancelling gives the focus back to where it was', async ({ launch, service }) => {
   const { app, sidebar } = await launch();
   await addAccount(sidebar, 'ChatGPT');
+  // The page of the new account takes the focus while it is loading (as on Windows, see
+  // index.ts): the focus is put on the interface only once both pages are there, or the page
+  // that kept it would be "where it was" when the switch begins.
+  await waitForServices(app, service.url, 2);
   const interfaceFocused = () =>
     app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.isFocused());
   await focusInterface(app);

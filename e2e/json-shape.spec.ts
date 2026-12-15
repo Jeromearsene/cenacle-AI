@@ -55,6 +55,10 @@ test.describe('shape of a JSON answer', () => {
 
   test('a key that does not look like a field name is hidden', () => {
     expect(jsonShape({ 'my private note': 1, ok: 2 }, now)).toBe('{{key}:number(1),ok:number(2)}');
+    // A short count with a unit is a name (a usage window); a number alone, or anything longer, is not.
+    expect(jsonShape({ '5h': 1, '7d': 2, '24h_total': 3, '2026': 4, '12345h': 5 }, now)).toBe(
+      '{{key}:number(4),5h:number(1),7d:number(2),24h_total:number(3),{key}:number(5)}'
+    );
   });
 
   test('a uuid value is told as one, any other string as a string', () => {

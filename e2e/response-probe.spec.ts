@@ -94,6 +94,7 @@ test.describe('response probe', () => {
     expect(answers.map((a) => a.lines)).toEqual([
       ['(application/json, 5000 bytes: too large to read)'],
       ['(not valid JSON)'],
+      ['(application/json, binary body: not read)'],
     ]);
     expect(JSON.stringify(answers)).not.toContain('not json at all');
   });
@@ -140,14 +141,20 @@ test.describe('response probe', () => {
     expect(dbg.commands).not.toContain('Network.getResponseBody');
   });
 
-  test('a body that is gone is not an error', async () => {
+  test('a body that is gone is told, with what the protocol said, and is not an error', async () => {
     const { dbg, answers, probe } = probeOf();
     await probe.start();
     dbg.exchange('gone', { method: 'GET', url: `${origin}/gone` }, 'application/json');
     dbg.bodies.set('failing', new Error('Target closed'));
     dbg.exchange('failing', { method: 'GET', url: `${origin}/failing` }, 'application/json');
+    dbg.bodies.set('odd', new Error('a message with <odd> characters, maybe text of a page'));
+    dbg.exchange('odd', { method: 'GET', url: `${origin}/odd` }, 'text/event-stream');
     await settle();
-    expect(answers).toEqual([]);
+    expect(answers.map((a) => a.lines)).toEqual([
+      ['(body not available: No resource with given identifier found)'],
+      ['(body not available: Target closed)'],
+      ['(body not available)'],
+    ]);
   });
 
   test('a request that failed is forgotten', async () => {

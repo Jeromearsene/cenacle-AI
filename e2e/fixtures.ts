@@ -171,7 +171,34 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
             /* the pages of the other tests send no body */
           }
         }
-        res.statusCode = req.url?.includes('/refused/') ? 429 : 200;
+        const refused = req.url?.includes('/refused/') === true;
+        res.statusCode = refused ? 429 : 200;
+        if (refused && message) {
+          // A refused message is answered in JSON, with the windows of the limit (as the real
+          // one does): the short one about to reset, and the weekly one in 4 days.
+          const at = Math.floor(Date.now() / 1000);
+          res.setHeader('content-type', 'application/json');
+          res.end(
+            JSON.stringify({
+              type: 'error',
+              error: {
+                type: 'rate_limit_error',
+                message: 'a text that is never kept',
+                details: {
+                  message_limit: {
+                    resetsAt: at + 2400,
+                    representativeClaim: 'five_hour',
+                    windows: {
+                      '5h': { status: 'rejected', resets_at: at + 2400, utilization: 1.01 },
+                      '7d': { status: 'allowed', resets_at: at + 4 * 86400, utilization: 0.1 },
+                    },
+                  },
+                },
+              },
+            })
+          );
+          return;
+        }
         res.setHeader(
           'content-type',
           message ? 'text/event-stream; charset=utf-8' : 'application/json'

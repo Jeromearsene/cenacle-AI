@@ -6,6 +6,7 @@ import {
   type QuotaInfo,
   type QuotaSession,
   type SavedUsage,
+  type WeeklyUsage,
 } from '../shared/quota';
 
 export interface QuotaTracker {
@@ -23,6 +24,14 @@ export interface QuotaTracker {
   snapshot(): Record<string, QuotaInfo>;
   /** Windows deduced from the first message after a reset: an estimate, never read from a page. */
   sessions(): Record<string, QuotaSession>;
+  /**
+   * The weekly window an account's service told when it refused a message. It is kept until its
+   * reset. Returns true when it changed; a reset in the past, or further than a week away, is not
+   * taken.
+   */
+  reportWeekly(id: string, weekly: WeeklyUsage): boolean;
+  /** The weekly windows known, by account id. */
+  weekly(): Record<string, WeeklyUsage>;
   /** What must outlive the app: written to state.json, given back to `restore` at the next launch. */
   save(): Record<string, SavedUsage>;
   /**
@@ -65,6 +74,8 @@ interface Options {
 
 // setTimeout cannot wait longer than this (about 24.8 days).
 const MAX_DELAY = 2 ** 31 - 1;
+// The weekly window lasts 7 days: a reset further than this (with some room) is not one.
+const MAX_WEEKLY_AHEAD = 8 * 24 * 3600e3;
 // A banner gives a time of day, so a limit never ends more than a day away (a little more for the
 // change of clock). A saved time further than that is not from a banner: it is ignored.
 const MAX_LIMIT_AHEAD = 25 * 3600e3;
@@ -84,6 +95,22 @@ export function createQuotaTracker({
   // account that was never seen at a limit is not in it, since a window may already be open
   // (started elsewhere) and a deduction from this message would be a guess.
   const reopenable = new Set<string>();
+
+  const weeklies = new Map<string, { usage: WeeklyUsage; timer: NodeJS.Timeout }>();
+
+  const clearWeekly = (id: string) => {
+    const entry = weeklies.get(id);
+    if (entry) clearTimeout(entry.timer);
+    return weeklies.delete(id);
+  };
+
+  const armWeekly = (id: string, usage: WeeklyUsage) => {
+    const timer = setTimeout(() => {
+      weeklies.delete(id);
+      onChange();
+    }, delayUntil(usage.resetsAt));
+    weeklies.set(id, { usage, timer });
+  };
 
   const clear = (id: string) => {
     const entry = entries.get(id);
@@ -174,11 +201,32 @@ export function createQuotaTracker({
       onChange();
       return true;
     },
+    reportWeekly(id, weekly) {
+      const at = now();
+      if (!Number.isFinite(weekly.resetsAt) || weekly.resetsAt <= at) return false;
+      if (weekly.resetsAt > at + MAX_WEEKLY_AHEAD) return false;
+      const current = weeklies.get(id)?.usage;
+      if (
+        current &&
+        current.resetsAt === weekly.resetsAt &&
+        current.utilization === weekly.utilization
+      ) {
+        return false;
+      }
+      clearWeekly(id);
+      armWeekly(id, weekly);
+      onChange();
+      return true;
+    },
+    weekly() {
+      return Object.fromEntries([...weeklies].map(([id, { usage }]) => [id, usage]));
+    },
     forget(id) {
+      const hadWeekly = clearWeekly(id);
       const wasReopenable = reopenable.delete(id);
       const hadSession = clearSession(id);
       const hadPending = clearPending(id);
-      if (clear(id) || hadSession || hadPending || wasReopenable) onChange();
+      if (clear(id) || hadSession || hadPending || wasReopenable || hadWeekly) onChange();
     },
     snapshot() {
       return Object.fromEntries([...entries].map(([id, { info }]) => [id, info]));
@@ -193,6 +241,7 @@ export function createQuotaTracker({
         ...deduced.keys(),
         ...pendingEnds.keys(),
         ...reopenable,
+        ...weeklies.keys(),
       ]);
       for (const id of ids) {
         const windowStartedAt = deduced.get(id)?.session.startedAt;
@@ -201,6 +250,7 @@ export function createQuotaTracker({
           ...(windowStartedAt === undefined ? {} : { windowStartedAt }),
           ...(limitEndsAt === undefined ? {} : { limitEndsAt }),
           ...(reopenable.has(id) ? { reopenable: true } : {}),
+          ...(weeklies.has(id) ? { weekly: weeklies.get(id)?.usage } : {}),
         };
       }
       return saved;
@@ -209,6 +259,11 @@ export function createQuotaTracker({
       const at = now();
       const ends: [string, WindowEnd][] = [];
       for (const [id, usage] of Object.entries(saved)) {
+        // A weekly window read in a previous launch, still to come: kept until its reset.
+        const weekly = usage.weekly;
+        if (weekly && weekly.resetsAt > at && weekly.resetsAt <= at + MAX_WEEKLY_AHEAD) {
+          armWeekly(id, weekly);
+        }
         let ended = usage.reopenable === true;
         // When what ended while the app was closed ended, if a time says so (the latest one).
         let end: WindowEnd | undefined;
@@ -256,6 +311,15 @@ export function createQuotaTracker({
         if (at <= now()) expirePending(id);
         else armPending(id, at);
       }
+      for (const [id, { usage, timer }] of [...weeklies]) {
+        clearTimeout(timer);
+        if (usage.resetsAt <= now()) {
+          weeklies.delete(id);
+          onChange();
+        } else {
+          armWeekly(id, usage);
+        }
+      }
     },
     dispose() {
       // Only the timers stop: the state stays, since a save can still come while the app quits
@@ -263,6 +327,7 @@ export function createQuotaTracker({
       for (const { timer } of entries.values()) clearTimeout(timer);
       for (const { timer } of deduced.values()) clearTimeout(timer);
       for (const { timer } of pendingEnds.values()) clearTimeout(timer);
+      for (const { timer } of weeklies.values()) clearTimeout(timer);
     },
   };
 }

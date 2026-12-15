@@ -104,6 +104,8 @@ import { checkEstimate, createWindowGaps } from './estimate-accuracy';
 import { closeHiddenPages, createHiddenPage } from './hidden-window';
 import type { KeyInput } from './key-input';
 import { OAUTH_PATH, restorableUrl } from './last-url';
+import type { LimitAnswer } from './limit-answer';
+import { createLimitReader, type LimitReader } from './limit-reader';
 import { ignoreShortcutsWhile } from './menu-guard';
 import {
   formatReport,
@@ -294,6 +296,30 @@ const journal = createDiagnosticsLog({
     if (!journalTimer) journalTimer = setTimeout(writeJournal, 2000);
   },
 });
+
+// What a service says of its windows when it refuses a message (see limit-answer.ts), read through
+// the page's debugger. The weekly window is kept (the banner of the page does not give it); the
+// short one is only journaled, next to what the banner says, to compare them.
+function noteLimitAnswer(id: string, answer: LimitAnswer): void {
+  journal.record('limit-answer', who(id), {
+    claim: answer.claim,
+    windows: answer.windows.length,
+    resetsAt: momentDetail(answer.resetsAt),
+    sessionResetsAt: momentDetail(answer.session?.resetsAt),
+    sessionUtilization: answer.session?.utilization ?? null,
+    weeklyResetsAt: momentDetail(answer.weekly?.resetsAt),
+    weeklyUtilization: answer.weekly?.utilization ?? null,
+  });
+  if (answer.weekly && quota.reportWeekly(id, answer.weekly)) {
+    journal.record('weekly-known', who(id), {
+      resetsAt: momentDetail(answer.weekly.resetsAt),
+      utilization: answer.weekly.utilization ?? null,
+    });
+  }
+}
+
+/** The readers of refused messages, by account id (one per account whose service has them). */
+const limitReaders = new Map<string, LimitReader>();
 
 /** How an account is named in the journal: the name it has, its service and its id. */
 function who(id: string): string {
@@ -1050,6 +1076,20 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
   wc.on('dom-ready', () => {
     if (recording?.id === acc.id) wc.send('recorder:set', true);
   });
+  // The answer to a refused message tells the weekly window too. The debugger is the page's only
+  // once a recording or DevTools has it: the reader gives it up then, and takes it back on a load.
+  if (provider.sentMessage) {
+    const reader = createLimitReader(
+      wc.debugger,
+      new URL(urlOf(acc)).origin,
+      provider.sentMessage.path,
+      (answer) => noteLimitAnswer(acc.id, answer)
+    );
+    limitReaders.set(acc.id, reader);
+    wc.on('dom-ready', () => {
+      if (recording?.id !== acc.id) reader.start();
+    });
+  }
   wc.on('did-create-window', (child) => {
     child.webContents.setWindowOpenHandler(onWindowOpen);
     attachContextMenu(child.webContents, t);
@@ -1100,6 +1140,8 @@ function destroyView(id: string): void {
   const view = views.get(id);
   if (!view) return;
   views.delete(id);
+  limitReaders.get(id)?.stop();
+  limitReaders.delete(id);
   if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
   if (!view.webContents.isDestroyed()) view.webContents.close();
 }
@@ -1861,6 +1903,7 @@ async function toggleSessionRecording(): Promise<void> {
     alive?.send('recorder:set', false);
     await new Promise((resolve) => setTimeout(resolve, 400));
     current.probe?.stop();
+    if (alive) limitReaders.get(current.id)?.start();
     const landmarks = alive
       ? parseLandmarks(await alive.executeJavaScript(landmarksScript()).catch(() => null))
       : [];
@@ -1902,6 +1945,8 @@ async function toggleSessionRecording(): Promise<void> {
   const origin = new URL(urlOf(acc)).origin;
   sessionRecorder.start(acc.provider, origin, Date.now(), who(acc.id));
   recording = { id: acc.id, probe: null, answers: 'not read' };
+  // The recording takes the page's debugger: the reader of refused messages gives it up.
+  limitReaders.get(acc.id)?.stop();
   const probe = createResponseProbe(wc.debugger, origin, (answer) =>
     sessionRecorder.body(answer, answer.lines, answer.at, answer.stream)
   );

@@ -179,6 +179,17 @@ export function parseUsage(raw: unknown, accounts: Account[]): Record<string, Sa
       ...(isTime(value.windowStartedAt) ? { windowStartedAt: value.windowStartedAt } : {}),
       ...(isTime(value.limitEndsAt) ? { limitEndsAt: value.limitEndsAt } : {}),
       ...(value.reopenable === true ? { reopenable: true as const } : {}),
+      ...(isRecord(value.weekly) && isTime(value.weekly.resetsAt)
+        ? {
+            weekly: {
+              resetsAt: value.weekly.resetsAt,
+              ...(typeof value.weekly.utilization === 'number' &&
+              Number.isFinite(value.weekly.utilization)
+                ? { utilization: value.weekly.utilization }
+                : {}),
+            },
+          }
+        : {}),
     };
     if (Object.keys(saved).length > 0) usage[id] = saved;
   }

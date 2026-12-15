@@ -565,6 +565,122 @@ test.describe('next reset deduced from the first message', () => {
 });
 
 // What the state file keeps of it: only valid times, only for accounts that still exist.
+test.describe('weekly window read from a refused message', () => {
+  const DAY = 24 * 3600e3;
+  const start = new Date(2026, 11, 13, 21, 0).getTime();
+
+  function withTracker(
+    body: (ctx: {
+      tracker: ReturnType<typeof createQuotaTracker>;
+      advance: (ms: number) => void;
+      changes: () => number;
+    }) => void
+  ): void {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    let clock = start;
+    let changes = 0;
+    const tracker = createQuotaTracker({
+      now: () => clock,
+      onChange: () => {
+        changes++;
+      },
+      onReset: () => {},
+    });
+    try {
+      body({
+        tracker,
+        advance: (ms) => {
+          clock += ms;
+          mock.timers.tick(ms);
+        },
+        changes: () => changes,
+      });
+    } finally {
+      tracker.dispose();
+      mock.timers.reset();
+    }
+  }
+
+  test('is kept until it resets, then goes', () => {
+    withTracker(({ tracker, advance, changes }) => {
+      expect(tracker.reportWeekly('a', { resetsAt: start + 4 * DAY, utilization: 0.1 })).toBe(true);
+      expect(tracker.weekly()).toEqual({ a: { resetsAt: start + 4 * DAY, utilization: 0.1 } });
+      expect(changes()).toBe(1);
+      advance(4 * DAY - 1000);
+      expect(tracker.weekly().a).toBeDefined();
+      advance(1000);
+      expect(tracker.weekly()).toEqual({});
+      expect(changes()).toBe(2);
+    });
+  });
+
+  test('the same window told again changes nothing; a new one replaces it', () => {
+    withTracker(({ tracker, changes }) => {
+      const weekly = { resetsAt: start + 3 * DAY, utilization: 0.5 };
+      tracker.reportWeekly('a', weekly);
+      expect(tracker.reportWeekly('a', { ...weekly })).toBe(false);
+      expect(changes()).toBe(1);
+      expect(tracker.reportWeekly('a', { ...weekly, utilization: 0.6 })).toBe(true);
+      expect(tracker.weekly().a?.utilization).toBe(0.6);
+    });
+  });
+
+  test('a reset in the past, or beyond a week, is not a weekly window', () => {
+    withTracker(({ tracker, changes }) => {
+      expect(tracker.reportWeekly('a', { resetsAt: start - 1 })).toBe(false);
+      expect(tracker.reportWeekly('a', { resetsAt: start + 30 * DAY })).toBe(false);
+      expect(tracker.reportWeekly('a', { resetsAt: Number.NaN })).toBe(false);
+      expect(tracker.weekly()).toEqual({});
+      expect(changes()).toBe(0);
+    });
+  });
+
+  test('is forgotten with the account, saved, and put back at the next launch', () => {
+    withTracker(({ tracker }) => {
+      tracker.reportWeekly('a', { resetsAt: start + 2 * DAY, utilization: 0.3 });
+      tracker.reportWeekly('b', { resetsAt: start + 5 * DAY });
+      tracker.forget('b');
+      const saved = tracker.save();
+      expect(saved).toEqual({ a: { weekly: { resetsAt: start + 2 * DAY, utilization: 0.3 } } });
+
+      const next = createQuotaTracker({
+        now: () => start + DAY,
+        onChange: () => {},
+        onReset: () => {},
+      });
+      next.restore(saved);
+      expect(next.weekly()).toEqual({ a: { resetsAt: start + 2 * DAY, utilization: 0.3 } });
+      next.dispose();
+      // One that passed while the app was closed is not put back.
+      const later = createQuotaTracker({
+        now: () => start + 3 * DAY,
+        onChange: () => {},
+        onReset: () => {},
+      });
+      later.restore(saved);
+      expect(later.weekly()).toEqual({});
+      later.dispose();
+    });
+  });
+
+  test('a weekly window that passed while the computer slept goes when it wakes', () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    let clock = start;
+    const tracker = createQuotaTracker({ now: () => clock, onChange: () => {}, onReset: () => {} });
+    try {
+      tracker.reportWeekly('a', { resetsAt: start + DAY });
+      tracker.reportWeekly('b', { resetsAt: start + 3 * DAY });
+      // The clock moved on while the timers did not ring.
+      clock += 2 * DAY;
+      tracker.resume();
+      expect(Object.keys(tracker.weekly())).toEqual(['b']);
+    } finally {
+      tracker.dispose();
+      mock.timers.reset();
+    }
+  });
+});
+
 test.describe('saved usage in state.json', () => {
   const account = { id: 'abcd1234', name: 'Claude 1', color: '#d97757', provider: 'claude' };
   const parse = (usage: unknown) => parseState({ accounts: [account], usage }).usage;
@@ -586,6 +702,17 @@ test.describe('saved usage in state.json', () => {
     expect(parse({ abcd1234: { windowStartedAt: 5, other: 'ignored' } })).toEqual({
       abcd1234: { windowStartedAt: 5 },
     });
+  });
+
+  test('keeps the weekly window, with its use when it is a number', () => {
+    expect(parse({ abcd1234: { weekly: { resetsAt: 9_000, utilization: 0.4 } } })).toEqual({
+      abcd1234: { weekly: { resetsAt: 9_000, utilization: 0.4 } },
+    });
+    expect(parse({ abcd1234: { weekly: { resetsAt: 9_000, utilization: 'a lot' } } })).toEqual({
+      abcd1234: { weekly: { resetsAt: 9_000 } },
+    });
+    expect(parse({ abcd1234: { weekly: { resetsAt: -1 } } })).toEqual({});
+    expect(parse({ abcd1234: { weekly: 'soon' } })).toEqual({});
   });
 
   test('a state saved before this existed has none', () => {
@@ -1092,4 +1219,49 @@ test.describe('a reply that streams opens the window', () => {
     await scanned(app, id as number);
     await expect(sidebar.locator('.session-detail')).toHaveCount(0);
   });
+});
+
+// The answer to a message the service refuses (the limit is reached) tells the weekly window too,
+// which the banner of the page does not: it is read through the page's debugger and kept.
+test('the weekly window told by a refused message is read, kept and saved', async ({
+  launch,
+  service,
+  userDataDir,
+}) => {
+  const { app, sidebar } = await launch();
+  const [view] = await waitForServices(app, service.url, 1);
+  const id = (await publicState(sidebar)).accounts[0]?.id as string;
+  // state.json is written a moment after a change: what is read below is polled.
+  const weeklyOf = () => {
+    try {
+      return savedState(userDataDir).usage?.[id]?.weekly;
+    } catch {
+      return undefined;
+    }
+  };
+  const send = (conversation: string) =>
+    evalIn(
+      app,
+      view as number,
+      `fetch('/api/organizations/o1/chat_conversations/${conversation}/completion', { method: 'POST', body: 'x' }).then((r) => r.status)`
+    );
+
+  // A message that goes through tells nothing about the weekly window.
+  expect(await send('c1')).toBe(200);
+  expect(weeklyOf()).toBeUndefined();
+
+  // The reader may still be attaching on the first tries: a refused message is sent again.
+  await expect
+    .poll(
+      async () => {
+        expect(await send('refused')).toBe(429);
+        return weeklyOf()?.utilization;
+      },
+      { timeout: 15_000 }
+    )
+    .toBe(0.1);
+  const weekly = weeklyOf() as { resetsAt: number };
+  const days = (weekly.resetsAt - Date.now()) / 86400e3;
+  expect(days).toBeGreaterThan(3.9);
+  expect(days).toBeLessThan(4.1);
 });

@@ -4,12 +4,14 @@
 // cover the bundle: the system then refuses every notification (`UNErrorDomain error 1`) and
 // nothing appears. An ad-hoc signature (free, no Apple account) is enough.
 //
-// It runs after `yarn install` (the `postinstall` script), because reinstalling or updating
-// Electron puts the unsigned copy back. Run it by hand with `yarn sign:electron`.
+// It runs before `yarn dev` and `yarn start`, not after `yarn install`: Yarn 4 only runs the
+// project's `postinstall` when the project has to be built, so a reinstall or an update of
+// Electron does not reliably run it. The check costs a few milliseconds. Run it by hand with
+// `yarn sign:electron`.
 //
 // A copy that is already signed properly is left alone, so a certificate of your own (for
-// example a self-signed "Cenacle Dev") is never replaced. It never makes an install fail: the
-// worst case is a warning. Packaged builds are not concerned: electron-builder signs them
+// example a self-signed "Cenacle Dev") is never replaced. It never stops the app from starting:
+// the worst case is a warning. Packaged builds are not concerned: electron-builder signs them
 // (`mac.identity` in electron-builder.yml).
 //
 //   node scripts/dev/sign-electron.mjs

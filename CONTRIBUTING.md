@@ -49,9 +49,9 @@ of `node_modules`, which Electron ships with only the linker's automatic signatu
 says `linker-signed` and `Sealed Resources=none`): the system then refuses every notification
 (`UNErrorDomain error 1`) and nothing appears.
 
-`yarn install` signs that copy for you (`scripts/dev/sign-electron.mjs`, run by `postinstall`),
-so it is signed again after every reinstall or update of Electron. To do it without
-reinstalling:
+`yarn dev` and `yarn start` sign that copy for you before they launch the app
+(`scripts/dev/sign-electron.mjs`), so it is signed again after any reinstall or update of
+Electron. To do it without launching the app:
 
 ```bash
 yarn sign:electron

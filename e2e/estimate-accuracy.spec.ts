@@ -16,6 +16,7 @@ test.describe('estimate checked against the banner', () => {
       estimatedEndsAt: formatMoment(estimated.resetsAt),
       readEndsAt: formatMoment(read.resetsAt),
       errorMin: -20,
+      errorFlooredMin: -20,
       level: 'reached',
     });
   });
@@ -35,6 +36,20 @@ test.describe('estimate checked against the banner', () => {
     expect(checkEstimate(estimated, { ...exact, resetsAt: exact.resetsAt - 31_000 }).errorMin).toBe(
       -1
     );
+  });
+
+  test('also tells the error if the estimate were rounded down to 10 minutes', () => {
+    // Opened at 16:21:21, estimated to end at 21:21:21; the page then showed 21:20.
+    const opened = new Date(2026, 11, 14, 16, 21, 21).getTime();
+    const estimate = { startedAt: opened, resetsAt: opened + WINDOW_MS };
+    const read = {
+      level: 'reached' as const,
+      resetsAt: new Date(2026, 11, 14, 21, 20, 0).getTime(),
+    };
+    expect(checkEstimate(estimate, read)).toMatchObject({ errorMin: -1, errorFlooredMin: 0 });
+    // A window that ends at 21:25 is not a multiple of 10 minutes: the rounded estimate is 5 off.
+    const other = { ...read, resetsAt: new Date(2026, 11, 14, 21, 25, 0).getTime() };
+    expect(checkEstimate(estimate, other)).toMatchObject({ errorMin: 4, errorFlooredMin: 5 });
   });
 
   test('only plain values, nothing from a conversation', () => {

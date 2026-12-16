@@ -1,84 +1,687 @@
-fr-grid-loop:       73 /       73 pictures
-fr-grid-loop-dark:       73 /       73 pictures
-fr-tour:      234 /      234 pictures
-fr-tour 0024.png differs
-fr-tour 0105.png differs
-fr-tour 0106.png differs
-fr-tour 0107.png differs
-fr-tour 0108.png differs
-fr-tour 0109.png differs
-fr-tour 0110.png differs
-fr-tour 0111.png differs
-fr-tour 0112.png differs
-fr-tour 0113.png differs
-fr-tour 0114.png differs
-fr-tour 0115.png differs
-fr-tour 0135.png differs
-fr-tour 0220.png differs
-fr-tour 0221.png differs
-fr-tour 0222.png differs
-fr-tour 0223.png differs
-fr-tour 0224.png differs
-fr-tour 0225.png differs
-fr-tour 0226.png differs
-fr-tour 0227.png differs
-fr-tour 0228.png differs
-fr-tour 0229.png differs
-fr-tour 0230.png differs
-fr-tour 0231.png differs
-fr-tour 0232.png differs
-grid-loop:       73 /       73 pictures
-grid-loop-dark:       73 /       73 pictures
-tour:      233 /      233 pictures
-tour 0024.png differs
-tour 0025.png differs
-tour 0104.png differs
-tour 0105.png differs
-tour 0106.png differs
-tour 0107.png differs
-tour 0108.png differs
-tour 0109.png differs
-tour 0110.png differs
-tour 0111.png differs
-tour 0112.png differs
-tour 0113.png differs
-tour 0114.png differs
-tour 0134.png differs
-tour 0195.png differs
-tour 0196.png differs
-tour 0197.png differs
-tour 0198.png differs
-tour 0199.png differs
-tour 0200.png differs
-tour 0201.png differs
-tour 0202.png differs
-tour 0203.png differs
-tour 0204.png differs
-tour 0205.png differs
-tour 0206.png differs
-tour 0207.png differs
-tour 0208.png differs
-tour 0209.png differs
-tour 0210.png differs
-tour 0211.png differs
-tour 0212.png differs
-tour 0213.png differs
-tour 0214.png differs
-tour 0215.png differs
-tour 0216.png differs
-tour 0217.png differs
-tour 0218.png differs
-tour 0219.png differs
-tour 0220.png differs
-tour 0221.png differs
-tour 0222.png differs
-tour 0223.png differs
-tour 0224.png differs
-tour 0225.png differs
-tour 0226.png differs
-tour 0227.png differs
-tour 0228.png differs
-tour 0229.png differs
-tour 0230.png differs
-tour 0231.png differs
-tour 0232.png differs
+runs done
+run2 fr-grid-loop 0000.png differs
+run2 fr-grid-loop 0001.png differs
+run2 fr-grid-loop 0002.png differs
+run2 fr-grid-loop 0003.png differs
+run2 fr-grid-loop 0004.png differs
+run2 fr-grid-loop 0005.png differs
+run2 fr-grid-loop 0006.png differs
+run2 fr-grid-loop 0007.png differs
+run2 fr-grid-loop 0008.png differs
+run2 fr-grid-loop 0009.png differs
+run2 fr-grid-loop 0010.png differs
+run2 fr-grid-loop 0011.png differs
+run2 fr-grid-loop 0012.png differs
+run2 fr-grid-loop 0013.png differs
+run2 fr-grid-loop 0014.png differs
+run2 fr-grid-loop 0015.png differs
+run2 fr-grid-loop 0016.png differs
+run2 fr-grid-loop 0017.png differs
+run2 fr-grid-loop 0018.png differs
+run2 fr-grid-loop 0019.png differs
+run2 fr-grid-loop 0020.png differs
+run2 fr-grid-loop 0021.png differs
+run2 fr-grid-loop 0022.png differs
+run2 fr-grid-loop 0023.png differs
+run2 fr-grid-loop 0024.png differs
+run2 fr-grid-loop 0025.png differs
+run2 fr-grid-loop 0026.png differs
+run2 fr-grid-loop 0027.png differs
+run2 fr-grid-loop 0028.png differs
+run2 fr-grid-loop 0029.png differs
+run2 fr-grid-loop 0030.png differs
+run2 fr-grid-loop 0031.png differs
+run2 fr-grid-loop 0032.png differs
+run2 fr-grid-loop 0033.png differs
+run2 fr-grid-loop 0034.png differs
+run2 fr-grid-loop 0035.png differs
+run2 fr-grid-loop 0036.png differs
+run2 fr-grid-loop 0037.png differs
+run2 fr-grid-loop 0038.png differs
+run2 fr-grid-loop 0039.png differs
+run2 fr-grid-loop 0040.png differs
+run2 fr-grid-loop 0041.png differs
+run2 fr-grid-loop 0042.png differs
+run2 fr-grid-loop 0043.png differs
+run2 fr-grid-loop 0044.png differs
+run2 fr-grid-loop 0045.png differs
+run2 fr-grid-loop 0046.png differs
+run2 fr-grid-loop 0047.png differs
+run2 fr-grid-loop 0048.png differs
+run2 fr-grid-loop 0049.png differs
+run2 fr-grid-loop 0050.png differs
+run2 fr-grid-loop 0051.png differs
+run2 fr-grid-loop 0052.png differs
+run2 fr-grid-loop 0053.png differs
+run2 fr-grid-loop 0054.png differs
+run2 fr-grid-loop 0055.png differs
+run2 fr-grid-loop 0056.png differs
+run2 fr-grid-loop 0057.png differs
+run2 fr-grid-loop 0058.png differs
+run2 fr-grid-loop 0059.png differs
+run2 fr-grid-loop 0060.png differs
+run2 fr-grid-loop 0061.png differs
+run2 fr-grid-loop 0062.png differs
+run2 fr-grid-loop 0063.png differs
+run2 fr-grid-loop 0064.png differs
+run2 fr-grid-loop 0065.png differs
+run2 fr-grid-loop 0066.png differs
+run2 fr-grid-loop 0067.png differs
+run2 fr-grid-loop 0068.png differs
+run2 fr-grid-loop 0069.png differs
+run2 fr-grid-loop 0070.png differs
+run2 fr-grid-loop 0071.png differs
+run2 fr-grid-loop 0072.png differs
+run2 fr-grid-loop-dark 0000.png differs
+run2 fr-grid-loop-dark 0001.png differs
+run2 fr-grid-loop-dark 0002.png differs
+run2 fr-grid-loop-dark 0003.png differs
+run2 fr-grid-loop-dark 0004.png differs
+run2 fr-grid-loop-dark 0005.png differs
+run2 fr-grid-loop-dark 0006.png differs
+run2 fr-grid-loop-dark 0007.png differs
+run2 fr-grid-loop-dark 0008.png differs
+run2 fr-grid-loop-dark 0009.png differs
+run2 fr-grid-loop-dark 0010.png differs
+run2 fr-grid-loop-dark 0011.png differs
+run2 fr-grid-loop-dark 0012.png differs
+run2 fr-grid-loop-dark 0013.png differs
+run2 fr-grid-loop-dark 0014.png differs
+run2 fr-grid-loop-dark 0015.png differs
+run2 fr-grid-loop-dark 0016.png differs
+run2 fr-grid-loop-dark 0017.png differs
+run2 fr-grid-loop-dark 0018.png differs
+run2 fr-grid-loop-dark 0019.png differs
+run2 fr-grid-loop-dark 0020.png differs
+run2 fr-grid-loop-dark 0021.png differs
+run2 fr-grid-loop-dark 0022.png differs
+run2 fr-grid-loop-dark 0023.png differs
+run2 fr-grid-loop-dark 0024.png differs
+run2 fr-grid-loop-dark 0025.png differs
+run2 fr-grid-loop-dark 0026.png differs
+run2 fr-grid-loop-dark 0027.png differs
+run2 fr-grid-loop-dark 0028.png differs
+run2 fr-grid-loop-dark 0029.png differs
+run2 fr-grid-loop-dark 0030.png differs
+run2 fr-grid-loop-dark 0031.png differs
+run2 fr-grid-loop-dark 0032.png differs
+run2 fr-grid-loop-dark 0033.png differs
+run2 fr-grid-loop-dark 0034.png differs
+run2 fr-grid-loop-dark 0035.png differs
+run2 fr-grid-loop-dark 0036.png differs
+run2 fr-grid-loop-dark 0037.png differs
+run2 fr-grid-loop-dark 0038.png differs
+run2 fr-grid-loop-dark 0039.png differs
+run2 fr-grid-loop-dark 0040.png differs
+run2 fr-grid-loop-dark 0041.png differs
+run2 fr-grid-loop-dark 0042.png differs
+run2 fr-grid-loop-dark 0043.png differs
+run2 fr-grid-loop-dark 0044.png differs
+run2 fr-grid-loop-dark 0045.png differs
+run2 fr-grid-loop-dark 0046.png differs
+run2 fr-grid-loop-dark 0047.png differs
+run2 fr-grid-loop-dark 0048.png differs
+run2 fr-grid-loop-dark 0049.png differs
+run2 fr-grid-loop-dark 0050.png differs
+run2 fr-grid-loop-dark 0051.png differs
+run2 fr-grid-loop-dark 0052.png differs
+run2 fr-grid-loop-dark 0053.png differs
+run2 fr-grid-loop-dark 0054.png differs
+run2 fr-grid-loop-dark 0055.png differs
+run2 fr-grid-loop-dark 0056.png differs
+run2 fr-grid-loop-dark 0057.png differs
+run2 fr-grid-loop-dark 0058.png differs
+run2 fr-grid-loop-dark 0059.png differs
+run2 fr-grid-loop-dark 0060.png differs
+run2 fr-grid-loop-dark 0061.png differs
+run2 fr-grid-loop-dark 0062.png differs
+run2 fr-grid-loop-dark 0063.png differs
+run2 fr-grid-loop-dark 0064.png differs
+run2 fr-grid-loop-dark 0065.png differs
+run2 fr-grid-loop-dark 0066.png differs
+run2 fr-grid-loop-dark 0067.png differs
+run2 fr-grid-loop-dark 0068.png differs
+run2 fr-grid-loop-dark 0069.png differs
+run2 fr-grid-loop-dark 0070.png differs
+run2 fr-grid-loop-dark 0071.png differs
+run2 fr-grid-loop-dark 0072.png differs
+run3 fr-tour 0000.png differs
+run3 fr-tour 0001.png differs
+run3 fr-tour 0002.png differs
+run3 fr-tour 0003.png differs
+run3 fr-tour 0004.png differs
+run3 fr-tour 0005.png differs
+run3 fr-tour 0006.png differs
+run3 fr-tour 0007.png differs
+run3 fr-tour 0008.png differs
+run3 fr-tour 0009.png differs
+run3 fr-tour 0010.png differs
+run3 fr-tour 0011.png differs
+run3 fr-tour 0012.png differs
+run3 fr-tour 0013.png differs
+run3 fr-tour 0014.png differs
+run3 fr-tour 0015.png differs
+run3 fr-tour 0016.png differs
+run3 fr-tour 0017.png differs
+run3 fr-tour 0018.png differs
+run3 fr-tour 0019.png differs
+run3 fr-tour 0020.png differs
+run3 fr-tour 0021.png differs
+run3 fr-tour 0022.png differs
+run3 fr-tour 0023.png differs
+run3 fr-tour 0024.png differs
+run3 fr-tour 0025.png differs
+run3 fr-tour 0026.png differs
+run3 fr-tour 0027.png differs
+run3 fr-tour 0028.png differs
+run3 fr-tour 0029.png differs
+run3 fr-tour 0030.png differs
+run3 fr-tour 0031.png differs
+run3 fr-tour 0032.png differs
+run3 fr-tour 0033.png differs
+run3 fr-tour 0034.png differs
+run3 fr-tour 0035.png differs
+run3 fr-tour 0036.png differs
+run3 fr-tour 0037.png differs
+run3 fr-tour 0038.png differs
+run3 fr-tour 0039.png differs
+run3 fr-tour 0040.png differs
+run3 fr-tour 0041.png differs
+run3 fr-tour 0042.png differs
+run3 fr-tour 0043.png differs
+run3 fr-tour 0044.png differs
+run3 fr-tour 0045.png differs
+run3 fr-tour 0046.png differs
+run3 fr-tour 0047.png differs
+run3 fr-tour 0048.png differs
+run3 fr-tour 0049.png differs
+run3 fr-tour 0050.png differs
+run3 fr-tour 0051.png differs
+run3 fr-tour 0052.png differs
+run3 fr-tour 0053.png differs
+run3 fr-tour 0054.png differs
+run3 fr-tour 0055.png differs
+run3 fr-tour 0056.png differs
+run3 fr-tour 0057.png differs
+run3 fr-tour 0058.png differs
+run3 fr-tour 0059.png differs
+run3 fr-tour 0060.png differs
+run3 fr-tour 0061.png differs
+run3 fr-tour 0062.png differs
+run3 fr-tour 0063.png differs
+run3 fr-tour 0064.png differs
+run3 fr-tour 0065.png differs
+run3 fr-tour 0066.png differs
+run3 fr-tour 0067.png differs
+run3 fr-tour 0068.png differs
+run3 fr-tour 0069.png differs
+run3 fr-tour 0070.png differs
+run3 fr-tour 0071.png differs
+run3 fr-tour 0072.png differs
+run3 fr-tour 0073.png differs
+run3 fr-tour 0074.png differs
+run3 fr-tour 0075.png differs
+run3 fr-tour 0076.png differs
+run3 fr-tour 0077.png differs
+run3 fr-tour 0078.png differs
+run3 fr-tour 0079.png differs
+run3 fr-tour 0080.png differs
+run3 fr-tour 0081.png differs
+run3 fr-tour 0082.png differs
+run3 fr-tour 0083.png differs
+run3 fr-tour 0084.png differs
+run3 fr-tour 0085.png differs
+run3 fr-tour 0086.png differs
+run3 fr-tour 0087.png differs
+run3 fr-tour 0088.png differs
+run3 fr-tour 0089.png differs
+run3 fr-tour 0090.png differs
+run3 fr-tour 0091.png differs
+run3 fr-tour 0092.png differs
+run3 fr-tour 0093.png differs
+run3 fr-tour 0094.png differs
+run3 fr-tour 0095.png differs
+run3 fr-tour 0096.png differs
+run3 fr-tour 0097.png differs
+run3 fr-tour 0098.png differs
+run3 fr-tour 0099.png differs
+run3 fr-tour 0100.png differs
+run3 fr-tour 0101.png differs
+run3 fr-tour 0102.png differs
+run3 fr-tour 0103.png differs
+run3 fr-tour 0104.png differs
+run3 fr-tour 0105.png differs
+run3 fr-tour 0106.png differs
+run3 fr-tour 0107.png differs
+run3 fr-tour 0108.png differs
+run3 fr-tour 0109.png differs
+run3 fr-tour 0110.png differs
+run3 fr-tour 0111.png differs
+run3 fr-tour 0112.png differs
+run3 fr-tour 0113.png differs
+run3 fr-tour 0114.png differs
+run3 fr-tour 0115.png differs
+run3 fr-tour 0116.png differs
+run3 fr-tour 0117.png differs
+run3 fr-tour 0118.png differs
+run3 fr-tour 0119.png differs
+run3 fr-tour 0120.png differs
+run3 fr-tour 0121.png differs
+run3 fr-tour 0122.png differs
+run3 fr-tour 0123.png differs
+run3 fr-tour 0124.png differs
+run3 fr-tour 0125.png differs
+run3 fr-tour 0126.png differs
+run3 fr-tour 0127.png differs
+run3 fr-tour 0128.png differs
+run3 fr-tour 0129.png differs
+run3 fr-tour 0130.png differs
+run3 fr-tour 0131.png differs
+run3 fr-tour 0132.png differs
+run3 fr-tour 0133.png differs
+run3 fr-tour 0134.png differs
+run3 fr-tour 0135.png differs
+run3 fr-tour 0136.png differs
+run3 fr-tour 0137.png differs
+run3 fr-tour 0138.png differs
+run3 fr-tour 0139.png differs
+run3 fr-tour 0140.png differs
+run3 fr-tour 0141.png differs
+run3 fr-tour 0142.png differs
+run3 fr-tour 0143.png differs
+run3 fr-tour 0144.png differs
+run3 fr-tour 0145.png differs
+run3 fr-tour 0146.png differs
+run3 fr-tour 0147.png differs
+run3 fr-tour 0148.png differs
+run3 fr-tour 0149.png differs
+run3 fr-tour 0150.png differs
+run3 fr-tour 0151.png differs
+run3 fr-tour 0152.png differs
+run3 fr-tour 0153.png differs
+run3 fr-tour 0154.png differs
+run3 fr-tour 0155.png differs
+run3 fr-tour 0156.png differs
+run3 fr-tour 0157.png differs
+run3 fr-tour 0158.png differs
+run3 fr-tour 0159.png differs
+run3 fr-tour 0160.png differs
+run3 fr-tour 0161.png differs
+run3 fr-tour 0162.png differs
+run3 fr-tour 0163.png differs
+run3 fr-tour 0164.png differs
+run3 fr-tour 0165.png differs
+run3 fr-tour 0166.png differs
+run3 fr-tour 0167.png differs
+run3 fr-tour 0168.png differs
+run3 fr-tour 0169.png differs
+run3 fr-tour 0170.png differs
+run3 fr-tour 0171.png differs
+run3 fr-tour 0172.png differs
+run3 fr-tour 0173.png differs
+run3 fr-tour 0174.png differs
+run3 fr-tour 0175.png differs
+run3 fr-tour 0176.png differs
+run3 fr-tour 0177.png differs
+run3 fr-tour 0178.png differs
+run3 fr-tour 0179.png differs
+run3 fr-tour 0180.png differs
+run3 fr-tour 0181.png differs
+run3 fr-tour 0182.png differs
+run3 fr-tour 0183.png differs
+run3 fr-tour 0184.png differs
+run3 fr-tour 0185.png differs
+run3 fr-tour 0186.png differs
+run3 fr-tour 0187.png differs
+run3 fr-tour 0188.png differs
+run3 fr-tour 0189.png differs
+run3 fr-tour 0190.png differs
+run3 fr-tour 0191.png differs
+run3 fr-tour 0192.png differs
+run3 fr-tour 0193.png differs
+run3 fr-tour 0194.png differs
+run3 fr-tour 0195.png differs
+run3 fr-tour 0196.png differs
+run3 fr-tour 0197.png differs
+run3 fr-tour 0198.png differs
+run3 fr-tour 0199.png differs
+run3 fr-tour 0200.png differs
+run3 fr-tour 0201.png differs
+run3 fr-tour 0202.png differs
+run3 fr-tour 0203.png differs
+run3 fr-tour 0204.png differs
+run3 fr-tour 0205.png differs
+run3 fr-tour 0206.png differs
+run3 fr-tour 0207.png differs
+run3 fr-tour 0208.png differs
+run3 fr-tour 0209.png differs
+run3 fr-tour 0210.png differs
+run3 fr-tour 0211.png differs
+run3 fr-tour 0212.png differs
+run3 fr-tour 0213.png differs
+run3 fr-tour 0214.png differs
+run3 fr-tour 0215.png differs
+run3 fr-tour 0216.png differs
+run3 fr-tour 0217.png differs
+run3 fr-tour 0218.png differs
+run3 fr-tour 0219.png differs
+run3 fr-tour 0220.png differs
+run3 fr-tour 0221.png differs
+run3 fr-tour 0222.png differs
+run3 fr-tour 0223.png differs
+run3 fr-tour 0224.png differs
+run3 fr-tour 0225.png differs
+run3 fr-tour 0226.png differs
+run3 fr-tour 0227.png differs
+run3 fr-tour 0228.png differs
+run3 fr-tour 0229.png differs
+run3 fr-tour 0230.png differs
+run3 fr-tour 0231.png differs
+run3 fr-tour 0232.png differs
+run3 fr-tour 0233.png differs
+run3 grid-loop-dark 0000.png differs
+run3 grid-loop-dark 0001.png differs
+run3 grid-loop-dark 0002.png differs
+run3 grid-loop-dark 0003.png differs
+run3 grid-loop-dark 0004.png differs
+run3 grid-loop-dark 0005.png differs
+run3 grid-loop-dark 0006.png differs
+run3 grid-loop-dark 0007.png differs
+run3 grid-loop-dark 0008.png differs
+run3 grid-loop-dark 0009.png differs
+run3 grid-loop-dark 0010.png differs
+run3 grid-loop-dark 0011.png differs
+run3 grid-loop-dark 0012.png differs
+run3 grid-loop-dark 0013.png differs
+run3 grid-loop-dark 0014.png differs
+run3 grid-loop-dark 0015.png differs
+run3 grid-loop-dark 0016.png differs
+run3 grid-loop-dark 0017.png differs
+run3 grid-loop-dark 0018.png differs
+run3 grid-loop-dark 0019.png differs
+run3 grid-loop-dark 0020.png differs
+run3 grid-loop-dark 0021.png differs
+run3 grid-loop-dark 0022.png differs
+run3 grid-loop-dark 0023.png differs
+run3 grid-loop-dark 0024.png differs
+run3 grid-loop-dark 0025.png differs
+run3 grid-loop-dark 0026.png differs
+run3 grid-loop-dark 0027.png differs
+run3 grid-loop-dark 0028.png differs
+run3 grid-loop-dark 0029.png differs
+run3 grid-loop-dark 0030.png differs
+run3 grid-loop-dark 0031.png differs
+run3 grid-loop-dark 0032.png differs
+run3 grid-loop-dark 0033.png differs
+run3 grid-loop-dark 0034.png differs
+run3 grid-loop-dark 0035.png differs
+run3 grid-loop-dark 0036.png differs
+run3 grid-loop-dark 0037.png differs
+run3 grid-loop-dark 0038.png differs
+run3 grid-loop-dark 0039.png differs
+run3 grid-loop-dark 0040.png differs
+run3 grid-loop-dark 0041.png differs
+run3 grid-loop-dark 0042.png differs
+run3 grid-loop-dark 0043.png differs
+run3 grid-loop-dark 0044.png differs
+run3 grid-loop-dark 0045.png differs
+run3 grid-loop-dark 0046.png differs
+run3 grid-loop-dark 0047.png differs
+run3 grid-loop-dark 0048.png differs
+run3 grid-loop-dark 0049.png differs
+run3 grid-loop-dark 0050.png differs
+run3 grid-loop-dark 0051.png differs
+run3 grid-loop-dark 0052.png differs
+run3 grid-loop-dark 0053.png differs
+run3 grid-loop-dark 0054.png differs
+run3 grid-loop-dark 0055.png differs
+run3 grid-loop-dark 0056.png differs
+run3 grid-loop-dark 0057.png differs
+run3 grid-loop-dark 0058.png differs
+run3 grid-loop-dark 0059.png differs
+run3 grid-loop-dark 0060.png differs
+run3 grid-loop-dark 0061.png differs
+run3 grid-loop-dark 0062.png differs
+run3 grid-loop-dark 0063.png differs
+run3 grid-loop-dark 0064.png differs
+run3 grid-loop-dark 0065.png differs
+run3 grid-loop-dark 0066.png differs
+run3 grid-loop-dark 0067.png differs
+run3 grid-loop-dark 0068.png differs
+run3 grid-loop-dark 0069.png differs
+run3 grid-loop-dark 0070.png differs
+run3 grid-loop-dark 0071.png differs
+run3 grid-loop-dark 0072.png differs
+run3 tour 0000.png differs
+run3 tour 0001.png differs
+run3 tour 0002.png differs
+run3 tour 0003.png differs
+run3 tour 0004.png differs
+run3 tour 0005.png differs
+run3 tour 0006.png differs
+run3 tour 0007.png differs
+run3 tour 0008.png differs
+run3 tour 0009.png differs
+run3 tour 0010.png differs
+run3 tour 0011.png differs
+run3 tour 0012.png differs
+run3 tour 0013.png differs
+run3 tour 0014.png differs
+run3 tour 0015.png differs
+run3 tour 0016.png differs
+run3 tour 0017.png differs
+run3 tour 0018.png differs
+run3 tour 0019.png differs
+run3 tour 0020.png differs
+run3 tour 0021.png differs
+run3 tour 0022.png differs
+run3 tour 0023.png differs
+run3 tour 0024.png differs
+run3 tour 0025.png differs
+run3 tour 0026.png differs
+run3 tour 0027.png differs
+run3 tour 0028.png differs
+run3 tour 0029.png differs
+run3 tour 0030.png differs
+run3 tour 0031.png differs
+run3 tour 0032.png differs
+run3 tour 0033.png differs
+run3 tour 0034.png differs
+run3 tour 0035.png differs
+run3 tour 0036.png differs
+run3 tour 0037.png differs
+run3 tour 0038.png differs
+run3 tour 0039.png differs
+run3 tour 0040.png differs
+run3 tour 0041.png differs
+run3 tour 0042.png differs
+run3 tour 0043.png differs
+run3 tour 0044.png differs
+run3 tour 0045.png differs
+run3 tour 0046.png differs
+run3 tour 0047.png differs
+run3 tour 0048.png differs
+run3 tour 0049.png differs
+run3 tour 0050.png differs
+run3 tour 0051.png differs
+run3 tour 0052.png differs
+run3 tour 0053.png differs
+run3 tour 0054.png differs
+run3 tour 0055.png differs
+run3 tour 0056.png differs
+run3 tour 0057.png differs
+run3 tour 0058.png differs
+run3 tour 0059.png differs
+run3 tour 0060.png differs
+run3 tour 0061.png differs
+run3 tour 0062.png differs
+run3 tour 0063.png differs
+run3 tour 0064.png differs
+run3 tour 0065.png differs
+run3 tour 0066.png differs
+run3 tour 0067.png differs
+run3 tour 0068.png differs
+run3 tour 0069.png differs
+run3 tour 0070.png differs
+run3 tour 0071.png differs
+run3 tour 0072.png differs
+run3 tour 0073.png differs
+run3 tour 0074.png differs
+run3 tour 0075.png differs
+run3 tour 0076.png differs
+run3 tour 0077.png differs
+run3 tour 0078.png differs
+run3 tour 0079.png differs
+run3 tour 0080.png differs
+run3 tour 0081.png differs
+run3 tour 0082.png differs
+run3 tour 0083.png differs
+run3 tour 0084.png differs
+run3 tour 0085.png differs
+run3 tour 0086.png differs
+run3 tour 0087.png differs
+run3 tour 0088.png differs
+run3 tour 0089.png differs
+run3 tour 0090.png differs
+run3 tour 0091.png differs
+run3 tour 0092.png differs
+run3 tour 0093.png differs
+run3 tour 0094.png differs
+run3 tour 0095.png differs
+run3 tour 0096.png differs
+run3 tour 0097.png differs
+run3 tour 0098.png differs
+run3 tour 0099.png differs
+run3 tour 0100.png differs
+run3 tour 0101.png differs
+run3 tour 0102.png differs
+run3 tour 0103.png differs
+run3 tour 0104.png differs
+run3 tour 0105.png differs
+run3 tour 0106.png differs
+run3 tour 0107.png differs
+run3 tour 0108.png differs
+run3 tour 0109.png differs
+run3 tour 0110.png differs
+run3 tour 0111.png differs
+run3 tour 0112.png differs
+run3 tour 0113.png differs
+run3 tour 0114.png differs
+run3 tour 0115.png differs
+run3 tour 0116.png differs
+run3 tour 0117.png differs
+run3 tour 0118.png differs
+run3 tour 0119.png differs
+run3 tour 0120.png differs
+run3 tour 0121.png differs
+run3 tour 0122.png differs
+run3 tour 0123.png differs
+run3 tour 0124.png differs
+run3 tour 0125.png differs
+run3 tour 0126.png differs
+run3 tour 0127.png differs
+run3 tour 0128.png differs
+run3 tour 0129.png differs
+run3 tour 0130.png differs
+run3 tour 0131.png differs
+run3 tour 0132.png differs
+run3 tour 0133.png differs
+run3 tour 0134.png differs
+run3 tour 0135.png differs
+run3 tour 0136.png differs
+run3 tour 0137.png differs
+run3 tour 0138.png differs
+run3 tour 0139.png differs
+run3 tour 0140.png differs
+run3 tour 0141.png differs
+run3 tour 0142.png differs
+run3 tour 0143.png differs
+run3 tour 0144.png differs
+run3 tour 0145.png differs
+run3 tour 0146.png differs
+run3 tour 0147.png differs
+run3 tour 0148.png differs
+run3 tour 0149.png differs
+run3 tour 0150.png differs
+run3 tour 0151.png differs
+run3 tour 0152.png differs
+run3 tour 0153.png differs
+run3 tour 0154.png differs
+run3 tour 0155.png differs
+run3 tour 0156.png differs
+run3 tour 0157.png differs
+run3 tour 0158.png differs
+run3 tour 0159.png differs
+run3 tour 0160.png differs
+run3 tour 0161.png differs
+run3 tour 0162.png differs
+run3 tour 0163.png differs
+run3 tour 0164.png differs
+run3 tour 0165.png differs
+run3 tour 0166.png differs
+run3 tour 0167.png differs
+run3 tour 0168.png differs
+run3 tour 0169.png differs
+run3 tour 0170.png differs
+run3 tour 0171.png differs
+run3 tour 0172.png differs
+run3 tour 0173.png differs
+run3 tour 0174.png differs
+run3 tour 0175.png differs
+run3 tour 0176.png differs
+run3 tour 0177.png differs
+run3 tour 0178.png differs
+run3 tour 0179.png differs
+run3 tour 0180.png differs
+run3 tour 0181.png differs
+run3 tour 0182.png differs
+run3 tour 0183.png differs
+run3 tour 0184.png differs
+run3 tour 0185.png differs
+run3 tour 0186.png differs
+run3 tour 0187.png differs
+run3 tour 0188.png differs
+run3 tour 0189.png differs
+run3 tour 0190.png differs
+run3 tour 0191.png differs
+run3 tour 0192.png differs
+run3 tour 0193.png differs
+run3 tour 0194.png differs
+run3 tour 0195.png differs
+run3 tour 0196.png differs
+run3 tour 0197.png differs
+run3 tour 0198.png differs
+run3 tour 0199.png differs
+run3 tour 0200.png differs
+run3 tour 0201.png differs
+run3 tour 0202.png differs
+run3 tour 0203.png differs
+run3 tour 0204.png differs
+run3 tour 0205.png differs
+run3 tour 0206.png differs
+run3 tour 0207.png differs
+run3 tour 0208.png differs
+run3 tour 0209.png differs
+run3 tour 0210.png differs
+run3 tour 0211.png differs
+run3 tour 0212.png differs
+run3 tour 0213.png differs
+run3 tour 0214.png differs
+run3 tour 0215.png differs
+run3 tour 0216.png differs
+run3 tour 0217.png differs
+run3 tour 0218.png differs
+run3 tour 0219.png differs
+run3 tour 0220.png differs
+run3 tour 0221.png differs
+run3 tour 0222.png differs
+run3 tour 0223.png differs
+run3 tour 0224.png differs
+run3 tour 0225.png differs
+run3 tour 0226.png differs
+run3 tour 0227.png differs
+run3 tour 0228.png differs
+run3 tour 0229.png differs
+run3 tour 0230.png differs
+run3 tour 0231.png differs
+run3 tour 0232.png differs

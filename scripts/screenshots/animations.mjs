@@ -14,13 +14,12 @@
 //
 // This is not a screen recording: the script drives the app (same fake local service as
 // `yarn screenshots`), takes one picture per step, and draws the mouse pointer and the pressed
-// keys over it. The clock of the app is frozen, so two runs give the same pictures. A digest of
-// the pictures of each animation is kept in docs/images/animations.json: while it does not
-// change, the files are not encoded again, so that another version of an encoder does not show
-// up as a change.
+// keys over it. The clock of the app is frozen. Two runs still differ by a few shades here and
+// there (antialiasing), so the files of the repository are only replaced when the new video
+// really looks different from theirs (see `looksDifferent`): the release workflow would
+// otherwise commit new binaries at every release.
 
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,19 +42,7 @@ import {
 
 const DOCS = path.join(ROOT, 'docs/images');
 const SITE = path.join(ROOT, 'site/assets');
-const MANIFEST = path.join(DOCS, 'animations.json');
 const IS_MAC = process.platform === 'darwin';
-/**
- * Chromium draws with small variations from one run to the next (GPU, partial redraws, image
- * decoding): invisible, but enough to change a digest. These switches draw the same pixels.
- */
-const SAME_PIXELS = [
-  '--disable-gpu',
-  '--disable-partial-raster',
-  '--disable-skia-runtime-opts',
-  '--disable-checker-imaging',
-  '--force-color-profile=srgb',
-];
 /** Time between two pictures while the pointer moves. */
 const STEP = 0.05;
 
@@ -163,7 +150,12 @@ function createCamera(session, folder) {
       { svg: CURSOR, ...cursor, pressed, keys }
     );
     const file = path.join(folder, `${String(frames.length).padStart(4, '0')}.png`);
-    await sidebar.screenshot({ path: file, animations: 'disabled', caret: 'hide' });
+    const png = await sidebar.screenshot({ path: file, animations: 'disabled', caret: 'hide' });
+    // The width of a PNG is at offset 16. A window narrower than asked would show another layout.
+    const width = png.readUInt32BE(16);
+    if (width !== WINDOW.width * 2) {
+      throw new Error(`The window is ${width / 2} px wide instead of ${WINDOW.width}.`);
+    }
     frames.push({ file, seconds });
   };
 
@@ -466,16 +458,6 @@ const ANIMATIONS = {
 
 const run = (command, args) => execFileSync(command, args, { stdio: ['ignore', 'ignore', 'pipe'] });
 
-/** What the pictures of an animation show, and for how long. */
-function digest(frames) {
-  const hash = createHash('sha256');
-  for (const { file, seconds } of frames) {
-    hash.update(fs.readFileSync(file));
-    hash.update(String(seconds));
-  }
-  return hash.digest('hex');
-}
-
 function outputs(name, prefix, { webp, video }) {
   const files = {};
   if (webp) files.webp = path.join(DOCS, `${prefix}${name}.webp`);
@@ -493,57 +475,100 @@ function writeList(file, frames) {
   fs.writeFileSync(file, `${lines.join('\n')}\n`);
 }
 
-function encode(frames, files, folder) {
+function encodeVideo(frames, file, folder) {
+  const list = path.join(folder, 'list.txt');
+  writeList(list, frames);
+  const total = frames.reduce((sum, f) => sum + f.seconds, 0);
+  run('ffmpeg', [
+    '-y',
+    '-f',
+    'concat',
+    '-safe',
+    '0',
+    '-i',
+    list,
+    '-vf',
+    'fps=20,scale=1920:-2:flags=lanczos,format=yuv420p',
+    '-t',
+    total.toFixed(2),
+    '-c:v',
+    'libx264',
+    '-preset',
+    'slow',
+    '-crf',
+    '24',
+    '-movflags',
+    '+faststart',
+    file,
+  ]);
+}
+
+/** The animated picture of the README, and the poster of the video. */
+function encodePictures(frames, files, folder) {
   if (files.webp) {
     const args = ['-loop', '0', '-o', files.webp];
     for (const [i, frame] of frames.entries()) {
       const small = path.join(folder, `small-${i}.png`);
       run('ffmpeg', ['-y', '-i', frame.file, '-vf', 'scale=1280:-2:flags=lanczos', small]);
-      args.push(
-        '-lossy',
-        '-q',
-        '82',
-        '-m',
-        '4',
-        '-d',
-        String(Math.round(frame.seconds * 1000)),
-        small
-      );
+      const ms = String(Math.round(frame.seconds * 1000));
+      args.push('-lossy', '-q', '82', '-m', '4', '-d', ms, small);
     }
     run('img2webp', args);
   }
-  if (files.mp4) {
-    const list = path.join(folder, 'list.txt');
-    writeList(list, frames);
-    const total = frames.reduce((sum, f) => sum + f.seconds, 0);
-    run('ffmpeg', [
-      '-y',
-      '-f',
-      'concat',
-      '-safe',
-      '0',
+  // Shown before the video plays: the longest held picture after the first third, which shows
+  // the app at work.
+  const later = frames.slice(Math.floor(frames.length / 3));
+  const still = later.reduce((best, f) => (f.seconds > best.seconds ? f : best), later[0]);
+  run('cwebp', ['-q', '82', '-resize', '1920', '0', still.file, '-o', files.poster]);
+}
+
+/** Size and duration of a video. */
+const shape = (file) =>
+  execFileSync('ffprobe', [
+    '-v',
+    'error',
+    '-select_streams',
+    'v',
+    '-show_entries',
+    'stream=width,height,duration',
+    '-of',
+    'csv=p=0',
+    file,
+  ])
+    .toString()
+    .trim();
+
+/**
+ * The largest difference a pixel may have between two recordings of the same interface, for
+ * brightness and for color (0 to 255). Measured on macOS runners: 32 and 23 at most, encoding
+ * included. A changed word, icon or color goes far beyond.
+ */
+const NOISE = { Y: 64, U: 40, V: 40 };
+
+/** Compares two videos picture by picture. */
+function looksDifferent(before, after) {
+  if (shape(before) !== shape(after)) return true;
+  const size = 'scale=960:-2,format=yuv444p';
+  const report = execFileSync(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
       '-i',
-      list,
-      '-vf',
-      'fps=20,scale=1920:-2:flags=lanczos,format=yuv420p',
-      '-t',
-      total.toFixed(2),
-      '-c:v',
-      'libx264',
-      '-preset',
-      'slow',
-      '-crf',
-      '24',
-      '-movflags',
-      '+faststart',
-      files.mp4,
-    ]);
-    // The picture shown before the video plays, and instead of it with reduced motion: the
-    // longest held one after the middle, which shows the app at work.
-    const half = frames.slice(Math.floor(frames.length / 3));
-    const still = half.reduce((best, f) => (f.seconds > best.seconds ? f : best), half[0]);
-    run('cwebp', ['-q', '82', '-resize', '1920', '0', still.file, '-o', files.poster]);
-  }
+      before,
+      '-i',
+      after,
+      '-filter_complex',
+      `[0:v]${size}[a];[1:v]${size}[b];[a][b]blend=all_mode=difference,signalstats,metadata=print:file=-`,
+      '-f',
+      'null',
+      '-',
+    ],
+    { maxBuffer: 64 * 1024 * 1024 }
+  ).toString();
+  const found = [...report.matchAll(/signalstats\.([YUV])MAX=(\d+)/g)];
+  if (found.length === 0) throw new Error('ffmpeg could not compare the videos.');
+  return found.some(([, plane, value]) => Number(value) > NOISE[plane]);
 }
 
 // ------------------------------------------------------------------ main
@@ -587,6 +612,7 @@ async function main() {
   // Fail before recording, not after.
   for (const [command, flag] of [
     ['ffmpeg', '-version'],
+    ['ffprobe', '-version'],
     ['img2webp', '-version'],
     ['cwebp', '-version'],
   ]) {
@@ -596,7 +622,6 @@ async function main() {
       throw new Error(`\`${command}\` was not found: install ffmpeg and webp.`);
     }
   }
-  const manifest = fs.existsSync(MANIFEST) ? JSON.parse(fs.readFileSync(MANIFEST, 'utf8')) : {};
   const service = await startService();
   try {
     for (const lang of options.langs) {
@@ -609,27 +634,23 @@ async function main() {
           ? path.join(options.frames, key)
           : fs.mkdtempSync(path.join(os.tmpdir(), 'cenacle-animation-'));
         fs.mkdirSync(folder, { recursive: true });
-        const session = await launch({
-          serviceUrl: service.url,
-          lang,
-          scale: 2,
-          switches: SAME_PIXELS,
-        });
+        const session = await launch({ serviceUrl: service.url, lang, scale: 2 });
         try {
           await freezeClock(session);
           const camera = createCamera(session, folder);
           await animation.run(camera, session, texts, LABELS[lang], animation);
           const files = outputs(name, texts.prefix, animation);
-          const now = digest(camera.frames);
           const length = camera.frames.reduce((sum, f) => sum + f.seconds, 0).toFixed(1);
-          const same = manifest[key] === now && Object.values(files).every((f) => fs.existsSync(f));
-          if (same && !options.force) {
+          const video = path.join(folder, 'video.mp4');
+          encodeVideo(camera.frames, video, folder);
+          const complete = Object.values(files).every((f) => fs.existsSync(f));
+          if (complete && !options.force && !looksDifferent(files.mp4, video)) {
             console.log(`${length} s, unchanged`);
           } else {
             fs.mkdirSync(DOCS, { recursive: true });
             fs.mkdirSync(SITE, { recursive: true });
-            encode(camera.frames, files, folder);
-            manifest[key] = now;
+            fs.copyFileSync(video, files.mp4);
+            encodePictures(camera.frames, files, folder);
             const sizes = Object.values(files).map(
               (f) => `${path.basename(f)} ${Math.round(fs.statSync(f).size / 1024)} kB`
             );
@@ -644,10 +665,6 @@ async function main() {
   } finally {
     await service.close();
   }
-  const sorted = Object.fromEntries(
-    Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b))
-  );
-  fs.writeFileSync(MANIFEST, `${JSON.stringify(sorted, null, 2)}\n`);
 }
 
 main().catch((error) => {

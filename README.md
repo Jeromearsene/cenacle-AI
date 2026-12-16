@@ -21,8 +21,8 @@ A free plan here, a work account there, a personal one on the side. Cénacle put
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/grid-dark.png">
-    <img src="docs/images/grid.png" alt="Cénacle with three accounts side by side in grid mode (demo conversations)" width="860">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/grid-loop-dark.webp">
+    <img src="docs/images/grid-loop.webp" alt="Cénacle: three accounts side by side in grid mode, then one cell dragged below another (demo conversations)" width="860">
   </picture>
 </p>
 

@@ -500,10 +500,24 @@ svg {
 }
 
 .window img,
-.carousel-view img {
+.carousel-view img,
+.carousel-view video,
+.tour-video {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.carousel-view [hidden],
+.lightbox [hidden] {
+  display: none;
+}
+
+.tour-video {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: 0 24px 48px var(--shadow);
 }
 
 .pin {
@@ -814,7 +828,8 @@ svg {
   background: rgba(20, 19, 18, 0.8);
 }
 
-.lightbox img {
+.lightbox img,
+.lightbox video {
   display: block;
   max-width: 96vw;
   max-height: 96vh;

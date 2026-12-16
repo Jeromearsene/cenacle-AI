@@ -89,7 +89,7 @@ jobs:
       cancel-in-progress: true
     # macOS, like the maintainer's machine: the interface is drawn with the same fonts.
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       # The pull request can be merged, and its branch deleted, while this job waits for a macOS
       # runner (it has happened: the checkout then failed and the whole run showed as failed).
@@ -141,6 +141,24 @@ jobs:
           fi
           brew install imagemagick
           yarn site:images
+      # Replaced only when a video looks different (see scripts/screenshots/animations.mjs).
+      # A failure here must not keep the screenshots from being pushed.
+      - name: Record the animations
+        id: animations
+        if: steps.branch.outputs.exists == 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          brew install ffmpeg webp
+          yarn animations
+      - name: Say that the animations were not recorded
+        if: steps.animations.outcome == 'failure'
+        shell: bash
+        run: |
+          made=('docs/images/*.webp' 'site/assets/*.mp4' 'site/assets/*-poster.webp')
+          git ls-files -z -- "${made[@]}" | xargs -0 git checkout -q --
+          git clean -q -f -- "${made[@]}"
+          echo "::warning::The animations could not be recorded: the previous ones are kept."
       - name: Push the new screenshots to the pull request
         if: steps.branch.outputs.exists == 'true'
         shell: bash

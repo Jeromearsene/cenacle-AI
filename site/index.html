@@ -255,6 +255,18 @@
                 loading="lazy"
                 alt="Cénacle while an account is dragged: the target cell is highlighted and offers to swap the two"
               />
+              <video
+                id="carousel-video"
+                muted
+                loop
+                playsinline
+                preload="none"
+                width="1920"
+                height="1016"
+                hidden
+                aria-label="Animation: three accounts side by side, then one dragged to the bottom right and resized"
+                data-i18n-label="shot1v"
+              ></video>
               <div
                 class="lens"
                 id="carousel-lens"
@@ -271,6 +283,29 @@
               </button>
             </figure>
           </div>
+        </section>
+
+        <section class="block" id="tour" aria-labelledby="tour-title">
+          <div class="section-head">
+            <h2 id="tour-title" data-i18n="tourTitle">A tour of the app</h2>
+            <p data-i18n="tourIntro">
+              Fifty seconds: accounts, shortcuts, the grid, usage limits, the sidebar and the
+              settings.
+            </p>
+          </div>
+          <video
+            class="tour-video"
+            controls
+            muted
+            playsinline
+            preload="none"
+            width="1920"
+            height="1016"
+            src="assets/tour.mp4"
+            poster="assets/tour-poster.webp"
+            aria-label="Video without sound: a tour of Cénacle with demo conversations"
+            data-i18n-label="tourLabel"
+          ></video>
         </section>
 
         <section class="block" id="fonctionnalites" aria-labelledby="features-title">
@@ -893,6 +928,7 @@ brew install --cask jeromearsene/cenacle/cenacle</code></pre>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
       <img id="lightbox-img" alt="" />
+      <video id="lightbox-video" muted loop playsinline controls hidden></video>
     </dialog>
   </body>
 </html>

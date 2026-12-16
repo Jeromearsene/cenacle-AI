@@ -95,7 +95,7 @@ function translate(html, lang) {
 function relocate(html, lang) {
   if (lang === 'en') return html;
   return html
-    .replace(/assets\/(grid|quota)/g, 'assets/fr-$1')
+    .replace(/assets\/(grid|quota|tour)/g, 'assets/fr-$1')
     .replace(/(["\s,])assets\//g, '$1../assets/')
     .replace('href="styles.css"', 'href="../styles.css"')
     .replace('src="main.js"', 'src="../main.js"');
@@ -212,7 +212,9 @@ function check(pages) {
       if (!ids.has(anchor)) problems.push(`${lang}: #${anchor} points to nothing`);
     }
     const files = [
-      ...html.matchAll(/(?:src|href)="((?:\.\.\/)?(?:assets\/|styles\.css|main\.js)[^"]*)"/g),
+      ...html.matchAll(
+        /(?:src|href|poster)="((?:\.\.\/)?(?:assets\/|styles\.css|main\.js)[^"]*)"/g
+      ),
       ...[...html.matchAll(/srcset="([^"]+)"/g)].flatMap(([, set]) =>
         set.split(',').map((part) => [null, part.trim().split(/\s+/)[0]])
       ),

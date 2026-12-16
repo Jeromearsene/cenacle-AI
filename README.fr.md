@@ -21,8 +21,8 @@ Un forfait gratuit ici, un compte pro là, un compte perso à côté. Cénacle l
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/fr-grid-dark.png">
-    <img src="docs/images/fr-grid.png" alt="Cénacle avec trois comptes côte à côte en mode grille (conversations de démonstration)" width="860">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/fr-grid-loop-dark.webp">
+    <img src="docs/images/fr-grid-loop.webp" alt="Cénacle : trois comptes côte à côte en mode grille, puis une cellule glissée sous une autre (conversations de démonstration)" width="860">
   </picture>
 </p>
 

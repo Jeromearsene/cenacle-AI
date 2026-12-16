@@ -4,6 +4,7 @@
 //   yarn animations --lang fr               one language (fr or en)
 //   yarn animations --only tour             some animations only (grid-loop, grid-loop-dark, tour)
 //   yarn animations --force                 encode again, even if no frame changed
+//   yarn animations --frames some/folder    keep the pictures there, to see what changed
 //
 // Needs ffmpeg, and img2webp and cwebp (the "webp" package) on the PATH.
 //
@@ -537,16 +538,17 @@ function encode(frames, files, folder) {
 // ------------------------------------------------------------------ main
 
 function parseArgs(argv) {
-  const options = { langs: ['en', 'fr'], only: Object.keys(ANIMATIONS), force: false };
+  const options = { langs: ['en', 'fr'], only: Object.keys(ANIMATIONS), force: false, frames: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const value = () => {
       const v = argv[++i];
       if (v === undefined) throw new Error(`${arg} needs a value`);
-      return v.split(',');
+      return v;
     };
-    if (arg === '--lang') options.langs = value();
-    else if (arg === '--only') options.only = value();
+    if (arg === '--lang') options.langs = value().split(',');
+    else if (arg === '--only') options.only = value().split(',');
+    else if (arg === '--frames') options.frames = path.resolve(value());
     else if (arg === '--force') options.force = true;
     else throw new Error(`Unknown option ${arg}`);
   }
@@ -587,7 +589,10 @@ async function main() {
         const animation = ANIMATIONS[name];
         const key = `${texts.prefix}${name}`;
         process.stdout.write(`${key} … `);
-        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'cenacle-animation-'));
+        const folder = options.frames
+          ? path.join(options.frames, key)
+          : fs.mkdtempSync(path.join(os.tmpdir(), 'cenacle-animation-'));
+        fs.mkdirSync(folder, { recursive: true });
         const session = await launch({ serviceUrl: service.url, lang, scale: 2 });
         try {
           await freezeClock(session);
@@ -611,7 +616,7 @@ async function main() {
           }
         } finally {
           await session.close();
-          fs.rmSync(folder, { recursive: true, force: true });
+          if (!options.frames) fs.rmSync(folder, { recursive: true, force: true });
         }
       }
     }

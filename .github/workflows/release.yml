@@ -141,7 +141,7 @@ jobs:
           fi
           brew install imagemagick
           yarn site:images
-      # Encoded again only when a picture changed (see scripts/screenshots/animations.mjs).
+      # Replaced only when a video looks different (see scripts/screenshots/animations.mjs).
       # A failure here must not keep the screenshots from being pushed.
       - name: Record the animations
         id: animations
@@ -155,7 +155,7 @@ jobs:
         if: steps.animations.outcome == 'failure'
         shell: bash
         run: |
-          made=(docs/images/animations.json 'docs/images/*.webp' 'site/assets/*.mp4' 'site/assets/*-poster.webp')
+          made=('docs/images/*.webp' 'site/assets/*.mp4' 'site/assets/*-poster.webp')
           git ls-files -z -- "${made[@]}" | xargs -0 git checkout -q --
           git clean -q -f -- "${made[@]}"
           echo "::warning::The animations could not be recorded: the previous ones are kept."

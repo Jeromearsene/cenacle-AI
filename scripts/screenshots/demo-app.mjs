@@ -193,7 +193,7 @@ export async function waitUntil(check, message, timeout = 20_000) {
   }
 }
 
-export async function launch({ serviceUrl, lang, scale, switches = [] }) {
+export async function launch({ serviceUrl, lang, scale }) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cenacle-screenshots-'));
   // On Linux, Chromium's sandbox is refused as root (containers).
   const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
@@ -201,7 +201,6 @@ export async function launch({ serviceUrl, lang, scale, switches = [] }) {
   const app = await electron.launch({
     args: [
       `--force-device-scale-factor=${scale}`,
-      ...switches,
       ROOT,
       `--user-data-dir=${userDataDir}`,
       ...(noSandbox ? ['--no-sandbox'] : []),

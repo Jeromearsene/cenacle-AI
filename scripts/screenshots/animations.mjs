@@ -45,6 +45,17 @@ const DOCS = path.join(ROOT, 'docs/images');
 const SITE = path.join(ROOT, 'site/assets');
 const MANIFEST = path.join(DOCS, 'animations.json');
 const IS_MAC = process.platform === 'darwin';
+/**
+ * Chromium draws with small variations from one run to the next (GPU, partial redraws, image
+ * decoding): invisible, but enough to change a digest. These switches draw the same pixels.
+ */
+const SAME_PIXELS = [
+  '--disable-gpu',
+  '--disable-partial-raster',
+  '--disable-skia-runtime-opts',
+  '--disable-checker-imaging',
+  '--force-color-profile=srgb',
+];
 /** Time between two pictures while the pointer moves. */
 const STEP = 0.05;
 
@@ -538,7 +549,12 @@ function encode(frames, files, folder) {
 // ------------------------------------------------------------------ main
 
 function parseArgs(argv) {
-  const options = { langs: ['en', 'fr'], only: Object.keys(ANIMATIONS), force: false, frames: null };
+  const options = {
+    langs: ['en', 'fr'],
+    only: Object.keys(ANIMATIONS),
+    force: false,
+    frames: null,
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const value = () => {
@@ -593,7 +609,12 @@ async function main() {
           ? path.join(options.frames, key)
           : fs.mkdtempSync(path.join(os.tmpdir(), 'cenacle-animation-'));
         fs.mkdirSync(folder, { recursive: true });
-        const session = await launch({ serviceUrl: service.url, lang, scale: 2 });
+        const session = await launch({
+          serviceUrl: service.url,
+          lang,
+          scale: 2,
+          switches: SAME_PIXELS,
+        });
         try {
           await freezeClock(session);
           const camera = createCamera(session, folder);

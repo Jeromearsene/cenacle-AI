@@ -1,6 +1,7 @@
 import {
   applySearchResult,
   flattenHits,
+  sameIds,
   searchSettled,
   splitBufferedResults,
   startSearchGroups,
@@ -14,6 +15,29 @@ const hit = (title: string) => ({
   snippet: null,
   date: null,
   target: { kind: 'url' as const, url: `https://example.com/${title}` },
+});
+
+test.describe('sameIds', () => {
+  test('true for two distinct arrays with the same ids in the same order', () => {
+    expect(sameIds(['a', 'b'], ['a', 'b'])).toBe(true);
+  });
+
+  test('false when the order differs, even with the same members', () => {
+    expect(sameIds(['a', 'b'], ['b', 'a'])).toBe(false);
+  });
+
+  test('false when the length differs', () => {
+    expect(sameIds(['a'], ['a', 'b'])).toBe(false);
+    expect(sameIds(['a', 'b'], ['a'])).toBe(false);
+  });
+
+  test('false when an id differs', () => {
+    expect(sameIds(['a', 'b'], ['a', 'c'])).toBe(false);
+  });
+
+  test('two empty lists are the same', () => {
+    expect(sameIds([], [])).toBe(true);
+  });
 });
 
 test.describe('startSearchGroups', () => {

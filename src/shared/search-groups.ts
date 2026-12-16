@@ -15,6 +15,16 @@ export interface SearchGroup {
 
 export type SearchGroups = Record<string, SearchGroup>;
 
+/** Same account ids, in the same order — a plain value comparison, not a reference one. Every
+ * state push from main gives the renderer a brand-new `accounts` array (Electron's IPC clones it,
+ * so reference equality never survives the trip) even when the account list itself hasn't changed
+ * at all — a title update, an unread badge, a quota tick, anything that calls `notify()`. Used to
+ * keep SearchPanel.tsx's own `accountIds` reference stable across those, so it only actually
+ * changes identity when the account list really does. */
+export function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i]);
+}
+
 /** The groups right after firing a new search: every account named starts out loading, tagged
  * with the query just submitted for it. */
 export function startSearchGroups(accountIds: readonly string[], query: string): SearchGroups {

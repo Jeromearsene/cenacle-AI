@@ -7,6 +7,7 @@ import {
   type FlatHit,
   flattenHits,
   type SearchGroups,
+  sameIds,
   searchSettled,
   splitBufferedResults,
   startSearchGroups,
@@ -146,7 +147,22 @@ export function SearchPanel({
     void api.setSearchOpen(open);
   }, [open]);
 
-  const accountIds = useMemo(() => state.accounts.map((a) => a.id), [state.accounts]);
+  // Kept at the same reference across renders where the id list itself hasn't actually changed
+  // (see sameIds): `state` is a whole new object on every push from main — even one that has
+  // nothing to do with search, like a title or an unread badge — because Electron's IPC clones it
+  // on the way over, so `state.accounts` never survives that trip by reference. Memoizing on
+  // `state.accounts` alone would still hand out a new `accountIds` array on every one of those,
+  // which would in turn re-identify `fireSearch` (it closes over accountIds) and re-arm the
+  // debounce effect below purely from that background noise — silently queueing the query that's
+  // already running, then firing it all over again the moment it settles, flashing every account's
+  // group back to "loading" for a query that never actually changed. Confirmed live: this is what a
+  // screen recording caught happening mid-search, with the input never changing on screen at all.
+  const accountIdsRef = useRef<string[]>([]);
+  const accountIds = useMemo(() => {
+    const ids = state.accounts.map((a) => a.id);
+    if (!sameIds(accountIdsRef.current, ids)) accountIdsRef.current = ids;
+    return accountIdsRef.current;
+  }, [state.accounts]);
 
   // Replays whatever this generation's own events were buffered while genRef.current was still
   // unknown: matching ones are folded in now, older ones (a stale generation that only resolved

@@ -156,8 +156,18 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          base=$(git rev-parse HEAD)
           git commit -m "chore: update the screenshots"
-          git push origin HEAD:changeset-release/main
+          # A newer run of `version` can reset the branch while the screenshots were being taken;
+          # the push is then refused and the screenshots of that newer run are the ones to keep.
+          if ! git push origin HEAD:changeset-release/main; then
+            current=$(git ls-remote --heads origin changeset-release/main | cut -f1)
+            if [ "$current" != "$base" ]; then
+              echo "::notice::The pull request branch moved while the screenshots were taken: a newer run retakes them."
+              exit 0
+            fi
+            exit 1
+          fi
 
   build:
     name: Installers (${{ matrix.os }})

@@ -21,26 +21,31 @@ jobs:
           node-version: 22
           cache: yarn
       - run: yarn install --immutable
+      - run: rm -f docs/images/animations.json
       - run: brew install ffmpeg webp
-      - run: yarn animations --frames "$RUNNER_TEMP/a"
-      - run: yarn animations --frames "$RUNNER_TEMP/b"
+      - run: |
+          for n in 1 2 3; do
+            yarn animations --frames "$RUNNER_TEMP/run$n"
+          done
       - name: Push the files and the pictures that differ
         shell: bash
         run: |
-          mkdir diag
-          for d in "$RUNNER_TEMP"/a/*; do
-            name=$(basename "$d"); n=0
-            echo "$name: $(ls "$d"/[0-9]*.png | wc -l) / $(ls "$RUNNER_TEMP/b/$name"/[0-9]*.png | wc -l) pictures" | tee -a diag/report.txt
-            for f in "$d"/[0-9]*.png; do
-              i=$(basename "$f")
-              if ! cmp -s "$f" "$RUNNER_TEMP/b/$name/$i"; then
-                echo "$name $i differs" >> diag/report.txt
-                if [ $n -lt 4 ]; then cp "$f" "diag/$name-a-$i"; cp "$RUNNER_TEMP/b/$name/$i" "diag/$name-b-$i"; n=$((n+1)); fi
-              fi
+          rm -rf diag && mkdir diag
+          echo "runs done" > diag/report.txt
+          for r in run2 run3; do
+            for d in "$RUNNER_TEMP"/run1/*; do
+              name=$(basename "$d"); n=0
+              for f in "$d"/[0-9]*.png; do
+                i=$(basename "$f")
+                if ! cmp -s "$f" "$RUNNER_TEMP/$r/$name/$i"; then
+                  echo "$r $name $i differs" >> diag/report.txt
+                  if [ $n -lt 2 ]; then cp "$f" "diag/$r-$name-a-$i"; cp "$RUNNER_TEMP/$r/$name/$i" "diag/$r-$name-b-$i"; n=$((n+1)); fi
+                fi
+              done
             done
           done
           git config user.name "Jérôme"
           git config user.email "Jeromearsene@users.noreply.github.com"
-          git add diag docs/images site/assets
+          git add -A diag docs/images site/assets
           git commit -qm "tmp: recorded on macOS"
           git push -q origin HEAD:tmp/animations-macos

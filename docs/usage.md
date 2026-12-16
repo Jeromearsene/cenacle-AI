@@ -4,6 +4,8 @@
 
 ← [Back to the README](../README.md)
 
+▶ [Watch a tour of the app](https://jeromearsene.github.io/cenacle-AI/#tour) (50 seconds, demo conversations).
+
 ## The basics
 
 - **+ Add account** asks which service, then creates an empty session. Sign in once; it is kept between launches.

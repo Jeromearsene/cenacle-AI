@@ -1,0 +1,61 @@
+name: Retry unacquired jobs
+
+# GitHub's macOS runners are sometimes all busy. After about 15 minutes GitHub gives up on a job:
+# it ends as "cancelled" with the message "The job was not acquired by Runner of type hosted even
+# after multiple attempts". The code is not at fault and running the job again is all there is to
+# do, so this workflow does it, at most twice per run, and only when those jobs are the only thing
+# that went wrong (a failed test, or a run stopped by hand or by a newer push, is left alone).
+# The decision is made by scripts/ci/retry-unacquired.mjs, which has its own tests.
+#
+# Run by hand (Actions > Retry unacquired jobs > Run workflow) with a run id and "dry run" ticked, it
+# only says what it would do.
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Id of the run to look at (the number at the end of its address)
+        required: true
+        type: string
+      dry_run:
+        description: Only say what would be done
+        required: false
+        default: true
+        type: boolean
+
+# Nothing is checked out from the run that triggered this: it only reads the run through the API
+# and runs it again. The code run here is the one of the default branch.
+permissions:
+  actions: write # run the failed jobs again
+  checks: read # the annotations of the jobs
+  contents: read # the newest commit of a branch
+
+jobs:
+  retry:
+    name: Retry
+    # Only runs that ended badly. A cancelled run is looked at too: that is how a job that got no
+    # runner ends, but a run stopped on purpose has no such job and is left alone by the script.
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch'
+      || contains(fromJSON('["failure", "cancelled", "timed_out"]'), github.event.workflow_run.conclusion) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run the failed jobs again if they never got a runner
+        shell: bash
+        run: |
+          args=(--run "$RUN_ID")
+          if [ -n "$RUN_ATTEMPT" ]; then args+=(--attempt "$RUN_ATTEMPT"); fi
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          node scripts/ci/retry-unacquired.mjs "${args[@]}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Passed through the environment, never pasted into the script.
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          DRY_RUN: ${{ inputs.dry_run }}

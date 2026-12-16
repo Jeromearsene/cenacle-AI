@@ -23,9 +23,10 @@ on:
         required: true
         type: string
 
-concurrency:
-  group: release
-  cancel-in-progress: false
+# No lock on the whole workflow: the screenshots job waits for a macOS runner, which can take a
+# quarter of an hour, and every release queued behind it waited too (only the newest waiting run is
+# kept, so the others were dropped, the one that tags a release among them). Each job that needs
+# one at a time has its own lock instead.
 
 permissions:
   contents: write
@@ -35,6 +36,12 @@ jobs:
   version:
     name: Version or tag
     if: github.event_name == 'push'
+    # One at a time: the action resets the branch of the "Version packages" pull request and tags
+    # the release. Of the runs waiting, the newest is kept; it sees every commit before it, so it
+    # does the same work.
+    concurrency:
+      group: release-version
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     outputs:
       published: ${{ steps.changesets.outputs.published }}
@@ -74,31 +81,58 @@ jobs:
     needs: version
     # Only while the "Version packages" pull request is open or updated, not when it is merged.
     if: ${{ needs.version.outputs.hasChangesets == 'true' && needs.version.outputs.published != 'true' }}
+    # Its own lock, apart from the version job's: a macOS runner can take a quarter of an hour to
+    # come, and nothing else must wait for this job. A newer run retakes the screenshots from the
+    # newest branch anyway, so it replaces this one.
+    concurrency:
+      group: release-screenshots
+      cancel-in-progress: true
     # macOS, like the maintainer's machine: the interface is drawn with the same fonts.
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
+      # The pull request can be merged, and its branch deleted, while this job waits for a macOS
+      # runner (it has happened: the checkout then failed and the whole run showed as failed).
+      # There is nothing left to do then; the next "Version packages" pull request retakes them.
+      - name: Check that the pull request branch is still there
+        id: branch
+        shell: bash
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/branches/changeset-release/main" --silent; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The branch of the \"Version packages\" pull request is gone (merged or closed): no screenshots to push."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # The branch of the "Version packages" pull request: it was just pushed by `version`
       # (changesets/action resets it to main plus the version commit on every run).
       - uses: actions/checkout@v7
+        if: steps.branch.outputs.exists == 'true'
         with:
           ref: changeset-release/main
       - name: Enable Corepack (Yarn version comes from package.json)
+        if: steps.branch.outputs.exists == 'true'
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/corepack-bin"
           corepack enable --install-directory "$RUNNER_TEMP/corepack-bin"
           echo "$RUNNER_TEMP/corepack-bin" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v7
+        if: steps.branch.outputs.exists == 'true'
         with:
           node-version: 22
           cache: yarn
       - run: yarn install --immutable
+        if: steps.branch.outputs.exists == 'true'
       - name: Retake the screenshots
+        if: steps.branch.outputs.exists == 'true'
         run: yarn screenshots
       # The WebP copies are only made when a PNG changed: another ImageMagick version would
       # encode the same picture differently and show up as a change.
       - name: Make the website copies
+        if: steps.branch.outputs.exists == 'true'
         shell: bash
         run: |
           if git diff --quiet -- docs/images && [ -z "$(git ls-files --others --exclude-standard docs/images)" ]; then
@@ -108,10 +142,16 @@ jobs:
           brew install imagemagick
           yarn site:images
       - name: Push the new screenshots to the pull request
+        if: steps.branch.outputs.exists == 'true'
         shell: bash
         run: |
           git add docs/images site/assets
           if git diff --cached --quiet; then
+            exit 0
+          fi
+          # Taking the screenshots takes a few minutes: the pull request may have been merged since.
+          if ! git ls-remote --exit-code --heads origin changeset-release/main > /dev/null; then
+            echo "::notice::The branch of the \"Version packages\" pull request is gone (merged or closed): the new screenshots are not pushed."
             exit 0
           fi
           git config user.name "github-actions[bot]"

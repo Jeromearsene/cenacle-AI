@@ -4,7 +4,7 @@ transforming...
 rendering chunks...
 out/main/index.js  250.85 kB
 
-[32m✓ built in 44ms[39m
+[32m✓ built in 59ms[39m
 [36mvite v8.4.2 [32mbuilding ssr environment for production...[36m[39m
 transforming...
 ✓ 3 modules transformed.
@@ -12,7 +12,7 @@ rendering chunks...
 out/preload/index.js     4.90 kB
 out/preload/service.js  10.41 kB
 
-[32m✓ built in 11ms[39m
+[32m✓ built in 13ms[39m
 [36mvite v8.4.2 [32mbuilding client environment for production...[36m[39m
 transforming...
 ✓ 69 modules transformed.
@@ -21,7 +21,7 @@ out/renderer/index.html                   0.54 kB
 out/renderer/assets/index-BlHnoQnw.css   52.93 kB
 out/renderer/assets/index-B_1jLIaw.js   234.75 kB
 
-[32m✓ built in 107ms[39m
+[32m✓ built in 146ms[39m
 docs/images/grid.png … 2560×1600
 docs/images/grid-dark.png … 2560×1600
 docs/images/grid-drag.png … 2560×1600
@@ -30,13 +30,13 @@ docs/images/fr-grid.png … 2560×1600
 docs/images/fr-grid-dark.png … 2560×1600
 docs/images/fr-grid-drag.png … 2560×1600
 docs/images/fr-quota.png … 2560×1600
-fr-grid-dark: 128 kB, 53 kB (1280 px)
+fr-grid-dark: 126 kB, 51 kB (1280 px)
 fr-grid-drag: 38 kB, 16 kB (1280 px)
-fr-grid: 134 kB, 54 kB (1280 px)
-fr-quota: 75 kB, 30 kB (1280 px)
-grid-dark: 114 kB, 47 kB (1280 px)
+fr-grid: 133 kB, 53 kB (1280 px)
+fr-quota: 75 kB, 29 kB (1280 px)
+grid-dark: 113 kB, 46 kB (1280 px)
 grid-drag: 37 kB, 15 kB (1280 px)
-grid: 120 kB, 49 kB (1280 px)
+grid: 119 kB, 47 kB (1280 px)
 quota: 66 kB, 26 kB (1280 px)
 [36mvite v8.4.2 [32mbuilding ssr environment for production...[36m[39m
 transforming...
@@ -44,7 +44,7 @@ transforming...
 rendering chunks...
 out/main/index.js  250.85 kB
 
-[32m✓ built in 45ms[39m
+[32m✓ built in 59ms[39m
 [36mvite v8.4.2 [32mbuilding ssr environment for production...[36m[39m
 transforming...
 ✓ 3 modules transformed.
@@ -52,7 +52,7 @@ rendering chunks...
 out/preload/index.js     4.90 kB
 out/preload/service.js  10.41 kB
 
-[32m✓ built in 10ms[39m
+[32m✓ built in 15ms[39m
 [36mvite v8.4.2 [32mbuilding client environment for production...[36m[39m
 transforming...
 ✓ 69 modules transformed.
@@ -61,7 +61,7 @@ out/renderer/index.html                   0.54 kB
 out/renderer/assets/index-BlHnoQnw.css   52.93 kB
 out/renderer/assets/index-B_1jLIaw.js   234.75 kB
 
-[32m✓ built in 116ms[39m
+[32m✓ built in 148ms[39m
 ../../_temp/again/grid.png … 2560×1600
 ../../_temp/again/grid-dark.png … 2560×1600
 ../../_temp/again/grid-drag.png … 2560×1600
@@ -71,7 +71,7 @@ out/renderer/assets/index-B_1jLIaw.js   234.75 kB
 ../../_temp/again/fr-grid-drag.png … 2560×1600
 ../../_temp/again/fr-quota.png … 2560×1600
 == stills that differ between two runs
-docs/images/fr-grid.png
+docs/images/grid.png
 == animations, pass 1
 [36mvite v8.4.2 [32mbuilding ssr environment for production...[36m[39m
 transforming...
@@ -79,7 +79,7 @@ transforming...
 rendering chunks...
 out/main/index.js  250.85 kB
 
-[32m✓ built in 47ms[39m
+[32m✓ built in 60ms[39m
 [36mvite v8.4.2 [32mbuilding ssr environment for production...[36m[39m
 transforming...
 ✓ 3 modules transformed.
@@ -87,7 +87,7 @@ rendering chunks...
 out/preload/index.js     4.90 kB
 out/preload/service.js  10.41 kB
 
-[32m✓ built in 10ms[39m
+[32m✓ built in 14ms[39m
 [36mvite v8.4.2 [32mbuilding client environment for production...[36m[39m
 transforming...
 ✓ 69 modules transformed.
@@ -96,13 +96,13 @@ out/renderer/index.html                   0.54 kB
 out/renderer/assets/index-BlHnoQnw.css   52.93 kB
 out/renderer/assets/index-B_1jLIaw.js   234.75 kB
 
-[32m✓ built in 123ms[39m
-grid-loop … 11.5 s, grid-loop.webp 218 kB, grid-loop.mp4 357 kB, grid-loop-poster.webp 81 kB
-grid-loop-dark … 11.5 s, grid-loop-dark.webp 220 kB, grid-loop-dark.mp4 365 kB, grid-loop-dark-poster.webp 77 kB
-tour … 49.7 s, tour.mp4 1308 kB, tour-poster.webp 86 kB
-fr-grid-loop … 11.5 s, fr-grid-loop.webp 239 kB, fr-grid-loop.mp4 402 kB, fr-grid-loop-poster.webp 89 kB
-fr-grid-loop-dark … 11.5 s, fr-grid-loop-dark.webp 241 kB, fr-grid-loop-dark.mp4 401 kB, fr-grid-loop-dark-poster.webp 85 kB
-fr-tour … 49.7 s, fr-tour.mp4 1456 kB, fr-tour-poster.webp 95 kB
+[32m✓ built in 154ms[39m
+grid-loop … 11.5 s, grid-loop.webp 211 kB, grid-loop.mp4 352 kB, grid-loop-poster.webp 79 kB
+grid-loop-dark … 11.5 s, grid-loop-dark.webp 214 kB, grid-loop-dark.mp4 355 kB, grid-loop-dark-poster.webp 75 kB
+tour … 49.7 s, tour.mp4 1267 kB, tour-poster.webp 84 kB
+fr-grid-loop … 11.5 s, fr-grid-loop.webp 232 kB, fr-grid-loop.mp4 388 kB, fr-grid-loop-poster.webp 88 kB
+fr-grid-loop-dark … 11.5 s, fr-grid-loop-dark.webp 234 kB, fr-grid-loop-dark.mp4 391 kB, fr-grid-loop-dark-poster.webp 84 kB
+fr-tour … 49.7 s, fr-tour.mp4 1396 kB, fr-tour-poster.webp 94 kB
 == animations, pass 2
 [36mvite v8.4.2 [32mbuilding ssr environment for production...[36m[39m
 transforming...
@@ -110,7 +110,7 @@ transforming...
 rendering chunks...
 out/main/index.js  250.85 kB
 
-[32m✓ built in 45ms[39m
+[32m✓ built in 61ms[39m
 [36mvite v8.4.2 [32mbuilding ssr environment for production...[36m[39m
 transforming...
 ✓ 3 modules transformed.
@@ -118,7 +118,7 @@ rendering chunks...
 out/preload/index.js     4.90 kB
 out/preload/service.js  10.41 kB
 
-[32m✓ built in 10ms[39m
+[32m✓ built in 14ms[39m
 [36mvite v8.4.2 [32mbuilding client environment for production...[36m[39m
 transforming...
 ✓ 69 modules transformed.
@@ -127,7 +127,7 @@ out/renderer/index.html                   0.54 kB
 out/renderer/assets/index-BlHnoQnw.css   52.93 kB
 out/renderer/assets/index-B_1jLIaw.js   234.75 kB
 
-[32m✓ built in 116ms[39m
+[32m✓ built in 152ms[39m
 grid-loop … 11.5 s, unchanged
 grid-loop-dark … 11.5 s, unchanged
 tour … 49.7 s, unchanged
@@ -141,7 +141,7 @@ transforming...
 rendering chunks...
 out/main/index.js  250.85 kB
 
-[32m✓ built in 47ms[39m
+[32m✓ built in 61ms[39m
 [36mvite v8.4.2 [32mbuilding ssr environment for production...[36m[39m
 transforming...
 ✓ 3 modules transformed.
@@ -149,7 +149,7 @@ rendering chunks...
 out/preload/index.js     4.90 kB
 out/preload/service.js  10.41 kB
 
-[32m✓ built in 11ms[39m
+[32m✓ built in 15ms[39m
 [36mvite v8.4.2 [32mbuilding client environment for production...[36m[39m
 transforming...
 ✓ 69 modules transformed.
@@ -158,7 +158,7 @@ out/renderer/index.html                   0.54 kB
 out/renderer/assets/index-BlHnoQnw.css   52.93 kB
 out/renderer/assets/index-B_1jLIaw.js   234.75 kB
 
-[32m✓ built in 117ms[39m
+[32m✓ built in 164ms[39m
 grid-loop … 11.5 s, unchanged
 grid-loop-dark … 11.5 s, unchanged
 tour … 49.7 s, unchanged

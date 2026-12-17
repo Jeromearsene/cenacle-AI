@@ -195,9 +195,10 @@ export async function waitUntil(check, message, timeout = 20_000) {
 
 export async function launch({ serviceUrl, lang, scale }) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cenacle-screenshots-'));
-  // On Linux, Chromium's sandbox is refused as root (containers).
+  // On Linux, Chromium's sandbox is refused as root (containers) and on GitHub runners (Ubuntu
+  // 24.04 restricts user namespaces).
   const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
-  const noSandbox = process.platform === 'linux' && asRoot;
+  const noSandbox = process.platform === 'linux' && (asRoot || Boolean(process.env.CI));
   const app = await electron.launch({
     args: [
       `--force-device-scale-factor=${scale}`,

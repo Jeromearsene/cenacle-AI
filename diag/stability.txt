@@ -1,0 +1,38 @@
+grid run1 vs run2: 33 (8.05664e-06) px differ, box 13x22+0+0
+grid run1 vs run3: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/grid.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+grid run1 vs run4: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/grid.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+grid run1 vs run5: 33 (8.05664e-06) px differ, box 13x22+0+0
+grid run1 vs run6: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/grid.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+grid-dark run1 vs run2: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/grid-dark.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+grid-dark run1 vs run3: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/grid-dark.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+grid-dark run1 vs run4: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/grid-dark.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+grid-dark run1 vs run5: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/grid-dark.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+grid-dark run1 vs run6: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/grid-dark.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+grid-drag run1 vs run2: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/grid-drag.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+grid-drag run1 vs run3: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/grid-drag.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+grid-drag run1 vs run4: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/grid-drag.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+grid-drag run1 vs run5: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/grid-drag.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+grid-drag run1 vs run6: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/grid-drag.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+quota run1 vs run2: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/quota.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+quota run1 vs run3: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/quota.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+quota run1 vs run4: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/quota.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+quota run1 vs run5: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/quota.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1
+quota run1 vs run6: 0 (0) px differ, box convert: geometry does not contain image `/home/runner/work/_temp/s1/quota.png' @ warning/attribute.c/GetImageBoundingBox/554.
+1x1+1+1

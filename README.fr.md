@@ -26,6 +26,11 @@ Un forfait gratuit ici, un compte pro là, un compte perso à côté. Cénacle l
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://jeromearsene.github.io/cenacle-AI/fr/#tour"><img src="site/assets/fr-tour-poster.webp" alt="Voir la visite de Cénacle en 50 secondes (vidéo, sans son)" width="430"></a><br>
+  <a href="https://jeromearsene.github.io/cenacle-AI/fr/#tour">▶ Voir la visite en 50 secondes</a>
+</p>
+
 ## ✨ Fonctionnalités
 
 - **Plusieurs comptes, une fenêtre** : Claude, ChatGPT, Gemini et Perplexity, y compris plusieurs comptes du même service.

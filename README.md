@@ -26,6 +26,11 @@ A free plan here, a work account there, a personal one on the side. Cénacle put
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://jeromearsene.github.io/cenacle-AI/#tour"><img src="site/assets/tour-poster.webp" alt="Watch the 50-second tour of Cénacle (video, no sound)" width="430"></a><br>
+  <a href="https://jeromearsene.github.io/cenacle-AI/#tour">▶ Watch the 50-second tour</a>
+</p>
+
 ## ✨ Features
 
 - **Many accounts, one window**: Claude, ChatGPT, Gemini and Perplexity, including several accounts of the same service.

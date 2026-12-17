@@ -1,0 +1,46 @@
+name: Temporary - captures on Linux
+on:
+  push:
+    branches: [tmp/animations-macos]
+    paths: ['.github/workflows/tmp-animations.yml']
+permissions:
+  contents: write
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SCREEN: -screen 0 2800x1800x24
+    steps:
+      - uses: actions/checkout@v7
+      - shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/corepack-bin"
+          corepack enable --install-directory "$RUNNER_TEMP/corepack-bin"
+          echo "$RUNNER_TEMP/corepack-bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --immutable
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg webp
+      - shell: bash
+        run: |
+          rm -f docs/images/*.png docs/images/*loop*.webp site/assets/*.mp4 site/assets/*loop*poster.webp site/assets/*tour-poster.webp
+          rm -rf diag && mkdir diag
+          xvfb-run --auto-servernum --server-args="$SCREEN" yarn screenshots | tee diag/report.txt
+          yarn site:images | tee -a diag/report.txt
+          xvfb-run --auto-servernum --server-args="$SCREEN" yarn screenshots --out "$RUNNER_TEMP/again" | tee -a diag/report.txt
+          echo "== stills that differ between two runs" >> diag/report.txt
+          for f in docs/images/*.png; do cmp -s "$f" "$RUNNER_TEMP/again/$(basename "$f")" || echo "$f" >> diag/report.txt; done
+          for n in 1 2 3; do
+            echo "== animations, pass $n" >> diag/report.txt
+            xvfb-run --auto-servernum --server-args="$SCREEN" yarn animations | tee -a diag/report.txt
+          done
+      - shell: bash
+        run: |
+          git config user.name "Jérôme"
+          git config user.email "Jeromearsene@users.noreply.github.com"
+          git add -A diag docs/images site/assets
+          git commit -qm "tmp: recorded on Linux"
+          git push -q origin HEAD:tmp/animations-macos

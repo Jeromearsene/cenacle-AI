@@ -1,4 +1,4 @@
-name: Temporary - captures on Linux
+name: Temporary - stills stability
 on:
   push:
     branches: [tmp/animations-macos]
@@ -9,8 +9,6 @@ jobs:
   record:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      SCREEN: -screen 0 2800x1800x24
     steps:
       - uses: actions/checkout@v7
       - shell: bash
@@ -26,26 +24,29 @@ jobs:
       - shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y fonts-inter imagemagick ffmpeg webp
+          sudo apt-get install -y fonts-inter imagemagick
           mkdir -p ~/.config/fontconfig
           cp scripts/screenshots/fonts.conf ~/.config/fontconfig/fonts.conf
       - shell: bash
         run: |
-          rm -f docs/images/*.png docs/images/*loop*.webp site/assets/*.mp4 site/assets/*loop*poster.webp site/assets/*tour-poster.webp
           rm -rf diag && mkdir diag
-          xvfb-run --auto-servernum --server-args="$SCREEN" yarn screenshots | tee diag/report.txt
-          yarn site:images | tee -a diag/report.txt
-          xvfb-run --auto-servernum --server-args="$SCREEN" yarn screenshots --out "$RUNNER_TEMP/again" | tee -a diag/report.txt
-          echo "== stills that differ between two runs" >> diag/report.txt
-          for f in docs/images/*.png; do cmp -s "$f" "$RUNNER_TEMP/again/$(basename "$f")" || echo "$f" >> diag/report.txt; done
-          for n in 1 2 3; do
-            echo "== animations, pass $n" >> diag/report.txt
-            xvfb-run --auto-servernum --server-args="$SCREEN" yarn animations | tee -a diag/report.txt
+          for n in 1 2 3 4 5 6; do
+            xvfb-run --auto-servernum --server-args="-screen 0 2800x1800x24" yarn screenshots --lang en --out "$RUNNER_TEMP/s$n" > /dev/null
+          done
+          for f in grid grid-dark grid-drag quota; do
+            for n in 2 3 4 5 6; do
+              px=$(compare -metric AE "$RUNNER_TEMP/s1/$f.png" "$RUNNER_TEMP/s$n/$f.png" null: 2>&1 || true)
+              box=$(convert "$RUNNER_TEMP/s1/$f.png" "$RUNNER_TEMP/s$n/$f.png" -compose difference -composite -threshold 0 -trim -format '%@' info: 2>&1 || true)
+              echo "$f run1 vs run$n: $px px differ, box $box" >> diag/stability.txt
+              if [ "$px" != "0" ] && [ ! -f "diag/$f-a.png" ]; then
+                cp "$RUNNER_TEMP/s1/$f.png" "diag/$f-a.png"; cp "$RUNNER_TEMP/s$n/$f.png" "diag/$f-b.png"
+              fi
+            done
           done
       - shell: bash
         run: |
           git config user.name "Jérôme"
           git config user.email "Jeromearsene@users.noreply.github.com"
-          git add -A diag docs/images site/assets
-          git commit -qm "tmp: recorded on Linux"
+          git add -A diag
+          git commit -qm "tmp: stills stability"
           git push -q origin HEAD:tmp/animations-macos

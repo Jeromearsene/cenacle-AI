@@ -1,5 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, waitForServices } from './fixtures';
 
 // Same technique as search-orchestration.spec.ts: there is no sidebar button for this (the design
 // is shortcut/menu-only, see SearchPanel.tsx's own comment), so these drive the menu item
@@ -77,6 +77,49 @@ test('typing debounces then searches live, settling on "no results" once nothing
     timeout: 20000,
   });
   await expect(panel.getByText('Claude · Claude 1')).toBeHidden();
+});
+
+test('dims the list and marks it busy while a newer query waits for the one still running', async ({
+  launch,
+  service,
+}) => {
+  // A query typed while one is still in flight is only queued, never fired on top of it (see
+  // SearchPanel's own comment on DEBOUNCE_MS) — so right up until the running one settles, what's
+  // on screen is still that OLDER query's own answer, not "widgetb"'s. A screen recording caught
+  // this looking like an unexplained reset once the running one finally did settle and the queued
+  // query fired for real, flashing the whole list back to loading with nothing on screen (the
+  // input already showed the final text throughout) explaining why. `stale` is the fix: a visible,
+  // inert hint for that whole stretch, not just an instant swap at the end of it.
+  //
+  // Forcing the first query's own account cold (closing its page, the same technique as
+  // search-orchestration.spec.ts's "an account whose page is gone...") is what makes that stretch
+  // long enough to type into reliably: a warm account here settles in well under a second — the
+  // very gap search-panel.spec.ts's other test calls "too brief to assert on reliably" — while a
+  // cold one takes several seconds (a fresh page load, then the longer COLD_FOCUS_SCHEDULE).
+  const { app, sidebar } = await launch();
+  const [wcId] = await waitForServices(app, service.url, 1);
+  await app.evaluate(({ webContents }, id) => webContents.fromId(id)?.close(), wcId);
+
+  const panel = await openSearch(app, sidebar);
+  const listbox = panel.getByRole('listbox');
+  await panel.locator('#global-search-input').fill('widgeta');
+  // Loading, not yet settled: the group header shows up the moment the search is actually fired,
+  // well before the cold reload it is waiting on could possibly have finished.
+  await expect(panel.getByText('Claude · Claude 1')).toBeVisible();
+  await expect(listbox).not.toHaveAttribute('aria-busy', 'true');
+
+  await panel.locator('#global-search-input').fill('widgetb');
+  await expect(listbox).toHaveAttribute('aria-busy', 'true');
+  await expect(listbox).toHaveClass(/opacity-40/);
+  await expect(listbox).toHaveClass(/pointer-events-none/);
+
+  // "widgeta" finally settles (search-unavailable, same as any fixture page with no command
+  // palette of its own), which fires the queued "widgetb" for real and clears the dimming.
+  await expect(listbox).not.toHaveAttribute('aria-busy', 'true', { timeout: 20000 });
+  await expect(listbox).not.toHaveClass(/opacity-40/);
+  await expect(panel.getByText('No results in your spaces for “widgetb”')).toBeVisible({
+    timeout: 20000,
+  });
 });
 
 test('clearing the query back to empty hides the results view again', async ({ launch }) => {

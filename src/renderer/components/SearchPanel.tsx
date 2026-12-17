@@ -133,6 +133,17 @@ export function SearchPanel({
   // never fired on top of it — see DEBOUNCE_MS.
   const genRef = useRef<number | null>(null);
   const pendingRef = useRef<string | null>(null);
+  // Mirrors "pendingRef.current !== null" into actual render state: `groups` can keep showing an
+  // older query's results — found for whatever was typed before the person kept going, not for
+  // what's in the box now (see SearchGroup.query's own comment) — for as long as the account that's
+  // still running takes to answer, with nothing on screen saying so, right up until they're all
+  // silently swapped out for the query that's actually current. `stale` drives a visual hint for
+  // that whole stretch (see `showResults` below), so it stops looking like an unexplained reset.
+  const [stale, setStale] = useState(false);
+  const setPending = useCallback((q: string | null) => {
+    pendingRef.current = q;
+    setStale(q !== null);
+  }, []);
   // 'search:result' can genuinely reach this page before api.search(q)'s own promise does — both
   // are separate IPC messages from main, and nothing guarantees their relative order (main/index.ts's
   // runSearch defers every dispatch past its own return with setImmediate specifically to make that
@@ -195,10 +206,10 @@ export function SearchPanel({
     setGroups({});
     setSelected(0);
     genRef.current = null;
-    pendingRef.current = null;
+    setPending(null);
     bufferedRef.current = [];
     input.current?.focus();
-  }, [open]);
+  }, [open, setPending]);
 
   // Debounced: waits for a pause in typing before actually driving anything (see DEBOUNCE_MS).
   useEffect(() => {
@@ -206,14 +217,14 @@ export function SearchPanel({
     const timer = setTimeout(() => {
       const q = query.trim();
       if (q.length === 0) {
-        pendingRef.current = null;
+        setPending(null);
         return;
       }
       if (genRef.current === null) fireSearch(q);
-      else pendingRef.current = q;
+      else setPending(q);
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [query, open, fireSearch]);
+  }, [query, open, fireSearch, setPending]);
 
   // One account's search settled — fold it in (dropping a stale generation's own late arrival),
   // then, once every account has, run whatever query was queued meanwhile, if any. An event whose
@@ -235,10 +246,10 @@ export function SearchPanel({
     genRef.current = null;
     const next = pendingRef.current;
     if (next !== null) {
-      pendingRef.current = null;
+      setPending(null);
       fireSearch(next);
     }
-  }, [groups, accountIds, fireSearch]);
+  }, [groups, accountIds, fireSearch, setPending]);
 
   const trimmedQuery = query.trim();
   const showResults = trimmedQuery.length > 0;
@@ -327,7 +338,15 @@ export function SearchPanel({
         </div>
 
         {showResults && (
-          <div role="listbox" class="flex-1 overflow-y-auto px-2.5 py-2">
+          <div
+            role="listbox"
+            // `stale`: what's below is what an older keystroke found, kept on screen only because
+            // the account still running hasn't answered yet (see the `stale` state's own comment) —
+            // dimmed and inert so it doesn't read as this query's own answer, right up until it's
+            // replaced the moment that account finally settles.
+            aria-busy={stale || undefined}
+            class={`flex-1 overflow-y-auto px-2.5 py-2 transition-opacity duration-150 ${stale ? 'pointer-events-none opacity-40' : 'opacity-100'}`}
+          >
             {state.accounts.map((acc) => {
               const group = groups[acc.id];
               if (!group) return null;

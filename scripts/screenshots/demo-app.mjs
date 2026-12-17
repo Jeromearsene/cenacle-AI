@@ -239,6 +239,27 @@ export async function launch({ serviceUrl, lang, scale }) {
   };
 }
 
+/** Stops the clock of the app, so that the quota shows the same times at every run. */
+export async function freezeClock({ app, sidebar }) {
+  const at = new Date(2026, 0, 15, 11, 24).getTime();
+  const freeze = (at) => {
+    const Real = Date;
+    globalThis.Date = class extends Real {
+      constructor(...args) {
+        super(...(args.length ? args : [at]));
+      }
+      static now() {
+        return at;
+      }
+    };
+  };
+  await app.evaluate((_electron, { source, at }) => new Function(`return ${source}`)()(at), {
+    source: freeze.toString(),
+    at,
+  });
+  await sidebar.evaluate(freeze, at);
+}
+
 /** The service pages laid over the window, as `{ index, x, y, width, height }`, left to right. */
 export async function visibleViews(app) {
   const views = await app.evaluate(({ BrowserWindow }) => {

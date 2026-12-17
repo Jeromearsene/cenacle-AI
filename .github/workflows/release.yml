@@ -126,6 +126,15 @@ jobs:
           cache: yarn
       - run: yarn install --immutable
         if: steps.branch.outputs.exists == 'true'
+      # The font of the captures (see scripts/screenshots/fonts.conf) and the tools they need.
+      - name: Install the capture tools
+        if: steps.branch.outputs.exists == 'true'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-inter imagemagick ffmpeg webp
+          mkdir -p ~/.config/fontconfig
+          cp scripts/screenshots/fonts.conf ~/.config/fontconfig/fonts.conf
       - name: Retake the screenshots
         if: steps.branch.outputs.exists == 'true'
         # A virtual screen large enough for the window at twice the pixel density.
@@ -140,8 +149,6 @@ jobs:
             echo "The screenshots did not change."
             exit 0
           fi
-          sudo apt-get update
-          sudo apt-get install -y imagemagick
           yarn site:images
       # Replaced only when a video looks different (see scripts/screenshots/animations.mjs).
       # A failure here must not keep the screenshots from being pushed.
@@ -151,8 +158,6 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg webp
           xvfb-run --auto-servernum --server-args="-screen 0 2800x1800x24" yarn animations
       - name: Say that the animations were not recorded
         if: steps.animations.outcome == 'failure'

@@ -26,6 +26,7 @@ import path from 'node:path';
 import {
   addAccount,
   fillViews,
+  freezeClock,
   launch,
   ROOT,
   renameFirst,
@@ -252,27 +253,6 @@ const sendKey = (app, type, keyCode, modifiers = []) =>
   );
 
 // ------------------------------------------------------------------ the demo
-
-/** Stops the clock of the app, so that the quota shows the same times at every run. */
-async function freezeClock({ app, sidebar }) {
-  const at = new Date(2026, 0, 15, 11, 24).getTime();
-  const freeze = (at) => {
-    const Real = Date;
-    globalThis.Date = class extends Real {
-      constructor(...args) {
-        super(...(args.length ? args : [at]));
-      }
-      static now() {
-        return at;
-      }
-    };
-  };
-  await app.evaluate((_electron, { source, at }) => new Function(`return ${source}`)()(at), {
-    source: freeze.toString(),
-    at,
-  });
-  await sidebar.evaluate(freeze, at);
-}
 
 /** Fills the demo page of each account: `order[i]` is the conversation of the i-th account. */
 async function fillAccounts(session, texts, order) {

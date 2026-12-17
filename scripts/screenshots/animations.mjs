@@ -26,6 +26,7 @@ import path from 'node:path';
 import {
   addAccount,
   fillViews,
+  freezeClock,
   launch,
   ROOT,
   renameFirst,
@@ -42,9 +43,36 @@ import {
 
 const DOCS = path.join(ROOT, 'docs/images');
 const SITE = path.join(ROOT, 'site/assets');
-const IS_MAC = process.platform === 'darwin';
 /** Time between two pictures while the pointer moves. */
 const STEP = 0.05;
+
+/**
+ * The pictures are taken on Linux but shown to everyone: every shortcut is written both ways, "⌘"
+ * for macOS first, then "Ctrl" for Windows and Linux. The app only writes the ones of the system it
+ * runs on, so the script rewrites them before each picture. Ctrl+Tab is left
+ * alone: macOS uses the Control key for it too.
+ */
+function writeBothShortcuts() {
+  const shortcuts = /^(Ctrl\+\S+|F11)(\s+(…\s+)?(Ctrl\+\S+|F11))*$/;
+  const toMac = (text) =>
+    text
+      .replace(/Ctrl\+Shift\+/g, '⌘⇧')
+      .replace(/Ctrl\+Alt\+/g, '⌘⌥')
+      .replace(/Ctrl\+/g, '⌘')
+      .replace(/F11/g, '⌘⌃F');
+  // `.name + span`: the shortcut of a tile of the account switcher, which is not a <kbd>.
+  for (const el of document.querySelectorAll('kbd, .name + span')) {
+    // The text node itself: replacing it would detach it from the interface, which updates it.
+    const node = el.firstChild;
+    const text = node?.nodeType === Node.TEXT_NODE ? node.data.trim() : '';
+    if (text === 'Ctrl+Tab' || !shortcuts.test(text)) continue;
+    // Shorter next to an account, where the name needs the room.
+    const account = /^Ctrl\+([1-9])$/.exec(text);
+    node.data = account ? `⌘/Ctrl ${account[1]}` : `${toMac(text)} / ${text}`;
+    // The tiles are narrow: smaller, so that the name of the account is not cut.
+    if (el.tagName === 'SPAN') el.style.fontSize = '9px';
+  }
+}
 
 /** The labels the tour needs on top of those of the screenshots (src/shared/i18n.ts). */
 const LABELS = {
@@ -56,7 +84,6 @@ const LABELS = {
     toHidden: 'Hide the sidebar',
     toFull: 'Show the sidebar',
     newName: 'Research',
-    mac: '⌘',
   },
   fr: {
     single: 'Un seul',
@@ -66,7 +93,6 @@ const LABELS = {
     toHidden: 'Masquer la barre latérale',
     toFull: 'Afficher la barre latérale',
     newName: 'Recherche',
-    mac: '⌘',
   },
 };
 
@@ -94,15 +120,19 @@ function createCamera(session, folder) {
    * the interface page does not contain: lay a picture of each one over the page, in order.
    */
   const refresh = async () => {
-    const shots = await app.evaluate(async ({ BrowserWindow }) => {
+    const shots = await app.evaluate(async ({ BrowserWindow }, source) => {
       const out = [];
       for (const view of BrowserWindow.getAllWindows()[0].contentView.children) {
         if (!view.webContents || !view.getVisible()) continue;
+        // The account switcher is a view of its own, with shortcuts too.
+        await view.webContents.executeJavaScript(
+          `(${source})(); new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))`
+        );
         const image = await view.webContents.capturePage();
         out.push({ bounds: view.getBounds(), url: image.toDataURL() });
       }
       return out;
-    });
+    }, writeBothShortcuts.toString());
     await sidebar.evaluate(async (shots) => {
       for (const el of document.querySelectorAll('[data-demo-view]')) el.remove();
       await Promise.all(
@@ -121,6 +151,7 @@ function createCamera(session, folder) {
 
   /** One picture of what is on screen, shown for `seconds`. */
   const shoot = async (seconds, pressed = false) => {
+    await sidebar.evaluate(writeBothShortcuts);
     await sidebar.evaluate(
       ({ svg, x, y, pressed, keys }) => {
         const layer = (id, css) => {
@@ -142,7 +173,7 @@ function createCamera(session, folder) {
         pointer.firstChild.style.display = pressed ? 'block' : 'none';
         const badge = layer(
           'demo-keys',
-          'left:50%;bottom:150px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:#1f1e1dee;color:#f5f4ee;font:600 22px/1.2 -apple-system,system-ui,sans-serif;white-space:nowrap;box-shadow:0 6px 24px #0004'
+          'left:50%;bottom:150px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:#1f1e1dee;color:#f5f4ee;font:600 22px/1.2 -apple-system,system-ui,sans-serif;white-space:pre;box-shadow:0 6px 24px #0004'
         );
         badge.textContent = keys;
         badge.style.display = keys ? 'block' : 'none';
@@ -222,27 +253,6 @@ const sendKey = (app, type, keyCode, modifiers = []) =>
   );
 
 // ------------------------------------------------------------------ the demo
-
-/** Stops the clock of the app, so that the quota shows the same times at every run. */
-async function freezeClock({ app, sidebar }) {
-  const at = new Date(2026, 0, 15, 11, 24).getTime();
-  const freeze = (at) => {
-    const Real = Date;
-    globalThis.Date = class extends Real {
-      constructor(...args) {
-        super(...(args.length ? args : [at]));
-      }
-      static now() {
-        return at;
-      }
-    };
-  };
-  await app.evaluate((_electron, { source, at }) => new Function(`return ${source}`)()(at), {
-    source: freeze.toString(),
-    at,
-  });
-  await sidebar.evaluate(freeze, at);
-}
 
 /** Fills the demo page of each account: `order[i]` is the conversation of the i-th account. */
 async function fillAccounts(session, texts, order) {
@@ -336,8 +346,11 @@ async function gridLoop(camera, session, texts, labels, { dark }) {
 async function tour(camera, session, texts, labels) {
   const { app, sidebar } = session;
   const accounts = sidebar.locator('.account');
-  const modifier = IS_MAC ? { key: 'Meta', code: 'meta', label: labels.mac } : null;
-  const held = modifier ?? { key: 'Control', code: 'control', label: 'Ctrl' };
+  // The key held to show the numbers: ⌘ on macOS, Ctrl elsewhere.
+  const held =
+    process.platform === 'darwin'
+      ? { key: 'Meta', code: 'meta' }
+      : { key: 'Control', code: 'control' };
 
   await renameFirst(sidebar, texts.names[0]);
   await addAccount(sidebar, texts, 'ChatGPT', texts.names[1]);
@@ -380,7 +393,7 @@ async function tour(camera, session, texts, labels) {
   await camera.settle(1);
 
   // The number of each account, while ⌘ / Ctrl is held.
-  camera.showKeys(held.label);
+  camera.showKeys('⌘ / Ctrl');
   await sendKey(app, 'keyDown', held.key, [held.code]);
   await camera.settle(1.8, 700);
   await sendKey(app, 'keyUp', held.key);
@@ -421,7 +434,7 @@ async function tour(camera, session, texts, labels) {
     [labels.toHidden, 1.5],
     [labels.toFull, 1],
   ]) {
-    camera.showKeys(IS_MAC ? '⌘ ⇧ B' : 'Ctrl + Shift + B');
+    camera.showKeys('⌘ ⇧ B  /  Ctrl + Shift + B');
     await camera.click(sidebar.getByRole('button', { name }).first());
     await camera.settle(seconds, 700);
   }

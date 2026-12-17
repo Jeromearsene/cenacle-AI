@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   fillViews,
+  freezeClock,
   launch,
   ROOT,
   runInView,
@@ -103,7 +104,7 @@ async function captureWindow(session, file) {
 
 // ------------------------------------------------------------------ scenes
 
-/** The time shown by a banner. Fixed, so that running the script twice gives the same images. */
+/** The time shown by a banner. Fixed, like the clock of the app (`freezeClock`). */
 function resetTime() {
   return '14:24';
 }
@@ -194,6 +195,7 @@ async function main() {
         process.stdout.write(`${path.relative(ROOT, file)} … `);
         const session = await launch({ serviceUrl: service.url, lang, scale: options.scale });
         try {
+          await freezeClock(session);
           await SCENES[name](session, texts, file);
         } finally {
           await session.close();

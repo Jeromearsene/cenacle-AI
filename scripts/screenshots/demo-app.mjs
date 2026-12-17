@@ -195,9 +195,10 @@ export async function waitUntil(check, message, timeout = 20_000) {
 
 export async function launch({ serviceUrl, lang, scale }) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cenacle-screenshots-'));
-  // On Linux, Chromium's sandbox is refused as root (containers).
+  // On Linux, Chromium's sandbox is refused as root (containers) and on GitHub runners (Ubuntu
+  // 24.04 restricts user namespaces).
   const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
-  const noSandbox = process.platform === 'linux' && asRoot;
+  const noSandbox = process.platform === 'linux' && (asRoot || Boolean(process.env.CI));
   const app = await electron.launch({
     args: [
       `--force-device-scale-factor=${scale}`,
@@ -236,6 +237,27 @@ export async function launch({ serviceUrl, lang, scale }) {
       fs.rmSync(userDataDir, { recursive: true, force: true });
     },
   };
+}
+
+/** Stops the clock of the app, so that the quota shows the same times at every run. */
+export async function freezeClock({ app, sidebar }) {
+  const at = new Date(2026, 0, 15, 11, 24).getTime();
+  const freeze = (at) => {
+    const Real = Date;
+    globalThis.Date = class extends Real {
+      constructor(...args) {
+        super(...(args.length ? args : [at]));
+      }
+      static now() {
+        return at;
+      }
+    };
+  };
+  await app.evaluate((_electron, { source, at }) => new Function(`return ${source}`)()(at), {
+    source: freeze.toString(),
+    at,
+  });
+  await sidebar.evaluate(freeze, at);
 }
 
 /** The service pages laid over the window, as `{ index, x, y, width, height }`, left to right. */

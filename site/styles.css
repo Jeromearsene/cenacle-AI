@@ -782,8 +782,8 @@ svg {
   background-color: var(--panel);
   background-image: var(--lens);
   background-repeat: no-repeat;
-  background-size: 562% auto;
-  background-position: 0.7% 19%;
+  background-size: 584% auto;
+  background-position: 0 24%;
   box-shadow: 0 16px 40px var(--shadow);
 }
 

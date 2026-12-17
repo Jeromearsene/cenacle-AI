@@ -251,6 +251,19 @@ let searchOpen = false;
 // (the user retyped before the previous query's accounts all answered) carries its own, now
 // stale, generation and is dropped rather than overwriting the current one — see search.ts.
 let searchGeneration = 0;
+// Aborted at the top of every `runSearch` call, then replaced: the previous generation's own
+// per-account work (see search-drive.ts) stops touching its page at its very next checkpoint
+// instead of running out its full schedule for an answer nobody is waiting for any more — this is
+// what makes superseding a search actually cancel it, not just outlive it (see runSearch's own
+// comment).
+let searchAbort: AbortController | null = null;
+// One account's own latest search, so the next one against that same account (the next
+// generation, or a replay) can wait for it to actually finish — closing its dialog, if it opened
+// one — before starting its own, rather than risk two sequences mid-flight on the same page at
+// once (see runSearch's own comment). Keyed per account rather than one shared chain for every
+// account at once, so a slow account never holds up a new search against a different, unrelated
+// one.
+const searchAccountChains = new Map<string, Promise<unknown>>();
 // True while View → Development → Diagnose search (below) is running: a second click while one
 // run is already hiding every account's page and writing the same output file and clipboard would
 // race it, rather than queue behind it.
@@ -1688,9 +1701,24 @@ function waitForLoad(wc: WebContents, ms: number): Promise<void> {
 // its own `gen` is known, rather than dropping it (see splitBufferedResults in
 // shared/search-groups.ts) — this ordering is a nicety, not what actually keeps a group from being
 // stuck on "loading" forever.
+//
+// A search typed over an earlier one still in flight doesn't wait for that earlier one the way it
+// used to (SearchPanel.tsx now fires every debounced query right away — see its own comment): the
+// previous generation is aborted here instead, and each account's own new sequence only waits long
+// enough for that same account's previous one to actually wind down (searchAccountChains), which
+// cancellation now makes quick — a poll loop stuck mid-schedule stops at its very next checkpoint
+// (see search-drive.ts) rather than running out however many seconds its schedule had left. That
+// wait still matters even with a near-instant cancellation: the one `executeJavaScript` read in
+// flight when the abort fires can't itself be interrupted (nothing can cancel one already issued),
+// so without it, this generation's own open keystroke could land on the page a beat before the
+// previous one's own closing Escape does, undoing what this generation had just opened.
 function runSearch(query: string): number {
+  searchAbort?.abort();
   searchGeneration += 1;
   const gen = searchGeneration;
+  const controller = new AbortController();
+  searchAbort = controller;
+
   for (const acc of state.accounts) {
     const send = (result: {
       status: SearchResultEvent['status'];
@@ -1704,11 +1732,22 @@ function runSearch(query: string): number {
       setImmediate(() => send(result));
     };
     const origin = new URL(urlOf(acc)).origin;
+    const previous = searchAccountChains.get(acc.id) ?? Promise.resolve();
     const existingWc = views.get(acc.id)?.webContents;
     if (existingWc && !existingWc.isDestroyed()) {
-      void searchAccount(existingWc, acc.provider, acc.id, origin, query)
-        .then(sendLater)
-        .catch(() => sendLater({ status: 'search-unavailable', hits: [] }));
+      const run = previous
+        .then(() => {
+          // Already superseded again by the time this account's own turn came up (typing kept
+          // going while the previous generation was still winding down): skip it entirely, rather
+          // than open a dialog purely to immediately abort it.
+          if (gen !== searchGeneration) return { status: 'search-unavailable' as const, hits: [] };
+          return searchAccount(existingWc, acc.provider, acc.id, origin, query, {
+            signal: controller.signal,
+          });
+        })
+        .catch(() => ({ status: 'search-unavailable' as const, hits: [] }));
+      searchAccountChains.set(acc.id, run);
+      void run.then(sendLater);
       continue;
     }
     // Not currently placed anywhere — excluded from the grid, or simply not opened this session
@@ -1740,17 +1779,23 @@ function runSearch(query: string): number {
     // its client-side data to be ready, and the two confirmed live to be different things —
     // worth the extra wait precisely because this account would otherwise come back empty on its
     // very first search after a while, for no reason a person retrying the same search would ever
-    // suspect.
-    void waitForLoad(view.webContents, COLD_LOAD_TIMEOUT_MS)
-      .then(() =>
-        searchAccount(view.webContents, acc.provider, acc.id, origin, query, {
+    // suspect. Creating the view itself is never skipped, even for a generation already superseded
+    // by the time it would run — it is harmless preloading (see above), unlike actually driving a
+    // dialog on the page, which is.
+    const run = waitForLoad(view.webContents, COLD_LOAD_TIMEOUT_MS)
+      .then(() => previous)
+      .then(() => {
+        if (gen !== searchGeneration) return { status: 'search-unavailable' as const, hits: [] };
+        return searchAccount(view.webContents, acc.provider, acc.id, origin, query, {
           focusSchedule: COLD_FOCUS_SCHEDULE,
           resultsSchedule: COLD_RESULTS_SCHEDULE,
           timeoutMs: COLD_SEARCH_TIMEOUT_MS,
-        })
-      )
-      .then(sendLater)
-      .catch(() => sendLater({ status: 'search-unavailable', hits: [] }));
+          signal: controller.signal,
+        });
+      })
+      .catch(() => ({ status: 'search-unavailable' as const, hits: [] }));
+    searchAccountChains.set(acc.id, run);
+    void run.then(sendLater);
   }
   return gen;
 }

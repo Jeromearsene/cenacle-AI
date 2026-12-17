@@ -79,46 +79,45 @@ test('typing debounces then searches live, settling on "no results" once nothing
   await expect(panel.getByText('Claude · Claude 1')).toBeHidden();
 });
 
-test('dims the list and marks it busy while a newer query waits for the one still running', async ({
+test('typing a second query cancels the first rather than waiting for it to finish on its own', async ({
   launch,
   service,
 }) => {
-  // A query typed while one is still in flight is only queued, never fired on top of it (see
-  // SearchPanel's own comment on DEBOUNCE_MS) — so right up until the running one settles, what's
-  // on screen is still that OLDER query's own answer, not "widgetb"'s. A screen recording caught
-  // this looking like an unexplained reset once the running one finally did settle and the queued
-  // query fired for real, flashing the whole list back to loading with nothing on screen (the
-  // input already showed the final text throughout) explaining why. `stale` is the fix: a visible,
-  // inert hint for that whole stretch, not just an instant swap at the end of it.
+  // A query typed while one is still in flight is fired right away now, not queued behind it (see
+  // SearchPanel's own comment on DEBOUNCE_MS) — and the one it supersedes is actually cancelled,
+  // not just outlived (see runSearch's own comment in main/index.ts, and DriveOptions.signal in
+  // search-drive.ts): its own per-account sequence stops at its very next checkpoint rather than
+  // running out its full schedule. A screen recording once caught the opposite: the whole list
+  // flashing back to "loading" several seconds after the input had stopped changing — the queued
+  // query firing, at last, long after the person had moved on.
   //
-  // Forcing the first query's own account cold (closing its page, the same technique as
-  // search-orchestration.spec.ts's "an account whose page is gone...") is what makes that stretch
-  // long enough to type into reliably: a warm account here settles in well under a second — the
-  // very gap search-panel.spec.ts's other test calls "too brief to assert on reliably" — while a
-  // cold one takes several seconds (a fresh page load, then the longer COLD_FOCUS_SCHEDULE).
+  // This is the one thing a UI-only indicator (dimming, say) could never prove: "widgetb" is only
+  // allowed to start its own sequence on this account once "widgeta"'s own has actually wound down
+  // (see searchAccountChains in index.ts, which still sequences the two even with cancellation —
+  // see its own comment on why). So "widgetb" settling quickly here is only possible if "widgeta"
+  // was genuinely cut short, not merely ignored: left to run its course, "widgeta" alone would
+  // need its full COLD_FOCUS_SCHEDULE (3200ms, since the fake service page has no command palette
+  // of its own and so never focuses) before "widgetb" could even begin.
+  //
+  // Forcing the account cold (closing its page, the same technique as
+  // search-orchestration.spec.ts's "an account whose page is gone...") is what gives "widgeta" that
+  // long a schedule to be cut short out of in the first place — a warm account's own schedule is
+  // under a second, nowhere near enough room to tell "cancelled" apart from "just finished".
   const { app, sidebar } = await launch();
   const [wcId] = await waitForServices(app, service.url, 1);
   await app.evaluate(({ webContents }, id) => webContents.fromId(id)?.close(), wcId);
 
   const panel = await openSearch(app, sidebar);
-  const listbox = panel.getByRole('listbox');
   await panel.locator('#global-search-input').fill('widgeta');
   // Loading, not yet settled: the group header shows up the moment the search is actually fired,
   // well before the cold reload it is waiting on could possibly have finished.
   await expect(panel.getByText('Claude · Claude 1')).toBeVisible();
-  await expect(listbox).not.toHaveAttribute('aria-busy', 'true');
 
   await panel.locator('#global-search-input').fill('widgetb');
-  await expect(listbox).toHaveAttribute('aria-busy', 'true');
-  await expect(listbox).toHaveClass(/opacity-40/);
-  await expect(listbox).toHaveClass(/pointer-events-none/);
-
-  // "widgeta" finally settles (search-unavailable, same as any fixture page with no command
-  // palette of its own), which fires the queued "widgetb" for real and clears the dimming.
-  await expect(listbox).not.toHaveAttribute('aria-busy', 'true', { timeout: 20000 });
-  await expect(listbox).not.toHaveClass(/opacity-40/);
+  // Well under COLD_FOCUS_SCHEDULE's own 3200ms total — only reachable if "widgeta" was actually
+  // stopped early, not merely waited out.
   await expect(panel.getByText('No results in your spaces for “widgetb”')).toBeVisible({
-    timeout: 20000,
+    timeout: 3000,
   });
 });
 

@@ -16,6 +16,15 @@
 // sidesteps a different problem: a framework-controlled input (React and friends) ignores a
 // script merely setting `.value`, because the browser's native 'input' event it listens for
 // never fires on its own — real input events do.
+//
+// A search superseded by a newer one (the person kept typing) is cancelled, not just outlived:
+// `DriveOptions.signal` (set by runSearch in index.ts) is checked at every checkpoint below — the
+// next poll retry, the moment just after focusing, the moment just after reading the baseline —
+// so a stale generation stops touching the page at the next opportunity rather than running out
+// its full schedule for an answer nobody is waiting for any more. This can only ever stop *future*
+// steps: an `executeJavaScript` call already issued cannot itself be interrupted (see
+// withTimeout's own comment), so the one read in flight when the signal fires is always let
+// finish before the next checkpoint notices.
 
 import type { WebContents } from 'electron';
 import type { SearchHit, SearchStatus } from '../shared/search';
@@ -157,26 +166,51 @@ export const DRIVERS: Record<string, SearchDriver> = {
   },
 };
 
-/** Polls `fn` on `schedule` (milliseconds between tries) until `done` accepts its result, or the
- * schedule runs out — returning the last result either way (a timeout is "whatever we had", not
- * an error: a slow account just contributes its hits a little late, or — if it never settles
- * inside the budget — not at all this time, which reads as "no matches" rather than failing the
- * whole search). A thrown read (the page navigated away, closed, anything) is swallowed the same
- * way: the previous result (or `fallback`) stands. */
+/** Polls `fn` on `schedule` (milliseconds between tries) until `done` accepts its result, the
+ * schedule runs out, or `signal` fires — returning the last result either way (a timeout is
+ * "whatever we had", not an error: a slow account just contributes its hits a little late, or — if
+ * it never settles inside the budget — not at all this time, which reads as "no matches" rather
+ * than failing the whole search; an abort reads the same way, since the caller has already stopped
+ * waiting on this result by the time it fires — see DriveOptions.signal). A thrown read (the page
+ * navigated away, closed, anything) is swallowed the same way: the previous result (or `fallback`)
+ * stands.
+ *
+ * An abort can only cut short whichever *sleep* is in progress (via `raceAbort`) — not a `fn()`
+ * call already issued, which is let finish normally (see the file-level comment) — so the most an
+ * abort saves is the schedule's remaining entries, not the one currently in flight. */
 export async function pollUntil<T>(
   fn: () => Promise<T>,
   done: (value: T) => boolean,
   schedule: number[],
   fallback: T,
-  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+  signal?: AbortSignal
 ): Promise<T> {
+  if (signal?.aborted) return fallback;
   let last = await fn().catch(() => fallback);
   for (const delay of schedule) {
-    if (done(last)) return last;
-    await sleep(delay);
+    if (done(last) || signal?.aborted) return last;
+    await raceAbort(sleep(delay), signal);
+    if (signal?.aborted) return last;
     last = await fn().catch(() => last);
   }
   return last;
+}
+
+/** Resolves the moment `p` settles or `signal` fires, whichever comes first — so an abort mid-wait
+ * cuts that wait short instead of still sitting it out (see pollUntil). A no-op wrapper (just
+ * returns `p`) when there is no signal to race at all. */
+function raceAbort(p: Promise<void>, signal: AbortSignal | undefined): Promise<void> {
+  if (!signal) return p;
+  if (signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const onAbort = () => resolve();
+    signal.addEventListener('abort', onAbort, { once: true });
+    void p.then(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    });
+  });
 }
 
 /** How long to wait, and how many times, for the dialog to focus its input after the open
@@ -264,6 +298,11 @@ export interface DriveOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Overrides ACCOUNT_SEARCH_TIMEOUT_MS — tests only. */
   timeoutMs?: number;
+  /** Set by runSearch (see index.ts) once a newer search has superseded this one: makes this
+   * account's own sequence stop at its next checkpoint instead of running out its full schedule
+   * (see the file-level comment and pollUntil). Not used by openReplay, which nothing ever
+   * supersedes the way a fresh keystroke supersedes a running search. */
+  signal?: AbortSignal;
 }
 
 type DriveWebContents = Pick<WebContents, 'executeJavaScript' | 'sendInputEvent'>;
@@ -289,7 +328,11 @@ async function openAndType(
   options: DriveOptions,
   driver: SearchDriver
 ): Promise<{ focused: boolean; baseline: unknown[] }> {
-  const { platform = process.platform, focusSchedule = FOCUS_SCHEDULE, sleep } = options;
+  const { platform = process.platform, focusSchedule = FOCUS_SCHEDULE, sleep, signal } = options;
+  // Superseded before ever touching the page (the common case when two searches are fired close
+  // together — see runSearch's own chaining in index.ts): nothing was opened, so there is nothing
+  // to close either.
+  if (signal?.aborted) return { focused: false, baseline: [] };
   for (const ev of openKeyEvents(provider, platform)) wc.sendInputEvent(ev);
 
   const focus = await pollUntil(
@@ -297,14 +340,27 @@ async function openAndType(
     (f) => f.focused,
     focusSchedule,
     { focused: false, tag: null },
-    sleep
+    sleep,
+    signal
   );
   if (!focus.focused) return { focused: false, baseline: [] };
+  if (signal?.aborted) {
+    // Focused, but superseded before typing anything into it: leave the page the same "as if
+    // nothing happened" way a failed focus already does, rather than leaving its dialog open for
+    // whatever opens next on this same page.
+    for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
+    return { focused: false, baseline: [] };
+  }
 
   const baseline = await wc
     .executeJavaScript(driver.extractScript())
     .then((raw) => driver.parseOutcome(raw))
     .catch(() => [] as unknown[]);
+
+  if (signal?.aborted) {
+    for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);
+    return { focused: false, baseline: [] };
+  }
 
   for (const ev of typeKeyEvents(query)) wc.sendInputEvent(ev);
   return { focused: true, baseline };
@@ -322,13 +378,16 @@ async function searchAccountInner(
   options: DriveOptions,
   driver: SearchDriver
 ): Promise<DriveResult> {
-  const { resultsSchedule = RESULTS_SCHEDULE, sleep } = options;
+  const { resultsSchedule = RESULTS_SCHEDULE, sleep, signal } = options;
   const { focused, baseline } = await openAndType(wc, provider, query, options, driver);
   if (!focused) return { status: 'search-unavailable', hits: [] };
   // See openAndType: a read that just repeats this same (possibly non-empty) resting list back
   // is the dialog not having reacted yet, not an answer.
   const baselineHits = JSON.stringify(driver.toHits(accountId, origin, baseline));
 
+  // A signal that fires partway through this poll (see pollUntil) just means the schedule stops
+  // early, the same as one that genuinely ran out — whatever hits had been read by then are still
+  // returned below, same as any other early stop.
   const hits = await pollUntil(
     () =>
       wc
@@ -337,7 +396,8 @@ async function searchAccountInner(
     (h) => h.length > 0 && JSON.stringify(h) !== baselineHits,
     resultsSchedule,
     [] as SearchHit[],
-    sleep
+    sleep,
+    signal
   );
 
   for (const ev of closeKeyEvents()) wc.sendInputEvent(ev);

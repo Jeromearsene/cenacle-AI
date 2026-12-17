@@ -148,6 +148,67 @@ test.describe('pollUntil', () => {
     );
     expect(result).toBe('fallback');
   });
+
+  test('a signal already aborted before the call starts returns the fallback without even trying once', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    let calls = 0;
+    const result = await pollUntil(
+      async () => {
+        calls += 1;
+        return 'ready';
+      },
+      (v) => v === 'ready',
+      [1000, 1000],
+      'fallback',
+      noSleep,
+      controller.signal
+    );
+    expect(result).toBe('fallback');
+    expect(calls).toBe(0);
+  });
+
+  test('stops retrying the moment the signal fires, without waiting out the rest of the schedule', async () => {
+    const controller = new AbortController();
+    let calls = 0;
+    const result = await pollUntil(
+      async () => {
+        calls += 1;
+        // Fires partway through the schedule — at this point a caller has decided this result is
+        // no longer wanted (see DriveOptions.signal and runSearch's own comment in index.ts), so
+        // the remaining three scheduled retries below must never happen.
+        if (calls === 2) controller.abort();
+        return 'loading';
+      },
+      () => false,
+      [1000, 1000, 1000, 1000],
+      'fallback',
+      noSleep,
+      controller.signal
+    );
+    expect(result).toBe('loading');
+    expect(calls).toBe(2);
+  });
+
+  test('an abort mid-sleep cuts that sleep short instead of still waiting it out', async () => {
+    // A real (not stubbed) sleep this time: the point is that raceAbort actually races the clock,
+    // not merely that pollUntil remembers to check `signal.aborted` between reads (the previous
+    // test already covers that with an instant, stubbed sleep).
+    const controller = new AbortController();
+    const start = Date.now();
+    const resultPromise = pollUntil(
+      async () => 'loading',
+      () => false,
+      [5000],
+      'fallback',
+      (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      controller.signal
+    );
+    setTimeout(() => controller.abort(), 20);
+    const result = await resultPromise;
+    expect(result).toBe('loading');
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
 });
 
 /** A fake WebContents: scripted executeJavaScript answers (by call index, shared across every
@@ -428,6 +489,104 @@ test.describe('searchAccount', () => {
       { focusSchedule: [1], resultsSchedule: [1, 1], sleep: noSleep, timeoutMs: 20 }
     );
     expect(result).toEqual({ status: 'search-unavailable', hits: [] });
+  });
+
+  test('a signal already aborted before the call starts sends nothing at all', async () => {
+    // The common case when two searches are fired close together (see runSearch's own chaining in
+    // index.ts): this account's own turn comes up only after it is already superseded again.
+    const { wc, events } = fakeWebContents([]);
+    const controller = new AbortController();
+    controller.abort();
+    const result = await searchAccount(wc, 'claude', 'acc1', 'https://claude.ai', 'widget', {
+      focusSchedule: [1, 1],
+      sleep: noSleep,
+      signal: controller.signal,
+    });
+    expect(result).toEqual({ status: 'search-unavailable', hits: [] });
+    expect(events).toEqual([]);
+  });
+
+  test('a signal that fires right after focusing still closes the dialog, having never typed into it', async () => {
+    const events: unknown[] = [];
+    const controller = new AbortController();
+    let call = 0;
+    const wc = {
+      executeJavaScript: async () => {
+        const i = call++;
+        if (i === 0) {
+          // Superseded the instant the page reports itself focused — before the baseline read,
+          // let alone typing anything.
+          controller.abort();
+          return { focused: true, tag: 'INPUT' };
+        }
+        return { items: [] };
+      },
+      sendInputEvent: (ev: unknown) => events.push(ev),
+    };
+    const result = await searchAccount(wc, 'claude', 'acc1', 'https://claude.ai', 'widget', {
+      focusSchedule: [1],
+      sleep: noSleep,
+      signal: controller.signal,
+    });
+    expect(result).toEqual({ status: 'search-unavailable', hits: [] });
+    // Opened, then closed again — leaving the page as if nothing had happened, same as a focus
+    // that never succeeds at all — but never typed into.
+    expect(events).toEqual([...openKeyEvents('claude', process.platform), ...closeKeyEvents()]);
+  });
+
+  test('a signal that fires right after the baseline read still closes the dialog, having never typed into it', async () => {
+    const events: unknown[] = [];
+    const controller = new AbortController();
+    let call = 0;
+    const wc = {
+      executeJavaScript: async () => {
+        const i = call++;
+        if (i === 0) return { focused: true, tag: 'INPUT' }; // focus
+        if (i === 1) {
+          controller.abort(); // right after the baseline read comes back, before typing
+          return { items: [] };
+        }
+        return { items: [] };
+      },
+      sendInputEvent: (ev: unknown) => events.push(ev),
+    };
+    const result = await searchAccount(wc, 'claude', 'acc1', 'https://claude.ai', 'widget', {
+      focusSchedule: [1],
+      sleep: noSleep,
+      signal: controller.signal,
+    });
+    expect(result).toEqual({ status: 'search-unavailable', hits: [] });
+    expect(events).toEqual([...openKeyEvents('claude', process.platform), ...closeKeyEvents()]);
+  });
+
+  test('a signal that fires mid-results-poll stops the remaining retries early, same as a schedule running out', async () => {
+    const empty = { items: [] };
+    const controller = new AbortController();
+    let call = 0;
+    const wc = {
+      executeJavaScript: async () => {
+        const i = call++;
+        if (i === 0) return { focused: true, tag: 'INPUT' }; // focus
+        if (i === 1) return empty; // baseline
+        if (i === 2) {
+          // This one read still completes normally — only the *next* one must never happen.
+          controller.abort();
+          return empty;
+        }
+        throw new Error('should not be reached — the abort should have stopped further polling');
+      },
+      sendInputEvent: () => {},
+    };
+    const result = await searchAccount(wc, 'claude', 'acc1', 'https://claude.ai', 'widget', {
+      focusSchedule: [1],
+      resultsSchedule: [1, 1, 1],
+      sleep: noSleep,
+      signal: controller.signal,
+    });
+    // Typed before the abort fired, so still reported 'ok' — the same "whatever we had" outcome a
+    // schedule running out on its own gives (see pollUntil's own comment), just reached early.
+    expect(result).toEqual({ status: 'ok', hits: [] });
+    expect(call).toBe(3);
   });
 });
 

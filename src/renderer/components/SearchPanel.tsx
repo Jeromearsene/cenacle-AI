@@ -22,10 +22,16 @@ import { SearchIcon } from './icons';
 import { ProviderLogo } from './ProviderLogo';
 
 // Typing drives every account's own, live search (see search-drive.ts): each keystroke would mean
-// reopening and retyping into four or more real pages, so this waits for a pause before firing —
-// and, if one is still running when the pause ends again, queues just the latest query rather
-// than starting a second one on top of it (see the gen/pending refs below): overlapping the same
-// account's own dialog with two open/type/close sequences at once is asking for trouble.
+// reopening and retyping into four or more real pages, so this waits for a pause before firing.
+// A query still running when the pause ends again is superseded, not waited on: main cancels it
+// (see runSearch and searchAccountChains in index.ts, and DriveOptions.signal in search-drive.ts),
+// so the account it was still mid-search on stops touching that page at its very next checkpoint
+// rather than running out its full schedule — this used to be the renderer's own job instead
+// (queuing the latest query and waiting for every account to settle before firing it), which is
+// what let a superseded query's own results sit on screen, unexplained, for however long the
+// slowest account's full schedule took to run out. Confirmed live: a screen recording caught a
+// query's own results flashing back to "loading" several seconds after the input had stopped
+// changing — the queued query firing, at last, long after the person had moved on.
 const DEBOUNCE_MS = 300;
 
 function Segments({ segments }: { segments: TextSegment[] }) {
@@ -128,22 +134,10 @@ export function SearchPanel({
   const [query, setQuery] = useState('');
   const [groups, setGroups] = useState<SearchGroups>({});
   const [selected, setSelected] = useState(0);
-  // The generation currently in flight (see shared/search.ts's SearchResultEvent), or null once
-  // it has fully settled. A query typed while one is still running is only queued (`pendingRef`),
-  // never fired on top of it — see DEBOUNCE_MS.
+  // The generation currently in flight (see shared/search.ts's SearchResultEvent). Every debounced
+  // query fires immediately now (see DEBOUNCE_MS), so this just tags incoming 'search:result'
+  // events as current or stale — it no longer gates whether a query is allowed to fire at all.
   const genRef = useRef<number | null>(null);
-  const pendingRef = useRef<string | null>(null);
-  // Mirrors "pendingRef.current !== null" into actual render state: `groups` can keep showing an
-  // older query's results — found for whatever was typed before the person kept going, not for
-  // what's in the box now (see SearchGroup.query's own comment) — for as long as the account that's
-  // still running takes to answer, with nothing on screen saying so, right up until they're all
-  // silently swapped out for the query that's actually current. `stale` drives a visual hint for
-  // that whole stretch (see `showResults` below), so it stops looking like an unexplained reset.
-  const [stale, setStale] = useState(false);
-  const setPending = useCallback((q: string | null) => {
-    pendingRef.current = q;
-    setStale(q !== null);
-  }, []);
   // 'search:result' can genuinely reach this page before api.search(q)'s own promise does — both
   // are separate IPC messages from main, and nothing guarantees their relative order (main/index.ts's
   // runSearch defers every dispatch past its own return with setImmediate specifically to make that
@@ -206,29 +200,26 @@ export function SearchPanel({
     setGroups({});
     setSelected(0);
     genRef.current = null;
-    setPending(null);
     bufferedRef.current = [];
     input.current?.focus();
-  }, [open, setPending]);
+  }, [open]);
 
   // Debounced: waits for a pause in typing before actually driving anything (see DEBOUNCE_MS).
+  // Fires every time, even over a query still running — that one is superseded, not waited on
+  // (see DEBOUNCE_MS's own comment and runSearch in main/index.ts).
   useEffect(() => {
     if (!open) return;
     const timer = setTimeout(() => {
       const q = query.trim();
-      if (q.length === 0) {
-        setPending(null);
-        return;
-      }
-      if (genRef.current === null) fireSearch(q);
-      else setPending(q);
+      if (q.length > 0) fireSearch(q);
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [query, open, fireSearch, setPending]);
+  }, [query, open, fireSearch]);
 
-  // One account's search settled — fold it in (dropping a stale generation's own late arrival),
-  // then, once every account has, run whatever query was queued meanwhile, if any. An event whose
-  // generation isn't known yet (see bufferedRef above) is held rather than dropped.
+  // A stale generation's own late arrival is dropped (main also stops sending them past its own
+  // supersede guard — see runSearch — but this is a second, independent check on the renderer's
+  // side too). An event whose generation isn't known yet (see bufferedRef above) is held rather
+  // than dropped.
   useEffect(
     () =>
       api.onSearchResult((event) => {
@@ -241,15 +232,6 @@ export function SearchPanel({
       }),
     []
   );
-  useEffect(() => {
-    if (genRef.current === null || !searchSettled(groups, accountIds)) return;
-    genRef.current = null;
-    const next = pendingRef.current;
-    if (next !== null) {
-      setPending(null);
-      fireSearch(next);
-    }
-  }, [groups, accountIds, fireSearch, setPending]);
 
   const trimmedQuery = query.trim();
   const showResults = trimmedQuery.length > 0;
@@ -338,15 +320,7 @@ export function SearchPanel({
         </div>
 
         {showResults && (
-          <div
-            role="listbox"
-            // `stale`: what's below is what an older keystroke found, kept on screen only because
-            // the account still running hasn't answered yet (see the `stale` state's own comment) —
-            // dimmed and inert so it doesn't read as this query's own answer, right up until it's
-            // replaced the moment that account finally settles.
-            aria-busy={stale || undefined}
-            class={`flex-1 overflow-y-auto px-2.5 py-2 transition-opacity duration-150 ${stale ? 'pointer-events-none opacity-40' : 'opacity-100'}`}
-          >
+          <div role="listbox" class="flex-1 overflow-y-auto px-2.5 py-2">
             {state.accounts.map((acc) => {
               const group = groups[acc.id];
               if (!group) return null;

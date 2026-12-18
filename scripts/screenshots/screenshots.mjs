@@ -7,6 +7,9 @@
 //   yarn screenshots --scale 1            another pixel density (2 by default: sharp on any screen)
 //   yarn screenshots --out some/folder    another destination (docs/images by default)
 //
+// A file is only replaced by a picture that really differs from it: two runs never give exactly
+// the same pixels (see `NOISE`), and a release should not commit that.
+//
 // The app runs against a fake local "service" that shows demo conversations (no account, no
 // network, no personal data), with its own temporary data folder. Nothing of the real settings of
 // the machine is read or changed.
@@ -102,6 +105,37 @@ async function captureWindow(session, file) {
   });
 }
 
+/**
+ * The largest difference a color channel of a pixel may have between two pictures of the same
+ * interface (0 to 255). Measured on Linux runners: 23, in the antialiasing of one icon of the
+ * header, from one run to the next. A changed word, icon or color goes far beyond.
+ */
+const NOISE = 48;
+
+/**
+ * Whether two PNG files show the same interface, give or take the noise above. Compared in the
+ * main process of the app, which can decode PNG files (the script itself has no image library).
+ */
+function looksSame({ app }, before, after) {
+  return app.evaluate(
+    ({ nativeImage }, [a, b, noise]) => {
+      const first = nativeImage.createFromPath(a);
+      const second = nativeImage.createFromPath(b);
+      const size = first.getSize();
+      if (size.width !== second.getSize().width || size.height !== second.getSize().height) {
+        return false;
+      }
+      const x = first.toBitmap();
+      const y = second.toBitmap();
+      for (let i = 0; i < x.length; i++) {
+        if (Math.abs(x[i] - y[i]) > noise) return false;
+      }
+      return true;
+    },
+    [before, after, NOISE]
+  );
+}
+
 // ------------------------------------------------------------------ scenes
 
 /** The time shown by a banner. Fixed, like the clock of the app (`freezeClock`). */
@@ -194,14 +228,27 @@ async function main() {
         const file = path.join(options.out, `${texts.prefix}${name}.png`);
         process.stdout.write(`${path.relative(ROOT, file)} … `);
         const session = await launch({ serviceUrl: service.url, lang, scale: options.scale });
+        // Taken beside the current file, which is only replaced by a picture that really differs.
+        const taken = file.replace(/\.png$/, '.new.png');
+        let unchanged = false;
         try {
           await freezeClock(session);
-          await SCENES[name](session, texts, file);
+          await SCENES[name](session, texts, taken);
+          unchanged = fs.existsSync(file) && (await looksSame(session, file, taken));
+        } catch (error) {
+          fs.rmSync(taken, { force: true });
+          throw error;
         } finally {
           await session.close();
         }
-        const { width, height } = pngSize(file);
-        console.log(`${width}×${height}`);
+        if (unchanged) {
+          fs.rmSync(taken);
+          console.log('unchanged');
+        } else {
+          fs.renameSync(taken, file);
+          const { width, height } = pngSize(file);
+          console.log(`${width}×${height}`);
+        }
       }
     }
   } finally {

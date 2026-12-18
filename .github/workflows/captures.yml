@@ -1,0 +1,73 @@
+name: Captures
+
+# The screenshots and animations of the README and the website are only taken by the release
+# workflow, where a failure is a warning: the previous files are kept and nobody looks. This runs
+# the scripts on the pull requests that can break them, with the smallest scene of each, so that
+# a broken script is seen when it is written.
+on:
+  pull_request:
+    paths:
+      - "scripts/screenshots/**"
+      - "src/**"
+      - "package.json"
+      - "yarn.lock"
+      - ".github/workflows/captures.yml"
+
+concurrency:
+  group: captures-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Keep in sync with the `volta.node` key of package.json.
+  NODE_VERSION: "22"
+
+jobs:
+  captures:
+    name: Screenshot and animation scripts
+    # Same condition as the end-to-end tests: the "Version packages" pull request only holds the
+    # version bump, the changelog and the pictures.
+    if: github.head_ref != 'changeset-release/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Enable Corepack (Yarn version comes from package.json)
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/corepack-bin"
+          corepack enable --install-directory "$RUNNER_TEMP/corepack-bin"
+          echo "$RUNNER_TEMP/corepack-bin" >> "$GITHUB_PATH"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: yarn
+
+      - name: Cache the Electron binary
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      # The same tools as the release workflow (see scripts/screenshots/fonts.conf).
+      - name: Install the capture tools
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-inter ffmpeg webp
+          mkdir -p ~/.config/fontconfig
+          cp scripts/screenshots/fonts.conf ~/.config/fontconfig/fonts.conf
+
+      # Written outside the repository: nothing here is kept.
+      - name: Take a screenshot
+        run: xvfb-run --auto-servernum --server-args="-screen 0 2800x1800x24" yarn screenshots --only grid --lang en --out "$RUNNER_TEMP/screenshots"
+
+      - name: Record an animation
+        run: xvfb-run --auto-servernum --server-args="-screen 0 2800x1800x24" yarn animations --only grid-loop --lang en --force --frames "$RUNNER_TEMP/frames"

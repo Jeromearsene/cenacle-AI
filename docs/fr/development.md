@@ -1,7 +1,7 @@
 # Développement
 
 [![CI](https://github.com/Jeromearsene/cenacle-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/Jeromearsene/cenacle-AI/actions/workflows/ci.yml)
-![Electron 45](https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white)
+![Electron](https://img.shields.io/github/package-json/dependency-version/Jeromearsene/cenacle-AI/dev/electron?label=Electron&logo=electron&logoColor=white&color=47848F)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Preact](https://img.shields.io/badge/Preact-673AB8?logo=preact&logoColor=white)
 ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
@@ -30,13 +30,13 @@ Lancée depuis les sources, l'app affiche une autre icône (la marque avec une p
 - Sans Volta : `corepack enable` suffit, le champ `packageManager` indique la version de Yarn.
 - Volta ne documente clairement que Yarn 1.x et 3 et plus. Si Volta n'arrive pas à récupérer Yarn 4, supprime la ligne `"yarn"` de la clé `volta` et passe par Corepack.
 
-**Délai de sécurité de Yarn** : par défaut, Yarn 4 refuse les versions publiées depuis moins de 24 h (`npmMinimalAgeGate`). Electron est indiqué en `^45.3.3` ; `yarn up electron` le met à jour quand la dernière version est assez ancienne.
+**Délai de sécurité de Yarn** : par défaut, Yarn 4 refuse les versions publiées depuis moins de 24 h (`npmMinimalAgeGate`) ; `yarn up <paquet>` met à jour une dépendance quand sa dernière version est assez ancienne.
 
 Le binaire d'Electron (environ 100 Mo) est téléchargé par `yarn install` (script `postinstall`). Si le téléchargement a échoué ou n'a pas eu lieu, `node node_modules/electron/install.js` le relance ; sans lui, `yarn dev` et `yarn start` s'arrêtent avec « Electron uninstall ».
 
 ## Outils, tests et versions
 
-Pile : Electron, TypeScript (strict), [electron-vite](https://electron-vite.org), Preact, Tailwind CSS 4, [Biome](https://biomejs.dev) (lint et formatage), Playwright. L'interface (barre latérale) pèse une trentaine de Ko de JavaScript ; les pages des services sont de vraies pages web, sans code de notre part.
+Pile : Electron, TypeScript (strict), [electron-vite](https://electron-vite.org), Preact, Tailwind CSS 4, [Biome](https://biomejs.dev) (lint et formatage), Playwright. Les pages des services sont de vraies pages web, sans code de notre part.
 
 ```bash
 yarn dist        # construit les installateurs du système courant dans release/
@@ -53,9 +53,9 @@ yarn site:images  # copies WebP plus légères de ces captures pour le site (dem
 yarn site:dev     # construit le site et le sert sur http://localhost:8080/cenacle-AI/
 ```
 
-Les tests lancent l'app Electron avec Playwright, contre un faux service local (variable `MULTI_TEST_URL`, ignorée dans une app empaquetée) : aucun accès réseau ni compte réel. Ils vérifient l'ajout et le renommage d'un compte, la grille (glisser-déposer, retrait, redimensionnement), l'isolation des cookies et du stockage entre comptes, l'identifiant de navigateur de chaque service, la persistance après redémarrage et le menu du clic droit. Sous Linux sans écran : `xvfb-run -a yarn test:e2e` (les tests ajoutent `--no-sandbox` tout seuls quand ils tournent en root ou en CI). Sous Linux, si Electron s'arrête au démarrage avec une erreur « SUID sandbox helper » (fréquent sur Ubuntu récent), lance `yarn dev --no-sandbox`.
+Les tests lancent l'app Electron avec Playwright, contre un faux service local (variable `MULTI_TEST_URL`, ignorée dans une app empaquetée) : aucun accès réseau ni compte réel. Ils ne sont pas exhaustifs, mais couvrent entre autres l'ajout et le renommage d'un compte, la grille (glisser-déposer, retrait, redimensionnement), les trois modes de la barre latérale et son redimensionnement, l'isolation des cookies et du stockage entre comptes, l'identifiant de navigateur de chaque service, le sélecteur de comptes et ses raccourcis, les limites d'utilisation, la relance automatique et les messages programmés, le réveil du Mac, les notifications, le journal de diagnostic, les paramètres, l'i18n, les permissions et le menu du clic droit. Sous Linux sans écran : `xvfb-run -a yarn test:e2e` (les tests ajoutent `--no-sandbox` tout seuls quand ils tournent en root ou en CI). Sous Linux, si Electron s'arrête au démarrage avec une erreur « SUID sandbox helper » (fréquent sur Ubuntu récent), lance `yarn dev --no-sandbox`.
 
-**Intégration continue** (`.github/workflows/ci.yml`) : à chaque envoi sur `main` et à chaque pull request, lint et format, vérification des types et build sous Linux, et tests de bout en bout sous macOS, Linux et Windows en même temps, la suite de chaque système étant répartie sur deux machines (`yarn test:e2e --shard=1/2` lance la première moitié en local). Dependabot propose chaque semaine les mises à jour des dépendances. Un second workflow (`.github/workflows/cask.yml`) tourne quand le cask Homebrew change : sur des machines Apple Silicon et Intel, il ajoute le dépôt comme tap, lance `brew style` et `brew audit`, installe l'app, vérifie sa version, son architecture, sa signature et l'attribut de quarantaine, la lance, puis la désinstalle avec `--zap`.
+**Intégration continue** (`.github/workflows/ci.yml`) : à chaque envoi sur `main` et à chaque pull request, lint et format, vérification des types et build sous Linux, et tests de bout en bout sous macOS, Linux et Windows en même temps, la suite de chaque système répartie sur plusieurs machines (voir la matrice dans `.github/workflows/ci.yml` ; `yarn test:e2e --shard=1/2` lance la première moitié en local). Une pull request qui ne touche que `docs/**`, `site/**`, `.changeset/**`, `**.md`, `LICENSE` ou `NOTICE` saute la CI, et la branche « Version packages » (`changeset-release/main`) n'est pas retestée à chaque envoi. Dependabot propose chaque semaine les mises à jour des dépendances. Un second workflow (`.github/workflows/cask.yml`) tourne quand le cask Homebrew change : sur des machines Apple Silicon et Intel, il ajoute le dépôt comme tap, lance `brew style` et `brew audit`, installe l'app, vérifie sa version, son architecture, sa signature et l'attribut de quarantaine, la lance, puis la désinstalle avec `--zap`.
 
 **Versions et changelog** passent par [Changesets](https://github.com/changesets/changesets). Un changement visible par les utilisateurs s'accompagne d'un changeset (`yarn changeset`, une ligne qui le décrit). Une fois fusionné sur `main`, un robot tient à jour une pull request « Version packages » ; la fusionner augmente la version, met à jour `CHANGELOG.md`, crée le tag et construit les installateurs pour les trois systèmes (`.github/workflows/release.yml`). L'app cherche une mise à jour au démarrage quand elle est installée (`src/main/updater.ts`).
 
@@ -70,29 +70,68 @@ Les tests lancent l'app Electron avec Playwright, contre un faux service local (
 **Site vitrine** (`site/`, publié sur GitHub Pages) : `site/index.html` est le gabarit, en anglais, et `site/i18n.js` contient les textes dans les deux langues. `yarn site:build` (ou `yarn site:dev` pour aussi le servir) écrit `_site/` avec une page statique complète par langue, `/` et `/fr/`, chacune avec son titre, sa description, son canonique et ses liens `hreflang`, son image de partage et ses données structurées, plus `sitemap.xml` ; le workflow GitHub Pages lance le même build. La page ne charge ni police ni dépendance : `main.js` ajoute seulement la détection du système, les chiffres GitHub (version, étoiles), le carrousel et le thème. Après avoir repris les captures, lancer `yarn site:images` (copies WebP dans `site/assets/`, taille réelle et 1280 px, demande ImageMagick) et, si le hero a changé, `yarn site:og` (les cartes de partage 1200 × 630 ; demande `npx playwright install chromium` une fois).
 
 ```
-src/main/index.ts                 processus principal : fenêtre, une vue par compte, mise en page, menu
-src/main/providers.ts             services pris en charge (URL, identifiant de navigateur, domaines de connexion)
+src/main/index.ts                  processus principal : fenêtre, une vue par compte, mise en page, menu
+src/main/providers.ts              services pris en charge (URL, identifiant de navigateur, domaines de connexion)
 src/main/permissions.ts            permissions accordées aux pages des services
-src/main/state.ts                 lecture / validation / écriture de state.json
-src/main/context-menu*.ts         menu du clic droit (modèle pur + branchement)
-src/main/account-notifications.ts titre et pastille de couleur des notifications d'un compte
-src/preload/index.ts              pont minimal vers l'interface (contextBridge)
-src/preload/service.ts            preload des pages de service : n'expose rien ; habille les notifications, lit le bandeau de limite, garde le panneau latéral fermé
-src/shared/grid.ts                arbre de la grille : dépôts, redimensionnement, géométrie (pur, testé)
-src/shared/quota.ts               lecture du bandeau de limite, calculs du sablier (pur, testé)
-src/shared/metrics.ts             mémoire / CPU par compte à partir de la liste des processus (pur, testé)
-src/main/quota.ts                 état de limite par compte, minuteurs de réinitialisation
-src/shared/types.ts               types partagés entre les trois
-src/renderer/                     interface Preact + Tailwind (barre latérale, en-têtes de cases, grille)
-resources/                        icône de l'app (source SVG, PNG, ICO, ICNS) et sa variante dev (icon-dev.*, icon-mac-dev.png)
-e2e/                              tests Playwright
-Casks/cenacle.rb                  cask Homebrew (ce dépôt est son propre tap)
-scripts/ci/                       relance les jobs de CI sans runner attribué par GitHub, avec ses tests
-scripts/homebrew/                 met à jour le cask après une release, avec ses tests
-scripts/screenshots/              reprend les captures de la doc et du site
-scripts/site/                     construit le site (pages EN/FR), ses images et ses cartes de partage
-.github/                          workflows CI, release et cask, Dependabot
-docs/                             la documentation (anglais ; français dans docs/fr/)
+src/main/state.ts                  lecture / validation / écriture de state.json
+src/main/context-menu*.ts          menu du clic droit (modèle pur + branchement)
+src/main/account-notifications.ts  titre et pastille de couleur des notifications d'un compte
+src/main/app-icon.ts               quelle icône l'app affiche, build réelle ou dev (pur)
+src/main/quota.ts                  état de limite par compte, minuteurs de réinitialisation
+src/main/diagnostics-log.ts        journal de 7 jours des décisions sur les fenêtres d'utilisation, messages programmés et réveils, exporté depuis les paramètres (pur, testé)
+src/main/estimate-accuracy.ts      qualité d'une estimation de fenêtre d'utilisation, pour le journal de diagnostic
+src/main/auto-message.ts           envoie un message tout seul quand une fenêtre d'utilisation se termine (message programmé, ou salutation)
+src/main/auto-send.ts              envoie un message depuis la page propre d'un service, dans une fenêtre cachée
+src/main/hidden-window.ts          la fenêtre d'où un message est envoyé, jamais affichée
+src/main/sent-message.ts           dit quand un message a été envoyé depuis une page de service
+src/main/wake.ts                   réveille le Mac du sommeil quand une fenêtre d'utilisation se termine (macOS, expérimental)
+src/main/wake-run.ts               exécute les commandes de wake.ts, pour de vrai ou contre un faux Mac (tests)
+src/main/switcher-view.ts          le panneau du sélecteur de comptes, côté Electron
+src/main/switcher-session.ts       un usage du sélecteur : raccourci maintenu, Tab, relâchement
+src/main/shortcut-hint.ts          détecte que la touche de raccourci est maintenue (pur)
+src/main/unread.ts                 quels comptes ont une notification pas encore vue (pur)
+src/main/last-url.ts               retient la conversation où en était chaque compte (pur)
+src/main/provider-icons.ts         la petite icône de chaque service (favicon), gardée en data URL
+src/main/key-input.ts              un événement clavier tel que le processus principal le lit (pur)
+src/main/menu-guard.ts             retient les raccourcis du menu de l'app pendant que le sélecteur tient les touches
+src/main/limit-answer.ts           ce qu'un service répond quand une limite d'utilisation refuse un message
+src/main/limit-reader.ts           lit cette réponse refusée via le débogueur de la page
+src/main/updater.ts                cherche une mise à jour sur GitHub Releases (app empaquetée seulement ; AppImage et Windows)
+src/main/dom-capture.ts            outil de dev : capture le DOM de la conversation ouverte
+src/main/search-capture.ts         outil de dev : capture le DOM du panneau de recherche
+src/main/send-capture.ts           outil de dev : liste les requêtes POST et lesquelles sont un message envoyé
+src/main/session-recorder.ts       outil de dev : enregistre une chronologie des requêtes et changements du DOM d'une page de service
+src/main/response-probe.ts         lit la forme des réponses JSON / flux d'événements / protobuf, pour l'enregistreur de session
+src/main/json-shape.ts             forme d'une réponse JSON, pour l'enregistreur de session
+src/main/proto-shape.ts            forme d'une réponse protobuf, pour l'enregistreur de session
+src/main/notification-test.ts      outil de dev : « Tester les notifications »
+src/preload/index.ts               pont minimal vers l'interface (contextBridge)
+src/preload/service.ts             preload des pages de service : n'expose rien ; habille les notifications, lit le bandeau de limite, garde le panneau latéral fermé
+src/shared/grid.ts                 arbre de la grille : dépôts, redimensionnement, géométrie (pur, testé)
+src/shared/quota.ts                lecture du bandeau de limite, calculs du sablier (pur, testé)
+src/shared/metrics.ts              mémoire / CPU par compte à partir de la liste des processus (pur, testé)
+src/shared/types.ts                types partagés entre les trois
+src/shared/i18n.ts                 textes de l'interface en anglais et en français
+src/shared/shortcuts.ts            raccourcis « aller au compte n » (pur)
+src/shared/sidebar.ts              bornes de largeur de la barre latérale et persistance (pur)
+src/shared/switcher.ts             l'ordre dans lequel le sélecteur parcourt les comptes
+src/shared/account-order.ts        réordonner les comptes de la barre latérale (pur, testé)
+src/shared/provider-view.ts        filtrer et grouper la liste des comptes de la barre latérale (pur)
+src/shared/relaunch-status.ts      ce que les paramètres disent de la relance automatique d'un compte
+src/shared/contrast.ts             calculs de contraste WCAG pour les couleurs de compte (pur)
+src/shared/focus-ring.ts           la gouttière et l'encre des deux thèmes, alignées sur styles.css
+src/shared/id.ts                   règles des identifiants de compte (utilisés dans des noms de fichiers et des messages)
+src/renderer/                      interface Preact + Tailwind (barre latérale, en-têtes de cases, grille)
+resources/                         icône de l'app (source SVG, PNG, ICO, ICNS) et sa variante dev (icon-dev.*, icon-mac-dev.png)
+e2e/                               tests Playwright
+Casks/cenacle.rb                   cask Homebrew (ce dépôt est son propre tap)
+scripts/ci/                        relance les jobs de CI sans runner attribué par GitHub, avec ses tests
+scripts/dev/                       signe l'Electron.app de dev après l'installation pour que les notifications s'affichent, avec ses tests
+scripts/homebrew/                  met à jour le cask après une release, avec ses tests
+scripts/screenshots/               reprend les captures de la doc et du site
+scripts/site/                      construit le site (pages EN/FR), ses images et ses cartes de partage
+.github/                           workflows CI, release et cask, Dependabot
+docs/                              la documentation (anglais ; français dans docs/fr/)
 ```
 
 ## Ajouter une langue

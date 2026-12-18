@@ -136,7 +136,7 @@ docs/                              la documentation (anglais ; français dans do
 
 ## Ajouter une langue
 
-Pour ajouter une langue, ajoute son code à `LOCALES`, son propre nom à `LOCALE_LABELS`, et un jeu complet de messages dans `src/shared/i18n.ts` (TypeScript refuse un jeu incomplet), puis une ligne de test dans `e2e/i18n.spec.ts`. Pour essayer une langue sans changer celle du système, lance l'app non empaquetée avec `CENACLE_LANG=fr yarn dev`.
+Pour ajouter une langue, ajoute son code à `LOCALES`, son propre nom à `LOCALE_LABELS`, et un jeu complet de messages dans `src/shared/i18n.ts` (TypeScript refuse un jeu incomplet), puis une ligne de test dans `e2e/i18n.spec.ts`. Pour essayer une langue sans changer celle du système, lance l'app non empaquetée avec `CENACLE_LANG=fr yarn dev` (voir [Variables d'environnement](#variables-denvironnement)).
 
 ## Automatisation (Playwright / Puppeteer), désactivée par défaut
 
@@ -144,7 +144,7 @@ Pour ajouter une langue, ajoute son code à `LOCALES`, son propre nom à `LOCALE
 CENACLE_DEBUG_PORT=9222 yarn dev
 ```
 
-Cela ouvre le protocole de débogage Chrome sur `127.0.0.1:9222` uniquement. Exemple :
+Cela ouvre le protocole de débogage Chrome sur `127.0.0.1:9222` uniquement (voir [Variables d'environnement](#variables-denvironnement)). Exemple :
 
 ```js
 const { chromium } = require('playwright-core');
@@ -156,3 +156,20 @@ for (const context of browser.contexts()) {
 ```
 
 Attention : tout processus local qui atteint ce port contrôle toutes les sessions connectées. Ne laisse pas la variable définie en permanence. Vérifie aussi les conditions d'utilisation des services avant d'automatiser quoi que ce soit.
+
+## Variables d'environnement
+
+Chaque variable lue par l'app depuis `process.env`, son effet, et si elle agit encore une fois l'app empaquetée (`app.isPackaged`) :
+
+| Variable | Effet | Où elle agit |
+| --- | --- | --- |
+| `CENACLE_LANG` | Démarre l'app dans cette langue sans changer la langue du système, par ex. `CENACLE_LANG=fr yarn dev` | Dev uniquement |
+| `CENACLE_DEBUG_PORT` | Ouvre le protocole Chrome DevTools sur `127.0.0.1` à ce port, pour l'automatisation Playwright/Puppeteer | Dev et versions empaquetées |
+| `CENACLE_DISABLE_UPDATES` | Désactive la vérification de mise à jour sur GitHub Releases | Versions empaquetées uniquement — la vérification elle-même ne tourne jamais depuis les sources, donc la variable n'a rien à désactiver là |
+| `MULTI_TEST_URL` | Fait pointer chaque service vers cette adresse au lieu de la vraie, pour tester contre un serveur local | Dev uniquement |
+| `CENACLE_ICONS_DIR` | Lit les icônes des services depuis ce dossier au lieu de `resources/provider-icons` intégré, pour les tests | Dev uniquement |
+| `CENACLE_TEST_WAKE_LOG` | Remplace la vérification du réveil du Mac par une ligne ajoutée à ce fichier journal, pour les tests | Dev uniquement |
+| `CENACLE_ANIMATIONS` | Force les animations CSS activées (`1`) ou désactivées (`0`) ; les machines de CI la définissent pour désactiver les animations | Dev et versions empaquetées |
+| `CENACLE_TEST_SWITCHER_IDLE_MS` | Modifie le délai d'inactivité du panneau du sélecteur de comptes, pour qu'un test n'attende pas plusieurs minutes que sa page se stabilise | Dev et versions empaquetées |
+
+`CENACLE_DEBUG_PORT`, `CENACLE_ANIMATIONS` et `CENACLE_TEST_SWITCHER_IDLE_MS` ne sont pas protégées par `app.isPackaged` : elles agissent donc aussi dans une version installée, même si seule la première est prévue pour ça. Les autres ne sont lues que si `!app.isPackaged` et sont ignorées une fois l'app empaquetée.

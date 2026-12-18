@@ -136,7 +136,7 @@ docs/                              the documentation (English; French in docs/fr
 
 ## Adding a language
 
-To add a language, add its code to `LOCALES`, its own name to `LOCALE_LABELS`, and a full set of messages in `src/shared/i18n.ts` (TypeScript refuses an incomplete set), then add a test line in `e2e/i18n.spec.ts`. To try a language without changing the system one, start the app unpackaged with `CENACLE_LANG=fr yarn dev`.
+To add a language, add its code to `LOCALES`, its own name to `LOCALE_LABELS`, and a full set of messages in `src/shared/i18n.ts` (TypeScript refuses an incomplete set), then add a test line in `e2e/i18n.spec.ts`. To try a language without changing the system one, start the app unpackaged with `CENACLE_LANG=fr yarn dev` (see [Environment variables](#environment-variables)).
 
 ## Automation (Playwright / Puppeteer), off by default
 
@@ -144,7 +144,7 @@ To add a language, add its code to `LOCALES`, its own name to `LOCALE_LABELS`, a
 CENACLE_DEBUG_PORT=9222 yarn dev
 ```
 
-This opens the Chrome debugging protocol on `127.0.0.1:9222` only. Example:
+This opens the Chrome debugging protocol on `127.0.0.1:9222` only (see [Environment variables](#environment-variables)). Example:
 
 ```js
 const { chromium } = require('playwright-core');
@@ -156,3 +156,20 @@ for (const context of browser.contexts()) {
 ```
 
 Careful: any local process that can reach this port controls every signed-in session. Do not leave the variable set permanently. Also check the services' terms of use before automating anything.
+
+## Environment variables
+
+Every variable the app reads from `process.env`, what it does, and whether it still has an effect once the app is packaged (`app.isPackaged`):
+
+| Variable | Effect | Where it works |
+| --- | --- | --- |
+| `CENACLE_LANG` | Starts the app in that language without changing the system locale, e.g. `CENACLE_LANG=fr yarn dev` | Dev only |
+| `CENACLE_DEBUG_PORT` | Opens the Chrome DevTools Protocol on `127.0.0.1` at that port, for Playwright/Puppeteer automation | Dev and packaged builds |
+| `CENACLE_DISABLE_UPDATES` | Turns off the GitHub Releases update check | Packaged builds only — the check itself never runs from source, so the variable has nothing to disable there |
+| `MULTI_TEST_URL` | Points every service at this address instead of its real one, for tests against a local server | Dev only |
+| `CENACLE_ICONS_DIR` | Reads service icons from this folder instead of the bundled `resources/provider-icons`, for tests | Dev only |
+| `CENACLE_TEST_WAKE_LOG` | Replaces the Mac wake check with a line appended to this log file, for tests | Dev only |
+| `CENACLE_ANIMATIONS` | Forces CSS animations on (`1`) or off (`0`); the CI machines set it to turn animations off | Dev and packaged builds |
+| `CENACLE_TEST_SWITCHER_IDLE_MS` | Overrides the account switcher panel's idle delay, so a test does not wait minutes for its page to settle | Dev and packaged builds |
+
+`CENACLE_DEBUG_PORT`, `CENACLE_ANIMATIONS` and `CENACLE_TEST_SWITCHER_IDLE_MS` are not guarded by `app.isPackaged`, so they also work in an installed build, even though only the first is meant to be used that way. The others are read only when `!app.isPackaged` and are ignored once the app is packaged.

@@ -588,6 +588,62 @@ test.describe('searchAccount', () => {
     expect(result).toEqual({ status: 'ok', hits: [] });
     expect(call).toBe(3);
   });
+
+  test('calls onFocused the moment the page focuses its own dialog, before reading the baseline or typing', async () => {
+    // Confirmed live: a visible account's own page taking native window focus to open its dialog
+    // left the global search box itself dead, the person's own further keystrokes going nowhere,
+    // until they noticed and clicked back into it (see DriveOptions.onFocused's own comment and
+    // runSearch in index.ts, which uses this hook to reclaim focus right away). `calls` records
+    // when onFocused ran relative to the rest of the sequence, not just whether it ran at all.
+    const calls: string[] = [];
+    let call = 0;
+    const wc = {
+      executeJavaScript: async () => {
+        const i = call++;
+        calls.push(`read-${i}`);
+        if (i === 0) return { focused: true, tag: 'INPUT' }; // focus
+        return { items: [] }; // baseline, then the results poll
+      },
+      sendInputEvent: () => {},
+    };
+    const result = await searchAccount(wc, 'claude', 'acc1', 'https://claude.ai', 'widget', {
+      focusSchedule: [1],
+      resultsSchedule: [1],
+      sleep: noSleep,
+      onFocused: () => calls.push('focused'),
+    });
+    expect(result).toEqual({ status: 'ok', hits: [] });
+    // Right after the focus read, before the baseline read (let alone typing or the results poll,
+    // which here runs its one scheduled retry since the resting list never changes).
+    expect(calls).toEqual(['read-0', 'focused', 'read-1', 'read-2', 'read-3']);
+  });
+
+  test('never calls onFocused when the dialog never focuses at all', async () => {
+    const calls: string[] = [];
+    const { wc } = fakeWebContents([]);
+    await searchAccount(wc, 'claude', 'acc1', 'https://claude.ai', 'widget', {
+      focusSchedule: [1, 1],
+      sleep: noSleep,
+      onFocused: () => calls.push('focused'),
+    });
+    expect(calls).toEqual([]);
+  });
+
+  test('never calls onFocused when already superseded before the page is ever touched', async () => {
+    const calls: string[] = [];
+    const { wc, events } = fakeWebContents([{ focused: true, tag: 'INPUT' }]);
+    const controller = new AbortController();
+    controller.abort();
+    const result = await searchAccount(wc, 'claude', 'acc1', 'https://claude.ai', 'widget', {
+      focusSchedule: [1],
+      sleep: noSleep,
+      signal: controller.signal,
+      onFocused: () => calls.push('focused'),
+    });
+    expect(result).toEqual({ status: 'search-unavailable', hits: [] });
+    expect(events).toEqual([]);
+    expect(calls).toEqual([]);
+  });
 });
 
 test.describe('openReplay', () => {

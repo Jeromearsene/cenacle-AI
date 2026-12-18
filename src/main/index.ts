@@ -1718,6 +1718,13 @@ function runSearch(query: string): number {
   const gen = searchGeneration;
   const controller = new AbortController();
   searchAbort = controller;
+  // A visible account's own page takes this window's native focus the moment it focuses its own
+  // search dialog to open it (see DriveOptions.onFocused in search-drive.ts) — confirmed live: the
+  // global search box itself went dead mid-query, the person's own further keystrokes going
+  // nowhere, until they noticed and clicked back into it. Reclaiming focus here the instant that
+  // happens, rather than only once this account's full search settles, is what keeps that window
+  // down to an unnoticeable flicker instead of lasting however long the slowest account takes.
+  const reclaimFocus = () => win?.webContents.focus();
 
   for (const acc of state.accounts) {
     const send = (result: {
@@ -1743,6 +1750,7 @@ function runSearch(query: string): number {
           if (gen !== searchGeneration) return { status: 'search-unavailable' as const, hits: [] };
           return searchAccount(existingWc, acc.provider, acc.id, origin, query, {
             signal: controller.signal,
+            onFocused: reclaimFocus,
           });
         })
         .catch(() => ({ status: 'search-unavailable' as const, hits: [] }));
@@ -1791,6 +1799,7 @@ function runSearch(query: string): number {
           resultsSchedule: COLD_RESULTS_SCHEDULE,
           timeoutMs: COLD_SEARCH_TIMEOUT_MS,
           signal: controller.signal,
+          onFocused: reclaimFocus,
         });
       })
       .catch(() => ({ status: 'search-unavailable' as const, hits: [] }));

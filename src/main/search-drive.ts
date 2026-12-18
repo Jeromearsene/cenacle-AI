@@ -303,6 +303,13 @@ export interface DriveOptions {
    * (see the file-level comment and pollUntil). Not used by openReplay, which nothing ever
    * supersedes the way a fresh keystroke supersedes a running search. */
   signal?: AbortSignal;
+  /** Called the moment this account's own page has focused its own dialog to open it (see
+   * openAndType) — the moment a visible account's view takes the embedding window's native focus
+   * for itself, away from whatever native UI is actually driving this search. Set by runSearch
+   * (see index.ts) to claim that focus straight back; left unset by openReplay, which is driving
+   * this page because the person is about to look at it, so there is nothing to claim back from
+   * it. */
+  onFocused?: () => void;
 }
 
 type DriveWebContents = Pick<WebContents, 'executeJavaScript' | 'sendInputEvent'>;
@@ -328,7 +335,13 @@ async function openAndType(
   options: DriveOptions,
   driver: SearchDriver
 ): Promise<{ focused: boolean; baseline: unknown[] }> {
-  const { platform = process.platform, focusSchedule = FOCUS_SCHEDULE, sleep, signal } = options;
+  const {
+    platform = process.platform,
+    focusSchedule = FOCUS_SCHEDULE,
+    sleep,
+    signal,
+    onFocused,
+  } = options;
   // Superseded before ever touching the page (the common case when two searches are fired close
   // together — see runSearch's own chaining in index.ts): nothing was opened, so there is nothing
   // to close either.
@@ -344,6 +357,13 @@ async function openAndType(
     signal
   );
   if (!focus.focused) return { focused: false, baseline: [] };
+  // The page just focused its own input to open its dialog — on a visible account this takes the
+  // embedding window's own native focus along with it (an embedded view's own DOM focus() does
+  // that regardless of what that focus() was itself triggered by), which is `onFocused`'s cue to
+  // claim it straight back for whatever native UI is driving this search (see runSearch's own
+  // comment in index.ts: a screen recording caught the global search box itself going dead this
+  // way, mid-query, until the person noticed and clicked back into it).
+  onFocused?.();
   if (signal?.aborted) {
     // Focused, but superseded before typing anything into it: leave the page the same "as if
     // nothing happened" way a failed focus already does, rather than leaving its dialog open for

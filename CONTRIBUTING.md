@@ -19,6 +19,7 @@ yarn install
 yarn dev          # run the app with hot reload
 yarn check        # lint + type check
 yarn test:e2e     # end-to-end tests (on Linux without a display: xvfb-run -a yarn test:e2e)
+yarn test:scripts # tests of the scripts/ folder (Homebrew cask updater, dev signing)
 ```
 
 The [development guide](docs/development.md) explains the project layout, the tests and the releases.

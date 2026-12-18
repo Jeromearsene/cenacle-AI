@@ -9,7 +9,7 @@
 ## Checklist
 
 - [ ] One change only, code and comments in English
-- [ ] `yarn check` and `yarn test:e2e` pass
+- [ ] `yarn check`, `yarn test:e2e` and `yarn test:scripts` pass
 - [ ] Tests added or updated
 - [ ] A changeset was added with `yarn changeset` (if users can notice the change)
 - [ ] README / docs updated if needed

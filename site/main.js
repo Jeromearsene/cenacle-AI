@@ -28,7 +28,8 @@ const OS_HERO = {
 
 // One slide per tab of the carousel. `shot` is an image name (see shotSource).
 const SLIDES = [
-  { shot: 'grid-drag', alt: 'shot1a' },
+  // `video`: shown instead of the picture, unless motion is reduced; `ms` is its length.
+  { shot: 'grid-drag', alt: 'shot1a', video: 'grid-loop', ms: 11500 },
   { shot: 'quota', alt: 'shot2a', lens: true },
   { shot: 'grid', alt: 'shot3a' },
 ];
@@ -323,9 +324,46 @@ const carousel = $('#carousel');
 const tabEls = $$('#carousel [role="tab"]');
 const carouselState = { user: false, hover: false, focus: false, visible: true, modal: false };
 
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** The video of the current slide, or null when it shows a picture. */
+function slideVideo() {
+  return reducedMotion.matches ? null : (SLIDES[state.slide].video ?? null);
+}
+
+function videoFile(name, end) {
+  const prefix = state.lang === 'fr' ? 'fr-' : '';
+  return imageUrl(`${prefix}${name}${isDark() ? '-dark' : ''}${end}`);
+}
+
+/** Loads the video of the slide in this element, or hides it. Restarts it only if it changes. */
+function applyVideo(video, name) {
+  video.hidden = !name;
+  if (!name) {
+    video.pause();
+    return;
+  }
+  const source = videoFile(name, '.mp4');
+  if (video.getAttribute('src') === source) return;
+  video.setAttribute('poster', videoFile(name, '-poster.webp'));
+  video.setAttribute('src', source);
+}
+
+/** The video plays while it can be seen; hovering it must not stop what is being watched. */
+function applyPlayback() {
+  const video = $('#carousel-video');
+  const still = video.hidden || carouselState.user || carouselState.modal || !carouselState.visible;
+  if (still || document.hidden) video.pause();
+  else video.play().catch(() => {});
+}
+
 function applySlide() {
   const slide = SLIDES[state.slide];
   const img = $('#carousel-img');
+  const video = slideVideo();
+  img.hidden = Boolean(video);
+  applyVideo($('#carousel-video'), video);
+  carousel.style.setProperty('--slide-ms', `${(video && slide.ms) || SLIDE_MS}ms`);
   img.setAttribute('src', shotSource(slide.shot));
   img.setAttribute('srcset', shotSrcset(slide.shot));
   img.setAttribute('sizes', SHOT_SIZES);
@@ -341,6 +379,7 @@ function applySlide() {
     tab.setAttribute('aria-selected', String(selected));
     tab.tabIndex = selected ? 0 : -1;
   });
+  applyPlayback();
 }
 
 function restartBar() {
@@ -352,6 +391,7 @@ function restartBar() {
 
 function selectSlide(index, { focus = false } = {}) {
   state.slide = index;
+  $('#carousel-video').removeAttribute('src');
   applySlide();
   restartBar();
   if (focus) tabEls[index].focus();
@@ -370,10 +410,11 @@ function applyPaused() {
   const toggle = $('#carousel-toggle');
   toggle.setAttribute('aria-label', text(carouselState.user ? 'playAria' : 'pauseAria'));
   $('#carousel-toggle-label').textContent = text(carouselState.user ? 'play' : 'pause');
+  applyPlayback();
 }
 
 function initCarousel() {
-  carousel.style.setProperty('--slide-ms', `${SLIDE_MS}ms`);
+  reducedMotion.addEventListener('change', applySlide);
 
   tabEls.forEach((tab, index) => {
     tab.addEventListener('click', () => selectSlide(index));
@@ -424,6 +465,8 @@ function initCarousel() {
 
   // No slideshow while the carousel is out of sight.
   if ('IntersectionObserver' in window) {
+    // Nothing is downloaded before the carousel is known to be in sight.
+    carouselState.visible = false;
     new IntersectionObserver(
       (entries) => {
         carouselState.visible = entries.some((entry) => entry.isIntersecting);
@@ -437,6 +480,12 @@ function initCarousel() {
   $('#enlarge').addEventListener('click', () => {
     const img = $('#carousel-img');
     const big = $('#lightbox-img');
+    const video = slideVideo();
+    const bigVideo = $('#lightbox-video');
+    big.hidden = Boolean(video);
+    applyVideo(bigVideo, video);
+    bigVideo.setAttribute('aria-label', $('#carousel-video').getAttribute('aria-label') ?? '');
+    if (video) bigVideo.play().catch(() => {});
     big.setAttribute('src', img.getAttribute('src') ?? '');
     big.setAttribute('alt', img.getAttribute('alt') ?? '');
     carouselState.modal = true;
@@ -448,6 +497,7 @@ function initCarousel() {
     if (event.target === dialog) dialog.close();
   });
   dialog.addEventListener('close', () => {
+    $('#lightbox-video').pause();
     carouselState.modal = false;
     applyPaused();
     $('#enlarge').focus();

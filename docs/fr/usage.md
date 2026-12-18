@@ -4,6 +4,8 @@
 
 ← [Retour au README](../../README.fr.md)
 
+▶ [Voir le tour de l’application](https://jeromearsene.github.io/cenacle-AI/fr/#tour) (50 secondes, conversations de démonstration).
+
 ## Les bases
 
 - **+ Ajouter un compte** (« + Add account » en anglais) demande le service, puis crée une session vide. Connecte-toi une fois, elle est conservée entre deux lancements.

@@ -53,6 +53,7 @@
     "site:images": "node scripts/site/images.mjs",
     "site:og": "node scripts/site/og.mjs",
     "screenshots": "electron-vite build && node scripts/screenshots/screenshots.mjs",
+    "animations": "electron-vite build && node scripts/screenshots/animations.mjs",
     "postinstall": "node node_modules/electron/install.js && node scripts/dev/sign-electron.mjs",
     "sign:electron": "node scripts/dev/sign-electron.mjs",
     "lint": "biome check .",

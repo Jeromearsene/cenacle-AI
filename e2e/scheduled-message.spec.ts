@@ -98,6 +98,11 @@ test('Tab stays inside the dialog', async ({ launch }) => {
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await sidebar.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: 'Schedule', exact: true })).toBeFocused();
+  // Filled with the accent color, so its ring has to stand outside of it to be seen.
+  await expect(dialog.getByRole('button', { name: 'Schedule', exact: true })).toHaveCSS(
+    'outline-offset',
+    '2px'
+  );
   await sidebar.keyboard.press('Tab');
   await expect(dialog.getByRole('textbox')).toBeFocused();
   await sidebar.keyboard.press('Shift+Tab');

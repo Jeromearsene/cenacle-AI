@@ -160,12 +160,14 @@ export function AccountItem({
           </span>
           <ScheduledMark accountId={account.id} scheduled={scheduled === true} />
           {relaunch && (
+            // The hover buttons below hold the same icon, pressed: the mark gives way to them,
+            // unless a shortcut is shown (the buttons are hidden then).
             <span
               role="img"
               aria-label={t('relaunch.mark')}
               title={t('relaunch.mark')}
               data-testid="relaunch-mark"
-              class="grid size-[18px] flex-none place-items-center text-accent"
+              class={`grid size-[18px] flex-none place-items-center text-accent ${shortcut ? '' : 'group-focus-within:hidden group-hover:hidden'}`}
             >
               <RelaunchIcon />
             </span>

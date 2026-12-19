@@ -54,15 +54,20 @@ test('the sidebar row has the same button on hover, and from the keyboard', asyn
   const toggle = item.getByRole('button', { name: 'Turn on automatic relaunch' });
   await expect(toggle).toBeVisible();
   await toggle.click();
-  await expect(item.getByTestId('relaunch-mark')).toBeVisible();
   await expect(header(sidebar).getByTestId('relaunch-toggle')).toHaveAttribute(
     'aria-pressed',
     'true'
   );
   await expect.poll(() => savedRelaunch(userDataDir)).toEqual([true]);
+  // Under the pointer the button (now pressed) stands for the mark: never both icons at once.
+  await expect(item.getByRole('button', { name: /Automatic relaunch is on/ })).toBeVisible();
+  await expect(item.getByTestId('relaunch-mark')).toBeHidden();
 
-  // The mark stays, the actions come with the pointer or the focus: Tab reaches the button.
+  // The mark is back once the pointer and the focus (left on the button by the click) leave;
+  // the actions come with the pointer or the focus: Tab reaches the button.
   await sidebar.mouse.move(0, 0);
+  await sidebar.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect(item.getByTestId('relaunch-mark')).toBeVisible();
   await item.focus();
   await sidebar.keyboard.press('Tab');
   const off = item.getByRole('button', { name: /Automatic relaunch is on/ });

@@ -22,7 +22,7 @@ test.describe('address worth reopening', () => {
     expect(restorableUrl('chrome-error://chromewebdata/', base)).toBeNull();
     expect(restorableUrl('https://claude.ai/login', base)).toBeNull();
     expect(restorableUrl('https://claude.ai/oauth/authorize', base)).toBeNull();
-    expect(restorableUrl('pas une adresse', base)).toBeNull();
+    expect(restorableUrl('not an address', base)).toBeNull();
     expect(restorableUrl(undefined, base)).toBeNull();
     expect(restorableUrl(`https://claude.ai/${'a'.repeat(MAX_URL_LENGTH)}`, base)).toBeNull();
   });

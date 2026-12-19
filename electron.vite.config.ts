@@ -16,7 +16,7 @@ const relaxCspInDev: Plugin = {
     ),
 };
 
-// Trois cibles : processus principal, preloads (interface + pages de service), interface
+// Three targets: main process, preloads (interface + service pages), interface
 // (Preact + Tailwind 4).
 export default defineConfig({
   main: {},

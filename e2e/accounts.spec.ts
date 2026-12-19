@@ -168,7 +168,7 @@ test('isolates the cookies and storage of each account', async ({ launch, servic
   const { app, sidebar } = await launch();
   await addAccount(sidebar, 'Claude');
   const [a, b] = await waitForServices(app, service.url, 2);
-  if (a === undefined || b === undefined) throw new Error('vues manquantes');
+  if (a === undefined || b === undefined) throw new Error('missing views');
 
   await evalIn(app, a, `document.cookie = 'who=A; path=/'; localStorage.setItem('who', 'A')`);
 
@@ -204,7 +204,7 @@ test('restores accounts, names and sessions after a restart', async ({ launch, s
   await expect.poll(() => accountNames(first.sidebar)).toEqual(['Perso', 'Gemini 1']);
 
   const [claudeView] = await waitForServices(first.app, service.url, 1);
-  if (claudeView === undefined) throw new Error('vue manquante');
+  if (claudeView === undefined) throw new Error('missing view');
   await evalIn(first.app, claudeView, `localStorage.setItem('who', 'perso')`);
   await first.app.close();
 
@@ -217,7 +217,7 @@ test('restores accounts, names and sessions after a restart', async ({ launch, s
   // After a restart, the Gemini view (active account) is created first: the "Perso" one,
   // opened afterwards, is the most recent.
   const persoView = (await waitForServices(second.app, service.url, 2)).at(-1);
-  if (persoView === undefined) throw new Error('vue manquante');
+  if (persoView === undefined) throw new Error('missing view');
   await expect
     .poll(() => evalIn<string | null>(second.app, persoView, `localStorage.getItem('who')`))
     .toBe('perso');

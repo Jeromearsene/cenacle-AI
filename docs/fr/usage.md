@@ -99,6 +99,15 @@ Un Mac en veille à la fin d'une fenêtre d'utilisation n'envoie rien avant de s
 - Il réveille le Mac pour les fenêtres dont Cénacle connaît déjà la fin (lue dans la bannière du service, ou déduite du premier message). Si le Mac ne peut pas être réveillé (capot fermé sur batterie, par exemple), ce qui est dû part quand il se réveille de lui-même, comme avant.
 - Pas encore testé sur un vrai Mac par son auteur : si le Mac ne se réveille pas, `pmset -g sched` dit si l'événement a bien été planifié.
 
+### Journal de diagnostic
+
+Un journal de ce que l'app a décidé à propos des fenêtres d'utilisation, des messages programmés et des réveils — pas de ce que tu écris — pour comprendre pourquoi un message n'est pas parti. Il garde les **7 derniers jours** (et 5 000 entrées au plus).
+
+- Trouve-le dans **⚙ Paramètres → Diagnostic**.
+- **Exporter le journal** le copie dans le presse-papiers et enregistre `cenacle-diagnostics-<date>.txt` dans ton dossier Téléchargements.
+- Chaque entrée garde une heure, le compte tel qu'affiché (son nom, son service et son id) ou aucun pour l'app elle-même, et ce qui a été décidé — une fenêtre d'utilisation qui se termine, un message retenu ou envoyé, un réveil planifié, etc. — jamais le texte d'un message ni l'adresse d'une conversation. Quand une bannière d'usage n'a pas pu être comprise, l'entrée garde aussi un court extrait de son début (voir [Confidentialité](privacy.md#où-sont-les-données)).
+- Relis un export avant de le coller dans un rapport de bug : il est pensé pour être sûr à partager, mais vérifie-le toi-même d'abord.
+
 ## Langue et thème
 
 L'interface existe en anglais et en français, et en thème clair, sombre ou système. Les deux suivent le système par défaut (anglais pour toute autre langue système) ; ouvre **⚙ Paramètres** (en bas de la barre latérale, **⌘,** / **Ctrl+,**, ou le menu de l'application — le menu de l'app elle-même sous macOS, Fichier ailleurs) pour les régler indépendamment. Le choix est enregistré et s'applique immédiatement, sans redémarrage.

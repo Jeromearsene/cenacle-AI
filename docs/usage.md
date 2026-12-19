@@ -99,6 +99,15 @@ A Mac that sleeps at the end of a usage window sends nothing until it wakes. **�
 - It wakes the Mac for windows Cénacle already knows the end of (read from the service's banner, or deduced from the first message). If the Mac cannot be woken (lid closed on battery, for example), what is due goes out when it wakes by itself, as before.
 - Not tested on a real Mac by its author yet: if the Mac does not wake, `pmset -g sched` tells whether the event was planned.
 
+### Diagnostics journal
+
+A journal of what the app decided about usage windows, scheduled messages and wake-ups — not of what you write — so you can find out why a message did not go out. It keeps the last **7 days** (and at most 5,000 entries).
+
+- Find it in **⚙ Settings → Diagnostics**.
+- **Export the journal** copies it to the clipboard and saves `cenacle-diagnostics-<date>.txt` in your Downloads folder.
+- Each entry holds a time, the account as shown (its name, service and id) or none for the app itself, and what was decided — a usage window ending, a message held back or sent, a wake being planned, and so on — never a message's text or a conversation's address. When a usage banner could not be understood, the entry also keeps a short fragment of its start (see [Privacy](privacy.md#where-the-data-lives)).
+- Read an export before pasting it in a bug report: it is meant to be safe to share, but check it yourself first.
+
 ## Language and theme
 
 The interface is available in English and French, and in a light, dark or system theme. Both follow the system by default (English for any other system language); open **⚙ Settings** (bottom of the sidebar, **⌘,** / **Ctrl+,**, or the application menu — the app's own menu on macOS, File elsewhere) to override either one. The choice is saved and applies immediately, with no restart.

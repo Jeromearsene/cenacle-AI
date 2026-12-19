@@ -63,9 +63,10 @@ test('the sidebar row has the same button on hover, and from the keyboard', asyn
   await expect(item.getByRole('button', { name: /Automatic relaunch is on/ })).toBeVisible();
   await expect(item.getByTestId('relaunch-mark')).toBeHidden();
 
-  // The mark is back once the pointer leaves; the actions come with the pointer or the focus:
-  // Tab reaches the button.
+  // The mark is back once the pointer and the focus (left on the button by the click) leave;
+  // the actions come with the pointer or the focus: Tab reaches the button.
   await sidebar.mouse.move(0, 0);
+  await sidebar.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await expect(item.getByTestId('relaunch-mark')).toBeVisible();
   await item.focus();
   await sidebar.keyboard.press('Tab');

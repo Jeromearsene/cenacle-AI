@@ -1,5 +1,15 @@
 # cenacle-ai
 
+## 0.22.0
+
+### Minor Changes
+
+- [#189](https://github.com/Jeromearsene/cenacle-AI/pull/189) [`35272e1`](https://github.com/Jeromearsene/cenacle-AI/commit/35272e198ac36f2893695e1512c1070a4e23069e) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Added global search across all spaces: ⌘⇧F / Ctrl+Shift+F (or View → Search all spaces…) opens a panel that searches every account's own conversations live, grouped by space, with matches highlighted and the original dates shown. Opening a result brings that space to the front, on the matching conversation.
+
+### Patch Changes
+
+- [#214](https://github.com/Jeromearsene/cenacle-AI/pull/214) [`151d558`](https://github.com/Jeromearsene/cenacle-AI/commit/151d55879c6978652c85ef8354db8c22e3973e68) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The keyboard focus ring of the "Schedule" button is now visible: it was drawn in the button's own color.
+
 ## 0.21.2
 
 ### Patch Changes

@@ -41,6 +41,21 @@ If you installed the `.dmg` by hand (the app is not signed or notarized yet):
 
 Until the app is signed, macOS cannot update it: download each new version from the releases page, or install it with [Homebrew](#homebrew-macos) and run `brew upgrade --cask cenacle`.
 
+## Windows
+
+The installer is not code-signed yet, so Windows may show a SmartScreen warning when you launch it: click "More info", then "Run anyway". Updates then install themselves (see [Updates](#updates) below). The app is built on Electron, whose own platform support covers Windows 10 and later.
+
+## Linux
+
+- **AppImage**: make it executable, then run it — `chmod +x <file>.AppImage && ./<file>.AppImage`. If it refuses to start with a "SUID sandbox helper" error (common on recent Ubuntu), add `--no-sandbox` to that command (see [development.md](development.md#tooling-tests-and-releases) for why; it's the same fix used there for `yarn dev`). If it reports a missing FUSE library, install one — `libfuse2`, for example — if your distribution does not include it.
+- **`.deb`**: install it with your system's package tool, for example `sudo apt install ./<file>.deb`. Unlike the AppImage, the `.deb` does not update itself: download each new version from the releases page.
+
+Electron doesn't name a minimum Linux version: it supports distributions still receiving updates from both their maker and from Chromium, which moves forward over time rather than a version number fixed here.
+
+## Reset or uninstall (Windows and Linux)
+
+There is no Homebrew `--zap` here: uninstall the app the normal way for your system (Windows: "Apps" in Settings; Linux: your package manager's remove command for the `.deb`, or just delete the AppImage file), then delete the app's data folder yourself for a clean reset — see [Privacy](privacy.md#where-the-data-lives) for its exact path on each platform.
+
 ## Updates
 
 An installed app (not one run from source) checks GitHub Releases at startup and downloads new versions in the background; the update is applied the next time the app quits. On Linux this works for the AppImage, not for the `.deb`. To turn the check off, set the environment variable `CENACLE_DISABLE_UPDATES` to any non-empty value before launching the app.

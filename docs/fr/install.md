@@ -41,6 +41,21 @@ Si tu as installé le `.dmg` à la main (l'app n'est pas encore signée ni notar
 
 Tant que l'app n'est pas signée, macOS ne peut pas la mettre à jour : télécharge chaque nouvelle version depuis la page des releases, ou installe-la avec [Homebrew](#homebrew-macos) et lance `brew upgrade --cask cenacle`.
 
+## Windows
+
+L'installateur n'est pas encore signé, donc Windows peut afficher un avertissement SmartScreen à son lancement : clique sur « Informations complémentaires », puis « Exécuter quand même ». Les mises à jour s'installent ensuite seules (voir [Mises à jour](#mises-à-jour) ci-dessous). L'app est construite sur Electron, dont la prise en charge des plateformes couvre Windows 10 et plus récent.
+
+## Linux
+
+- **AppImage** : rends-le exécutable, puis lance-le — `chmod +x <fichier>.AppImage && ./<fichier>.AppImage`. S'il refuse de démarrer avec une erreur « SUID sandbox helper » (fréquent sur Ubuntu récent), ajoute `--no-sandbox` à cette commande (voir [development.md](development.md#outils-tests-et-versions) pour pourquoi ; c'est la même solution utilisée là-bas pour `yarn dev`). S'il signale l'absence de FUSE, installe-le — `libfuse2`, par exemple — si ta distribution ne l'inclut pas.
+- **`.deb`** : installe-le avec l'outil de paquets de ton système, par exemple `sudo apt install ./<fichier>.deb`. Contrairement à l'AppImage, le `.deb` ne se met pas à jour tout seul : télécharge chaque nouvelle version depuis la page des releases.
+
+Electron ne fixe pas de version minimale pour Linux : il prend en charge les distributions qui reçoivent encore des mises à jour, à la fois de leur éditeur et de Chromium, ce qui avance avec le temps plutôt qu'un numéro de version figé ici.
+
+## Réinitialiser ou désinstaller (Windows et Linux)
+
+Il n'y a pas d'équivalent au `--zap` de Homebrew ici : désinstalle l'app de la façon habituelle pour ton système (Windows : « Applications » dans les Réglages ; Linux : la commande de suppression de ton gestionnaire de paquets pour le `.deb`, ou supprime simplement le fichier AppImage), puis supprime toi-même le dossier de données de l'app pour une réinitialisation complète — voir [Confidentialité](privacy.md#où-sont-les-données) pour son chemin exact sur chaque plateforme.
+
 ## Mises à jour
 
 Une app installée (et non lancée depuis les sources) cherche une nouvelle version sur GitHub Releases au démarrage et la télécharge en arrière-plan ; la mise à jour s'applique à la prochaine fermeture de l'app. Sous Linux, cela fonctionne pour l'AppImage, pas pour le `.deb`. Pour désactiver la vérification, définis la variable d'environnement `CENACLE_DISABLE_UPDATES` avec n'importe quelle valeur non vide avant de lancer l'app.

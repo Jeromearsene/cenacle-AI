@@ -62,6 +62,7 @@ import { isId } from '../shared/id';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
 import { activeFilter, displayOrder, moveGroup } from '../shared/provider-view';
 import { formatTime, parseBanner, type QuotaInfo } from '../shared/quota';
+import type { SearchResultEvent, SearchTarget } from '../shared/search';
 import {
   acceleratorFromChord,
   acceleratorTaken,
@@ -133,6 +134,15 @@ import {
 import { createQuotaTracker } from './quota';
 import { createResponseProbe, type ResponseProbe } from './response-probe';
 import { captureScript, parseCaptureOutcome } from './search-capture';
+import { formatDiagnosisReport, runSearchDiagnosis } from './search-diagnose';
+import {
+  COLD_FOCUS_SCHEDULE,
+  COLD_RESULTS_SCHEDULE,
+  COLD_SEARCH_TIMEOUT_MS,
+  DRIVERS,
+  openReplay,
+  searchAccount,
+} from './search-drive';
 import { countRecognized, createRequestLog, formatRequests, type RequestLog } from './send-capture';
 import { watchSentMessages } from './sent-message';
 import {
@@ -246,6 +256,30 @@ let settingsOpen = false;
 // The shortcut the Settings dialog waits for a new key combination for (null when none): every
 // key press is then taken by `captureShortcut` instead of the menu or the page.
 let capturingShortcut: ShortcutTarget | null = null;
+// True while the global-search panel is open: hidden the same way, for the same reason, as
+// `settingsOpen` — see `placeViews`.
+let searchOpen = false;
+// Bumped by every `runSearch` call. A result arriving after a newer search has already started
+// (the user retyped before the previous query's accounts all answered) carries its own, now
+// stale, generation and is dropped rather than overwriting the current one — see search.ts.
+let searchGeneration = 0;
+// Aborted at the top of every `runSearch` call, then replaced: the previous generation's own
+// per-account work (see search-drive.ts) stops touching its page at its very next checkpoint
+// instead of running out its full schedule for an answer nobody is waiting for any more — this is
+// what makes superseding a search actually cancel it, not just outlive it (see runSearch's own
+// comment).
+let searchAbort: AbortController | null = null;
+// One account's own latest search, so the next one against that same account (the next
+// generation, or a replay) can wait for it to actually finish — closing its dialog, if it opened
+// one — before starting its own, rather than risk two sequences mid-flight on the same page at
+// once (see runSearch's own comment). Keyed per account rather than one shared chain for every
+// account at once, so a slow account never holds up a new search against a different, unrelated
+// one.
+const searchAccountChains = new Map<string, Promise<unknown>>();
+// True while View → Development → Diagnose search (below) is running: a second click while one
+// run is already hiding every account's page and writing the same output file and clipboard would
+// race it, rather than queue behind it.
+let diagnosingSearch = false;
 let saveTimer: NodeJS.Timeout | null = null;
 // Accounts that raised a notification nobody has looked at yet (see unread.ts).
 const unread = createUnread(onUnreadChange);
@@ -1211,9 +1245,11 @@ function computeRects(w: BrowserWindow): { rects: Rect[]; dividers: Divider[] } 
 /** Puts each service page where its cell is, and hides the ones that have no cell. */
 function placeViews(list: Rect[]): void {
   if (!win || win.isDestroyed()) return;
-  // Keep every service page hidden while the Settings dialog covers the window (see
-  // `settingsOpen`), whatever triggered this call (a resize, a layout change…).
-  if (settingsOpen) {
+  // Keep every service page hidden while the Settings dialog or the global-search panel covers
+  // the window (see `settingsOpen`, `searchOpen`), whatever triggered this call (a resize, a
+  // layout change…). Hiding a view only stops it from being painted — its page keeps running, so
+  // a search already driving it live (searchAccount, see search-drive.ts) is unaffected.
+  if (settingsOpen || searchOpen) {
     for (const view of views.values()) view.setVisible(false);
     return;
   }
@@ -1424,6 +1460,16 @@ function selectAccount(id: string): boolean {
   refresh();
   activeContents()?.focus();
   return true;
+}
+
+/** Makes sure `id`'s own page ends up on screen, whatever the current layout: switches to Single
+ * first if the grid's own current selection does not already include it. Opening a search result
+ * means "go to this specific conversation" — unlike selectAccount on its own (used e.g. for a
+ * quota notification's click), this one is not allowed to just quietly do nothing. */
+function revealAccount(id: string): boolean {
+  if (selectAccount(id)) return true;
+  setLayout('single');
+  return selectAccount(id);
 }
 
 /** The accounts in the order the shortcut goes through them (see `SwitcherOrder`). */
@@ -1684,6 +1730,219 @@ function setSettingsOpen(open: boolean): void {
   }
 }
 
+/** The global-search panel just opened or closed (see `searchOpen`). */
+function setSearchOpen(open: boolean): void {
+  if (searchOpen === open) return;
+  searchOpen = open;
+  if (open) {
+    stopTween();
+    for (const view of views.values()) view.setVisible(false);
+    // Hiding the account views above does not, on its own, give this window's own webContents
+    // back the native keyboard focus: whichever account was active a moment ago (selectAccount,
+    // a grid drop…) explicitly took it with its own `.focus()` call, and that stays put until
+    // something else explicitly claims it back — a hidden view keeps whatever native focus it
+    // already had (see the `wc.on('focus', …)` handler just above, which deliberately ignores a
+    // hidden view regaining focus, for the same reason: hidden is not the same as unfocused).
+    // Without this, the panel's own renderer calling `input.focus()` on its search box (see
+    // SearchPanel.tsx) only moves *DOM* focus inside this webContents — real keystrokes keep
+    // going to the still-natively-focused account view instead, however long it takes before some
+    // other event (the first keystroke that is long enough to actually start a search, whose own
+    // account-side dialog focus reclaims this the same way — see runSearch's own reclaimFocus)
+    // happens to hand it back. Confirmed live: a screen recording caught exactly this — several
+    // seconds of typing into the newly opened panel going nowhere at all, until the first word's
+    // own search finally kicked off and, as a side effect, reclaimed focus.
+    win?.webContents.focus();
+  } else {
+    applyLayout();
+  }
+}
+
+// How long to give an account's page to finish loading before giving up on waiting and trying to
+// search it anyway (see runSearch below): an account that has not been opened in a long time can
+// easily take longer than ACCOUNT_SEARCH_TIMEOUT_MS just to load, let alone focus its own search
+// and answer — generous on purpose, since this is a one-off for that account, not something a
+// person is sitting watching load the way they would if they had just clicked it themselves.
+const COLD_LOAD_TIMEOUT_MS = 15000;
+
+/** Waits for `wc`'s current load to finish, or `ms` to pass, whichever comes first. Never
+ * rejects, and never throws if the load itself fails (offline, a bad redirect, anything):
+ * searchAccount is handed the page either way, and has its own budget and its own
+ * "nothing to work with" fallback if the page never became usable at all. */
+function waitForLoad(wc: WebContents, ms: number): Promise<void> {
+  if (!wc.isLoading()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      wc.removeListener('did-stop-loading', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    wc.once('did-stop-loading', done);
+  });
+}
+
+// Runs `query` live against every account's own search (see search-drive.ts), in parallel, each
+// against that account's own page — whether or not it is the one currently shown, and whether or
+// not it even has a page yet (see the "not currently placed anywhere" branch below). Returns at
+// once with a generation number; each account's own outcome is pushed separately, as it settles,
+// through 'search:result' (see MultiApi.onSearchResult), rather than waited for here: one slow or
+// unreachable account must not hold up the others, and the interface can show each group's result
+// the moment it is the one that's ready, the same progressive way the design intends.
+//
+// Every `send` below is deferred past this function's own return (never called synchronously from
+// within it), so its message is most often behind, not ahead of, the `gen` this function returns
+// to SearchPanel.tsx's `api.search(query)` caller — but 'search:result' and that call's own reply
+// are still two separate IPC messages, and nothing here (or on Electron's side) actually promises
+// their relative order; under load the earlier one can still occasionally win. An account whose
+// view was never created (not currently placed in the layout — see placeViews; most accounts, most
+// of the time) used to hit this every single time, not just occasionally: `send` ran synchronously,
+// inside this very function, so its message was guaranteed to reach the renderer before this
+// function had even returned `gen` to it. `searchAccount(...).then(send)` was never at real risk
+// the same way (a promise's own `.then` never runs before the function that created it has
+// returned), but is deferred the same way below regardless, for the same reason neither branch
+// here still needs to win that race: SearchPanel.tsx buffers a 'search:result' that arrives before
+// its own `gen` is known, rather than dropping it (see splitBufferedResults in
+// shared/search-groups.ts) — this ordering is a nicety, not what actually keeps a group from being
+// stuck on "loading" forever.
+//
+// A search typed over an earlier one still in flight doesn't wait for that earlier one the way it
+// used to (SearchPanel.tsx now fires every debounced query right away — see its own comment): the
+// previous generation is aborted here instead, and each account's own new sequence only waits long
+// enough for that same account's previous one to actually wind down (searchAccountChains), which
+// cancellation now makes quick — a poll loop stuck mid-schedule stops at its very next checkpoint
+// (see search-drive.ts) rather than running out however many seconds its schedule had left. That
+// wait still matters even with a near-instant cancellation: the one `executeJavaScript` read in
+// flight when the abort fires can't itself be interrupted (nothing can cancel one already issued),
+// so without it, this generation's own open keystroke could land on the page a beat before the
+// previous one's own closing Escape does, undoing what this generation had just opened.
+function runSearch(query: string): number {
+  searchAbort?.abort();
+  searchGeneration += 1;
+  const gen = searchGeneration;
+  const controller = new AbortController();
+  searchAbort = controller;
+  // A visible account's own page takes this window's native focus the moment it focuses its own
+  // search dialog to open it (see DriveOptions.onFocused in search-drive.ts) — confirmed live: the
+  // global search box itself went dead mid-query, the person's own further keystrokes going
+  // nowhere, until they noticed and clicked back into it. Reclaiming focus here the instant that
+  // happens, rather than only once this account's full search settles, is what keeps that window
+  // down to an unnoticeable flicker instead of lasting however long the slowest account takes.
+  const reclaimFocus = () => win?.webContents.focus();
+
+  for (const acc of state.accounts) {
+    const send = (result: {
+      status: SearchResultEvent['status'];
+      hits: SearchResultEvent['hits'];
+    }) => {
+      if (gen !== searchGeneration || !win || win.isDestroyed()) return;
+      const event: SearchResultEvent = { gen, accountId: acc.id, ...result };
+      win.webContents.send('search:result', event);
+    };
+    const sendLater = (result: Parameters<typeof send>[0]) => {
+      setImmediate(() => send(result));
+    };
+    const origin = new URL(urlOf(acc)).origin;
+    const previous = searchAccountChains.get(acc.id) ?? Promise.resolve();
+    const existingWc = views.get(acc.id)?.webContents;
+    if (existingWc && !existingWc.isDestroyed()) {
+      const run = previous
+        .then(() => {
+          // Already superseded again by the time this account's own turn came up (typing kept
+          // going while the previous generation was still winding down): skip it entirely, rather
+          // than open a dialog purely to immediately abort it.
+          if (gen !== searchGeneration) return { status: 'search-unavailable' as const, hits: [] };
+          return searchAccount(existingWc, acc.provider, acc.id, origin, query, {
+            signal: controller.signal,
+            onFocused: reclaimFocus,
+          });
+        })
+        .catch(() => ({ status: 'search-unavailable' as const, hits: [] }));
+      searchAccountChains.set(acc.id, run);
+      void run.then(sendLater);
+      continue;
+    }
+    // Not currently placed anywhere — excluded from the grid, or simply not opened this session
+    // (see placeViews/createView: a view is only ever created for an account placeViews is asked
+    // to show) — so there is no page at all yet to search. Load one now, purely to search it, the
+    // same way actually clicking the account would; kept off-screen the same way placeViews
+    // already keeps any account hidden once it is not the one shown (see its own comment: hiding a
+    // view only stops it being painted, a search already driving it live is unaffected — the same
+    // holds for a view that starts out hidden, since sendInputEvent is delivered to the renderer
+    // directly and does not depend on the view ever having been on screen). It is left in `views`
+    // afterward, loaded, the same as any other account that has been shown at least once — so a
+    // second search, or actually opening the account, finds it ready rather than starting cold
+    // again.
+    if (!win || win.isDestroyed()) {
+      sendLater({ status: 'search-unavailable', hits: [] });
+      continue;
+    }
+    const view = createView(acc, win);
+    const bounds = win.getContentBounds();
+    view.setBounds({
+      x: 0,
+      y: 0,
+      width: Math.max(bounds.width, 1),
+      height: Math.max(bounds.height, 1),
+    });
+    view.setVisible(false);
+    // searchAccount gets the longer, cold-specific schedules here (see their own comment in
+    // search-drive.ts): waitForLoad only waits for the page's own network load to finish, not for
+    // its client-side data to be ready, and the two confirmed live to be different things —
+    // worth the extra wait precisely because this account would otherwise come back empty on its
+    // very first search after a while, for no reason a person retrying the same search would ever
+    // suspect. Creating the view itself is never skipped, even for a generation already superseded
+    // by the time it would run — it is harmless preloading (see above), unlike actually driving a
+    // dialog on the page, which is.
+    const run = waitForLoad(view.webContents, COLD_LOAD_TIMEOUT_MS)
+      .then(() => previous)
+      .then(() => {
+        if (gen !== searchGeneration) return { status: 'search-unavailable' as const, hits: [] };
+        return searchAccount(view.webContents, acc.provider, acc.id, origin, query, {
+          focusSchedule: COLD_FOCUS_SCHEDULE,
+          resultsSchedule: COLD_RESULTS_SCHEDULE,
+          timeoutMs: COLD_SEARCH_TIMEOUT_MS,
+          signal: controller.signal,
+          onFocused: reclaimFocus,
+        });
+      })
+      .catch(() => ({ status: 'search-unavailable' as const, hits: [] }));
+    searchAccountChains.set(acc.id, run);
+    void run.then(sendLater);
+  }
+  return gen;
+}
+
+function isSearchTarget(value: unknown): value is SearchTarget {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  if (v.kind === 'url') return typeof v.url === 'string';
+  if (v.kind === 'replay') return typeof v.resultId === 'string';
+  return false;
+}
+
+/**
+ * Opens one search result's conversation (see SearchTarget): brings that account's page on
+ * screen (revealAccount), then either navigates it straight to the URL the result carries, or —
+ * Perplexity's id-only results, which have none — reopens that account's own search, retypes
+ * `query` (the one that found it), and clicks through to the option that still carries this id
+ * (openReplay, see search-drive.ts). False if the account is gone, its page is gone, or — for a
+ * replay — the result is no longer there to click.
+ */
+async function openSearchHit(
+  accountId: string,
+  target: SearchTarget,
+  query: string
+): Promise<boolean> {
+  const acc = findAccount(accountId);
+  const wc = views.get(accountId)?.webContents;
+  if (!acc || !wc || wc.isDestroyed() || !revealAccount(accountId)) return false;
+  if (target.kind === 'url') {
+    await wc.loadURL(target.url).catch(() => {});
+    return true;
+  }
+  return openReplay(wc, acc.provider, target.resultId, query);
+}
+
 function renameAccount(id: string, name: unknown): boolean {
   const acc = findAccount(id);
   const clean = typeof name === 'string' ? name.trim().slice(0, MAX_NAME) : '';
@@ -1884,6 +2143,101 @@ async function captureConversationDom(): Promise<void> {
   );
 }
 
+// The query every account is tested with — a fixed, nonsense string distinctive enough that if
+// an old, unrelated result ever matches it by coincidence, that would be obvious in the report.
+// There is no Electron dialog to type a different one into, and the whole point of this tool is
+// to need nothing from the person beyond triggering the menu item.
+const DIAGNOSE_QUERY = 'cenacle-diagnostic-query';
+
+// View → Development → Diagnose search (dev builds only, see search-diagnose.ts): runs the same
+// open/type/read sequence the live global search drives, against every account's own page in
+// turn, but samples every step closely and keeps the whole timeline instead of stopping at the
+// first result that looks done — built to tell apart two different explanations for the same
+// symptom (a typed query never changing what the panel shows): the typed characters never
+// reaching the real input at all, versus them landing but the results panel never reacting (what
+// withoutBackgroundThrottling in search-drive.ts was already built to fix, without resolving the
+// report that prompted this tool).
+//
+// Every page is hidden for the whole run, the same way (and the same reason — see placeViews)
+// the live search panel hides them all for as long as it stays open: that is the exact condition
+// the bug was reported under, so this reproduces it directly rather than asking the person to
+// hold the real search panel open and pick an account from underneath it, which the panel's own
+// backdrop does not even allow (see e2e/search-panel.spec.ts's "closes … on an outside click").
+// One menu click, every account, nothing to copy or select first.
+async function diagnoseSearch(): Promise<void> {
+  const info = async (detail: string) => {
+    const options = { type: 'info' as const, message: t('searchDiagnose.title'), detail };
+    if (win && !win.isDestroyed()) await dialog.showMessageBox(win, options);
+    else await dialog.showMessageBox(options);
+  };
+  if (diagnosingSearch) {
+    await info(t('searchDiagnose.running'));
+    return;
+  }
+  const candidates = state.accounts.flatMap((acc) => {
+    const wc = views.get(acc.id)?.webContents;
+    const driver = DRIVERS[acc.provider];
+    if (!wc || wc.isDestroyed() || !driver) return [];
+    return [{ acc, wc, driver }];
+  });
+  if (candidates.length === 0) {
+    await info(t('searchDiagnose.noAccount'));
+    return;
+  }
+  diagnosingSearch = true;
+  stopTween();
+  for (const view of views.values()) view.setVisible(false);
+  const reports: string[] = [];
+  try {
+    for (const { acc, wc, driver } of candidates) {
+      try {
+        const log = await runSearchDiagnosis(
+          wc,
+          acc.provider,
+          driver,
+          DIAGNOSE_QUERY,
+          process.platform
+        );
+        // The raw timeline above is deliberately uninterpreted (see runSearchDiagnosis) — this is
+        // the other half: what the live global search itself (searchAccount, same timeout budget
+        // a real search gets) actually concludes from this same page, right now. Read side by
+        // side, a timeline that looks fine but a verdict that still comes back empty or
+        // unavailable points at searchAccount's own done-check or timeout, not at the page.
+        const origin = new URL(urlOf(acc)).origin;
+        const verdict = await searchAccount(wc, acc.provider, acc.id, origin, DIAGNOSE_QUERY);
+        const verdictLine =
+          `\n\nWhat the live search itself concludes for this same query, right now ` +
+          `(searchAccount, same timeout budget a real search gets):\n` +
+          `  status=${verdict.status} hits=${verdict.hits.length}` +
+          (verdict.hits[0] ? ` firstTitle=${JSON.stringify(verdict.hits[0].title)}` : '');
+        reports.push(formatDiagnosisReport(log) + verdictLine);
+      } catch (err) {
+        // This account's page crashing or navigating away mid-run is exactly the kind of thing
+        // this tool is probing for, so it must not cost every other account its own result —
+        // same principle as sampleFor's own resilience in search-diagnose.ts, one level up.
+        const message = err instanceof Error ? err.message : String(err);
+        reports.push(
+          `Search diagnosis — ${acc.provider} — query: ${JSON.stringify(DIAGNOSE_QUERY)}\n\n` +
+            `Diagnosis failed before finishing: ${message}`
+        );
+      }
+    }
+  } finally {
+    // Whether every account ran or one of them threw, every page goes back exactly where it
+    // belongs (shown or not, per the current layout) the same way closing the real search panel
+    // does — not left hidden because the loop didn't reach the end.
+    applyLayout();
+    diagnosingSearch = false;
+  }
+  const report = reports.join(`\n\n${'='.repeat(72)}\n\n`);
+  const dir = path.join(app.getPath('userData'), 'search-diagnoses');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `diagnosis-${Date.now()}.txt`);
+  fs.writeFileSync(file, report, 'utf8');
+  clipboard.writeText(report);
+  await info(t('searchDiagnose.ok', { count: candidates.length, path: file }));
+}
+
 // View → Development → Record session (dev builds only, see session-recorder.ts): starts, then
 // stops, the recording of what the active account's page does, on one timeline with the decisions of
 // the diagnostics journal. The report is copied to the clipboard and saved next to state.json.
@@ -2042,6 +2396,13 @@ function resourceUsage(): ResourceUsage {
 // part of PersistedState/PublicState, so this is a one-shot push rather than a state field.
 function requestOpenSettings(): void {
   if (win && !win.isDestroyed()) win.webContents.send('open-settings');
+}
+
+// ⌘⇧F / Ctrl+Shift+F (see buildMenu) or the "Search all spaces" menu item: tell the sidebar to
+// open its own global-search panel. Same one-shot push as requestOpenSettings, for the same
+// reason — its open/closed state is transient UI state, not part of PersistedState/PublicState.
+function requestOpenSearch(): void {
+  if (win && !win.isDestroyed()) win.webContents.send('open-search');
 }
 
 // ------------------------------------------------------------------ IPC (interface → main process)
@@ -2245,6 +2606,13 @@ handle('settings:resetShortcut', (target) => {
 handle('account:reload', (id) => isId(id) && reloadAccount(id));
 handle('notifications:test', () => testNotifications());
 handle('resource-usage:get', () => resourceUsage());
+handle('search:run', (query) => (typeof query === 'string' ? runSearch(query) : -1));
+handle('search:setOpen', (open) => setSearchOpen(open === true));
+handle('search:open', (accountId, target, query) =>
+  isId(accountId) && isSearchTarget(target) && typeof query === 'string'
+    ? openSearchHit(accountId, target, query)
+    : false
+);
 
 // ------------------------------------------------------------------ menu
 
@@ -2352,6 +2720,12 @@ function buildMenu(): void {
       label: t('menu.view'),
       submenu: [
         {
+          label: t('menu.search'),
+          accelerator: 'CmdOrCtrl+Shift+F',
+          click: () => requestOpenSearch(),
+        },
+        { type: 'separator' },
+        {
           id: 'toggle-layout',
           label: state.layout === 'grid' ? t('menu.showSingle') : t('menu.showGrid'),
           accelerator: state.layoutShortcut,
@@ -2438,6 +2812,11 @@ function buildMenu(): void {
                     id: 'capture-conversation-dom',
                     label: t('menu.captureConversationDom'),
                     click: () => void captureConversationDom(),
+                  },
+                  {
+                    id: 'diagnose-search',
+                    label: t('menu.diagnoseSearch'),
+                    click: () => void diagnoseSearch(),
                   },
                   {
                     id: 'record-session',

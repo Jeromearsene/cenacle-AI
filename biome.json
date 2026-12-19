@@ -11,7 +11,8 @@
       "!yarn.lock",
       "!resources",
       "!.changeset",
-      "!CHANGELOG.md"
+      "!CHANGELOG.md",
+      "!e2e/fixtures/search"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },

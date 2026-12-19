@@ -37,6 +37,45 @@ test('opens from the menu with the input focused, the shortcut badge, and nothin
   await expect(panel.getByRole('listbox')).toHaveCount(0);
 });
 
+test("opening the panel claims back the window's own native focus, not just the input's DOM focus", async ({
+  launch,
+  service,
+}) => {
+  // `toBeFocused()` above only ever proves DOM focus inside this window's own renderer — true the
+  // instant SearchPanel's effect calls `input.focus()`, whatever native OS keyboard focus is doing
+  // meanwhile. The ordinary way this panel gets opened is from looking at an account a moment ago
+  // (selectAccount's own `activeContents()?.focus()` in index.ts), which leaves that account's own
+  // view holding the window's native focus — hiding it (setSearchOpen's own `setVisible(false)`)
+  // does not give that back on its own (see the `wc.on('focus', …)` handler's own comment: hidden
+  // is not the same as unfocused). A screen recording caught exactly this gap: several seconds of
+  // typing into a just-opened panel going nowhere at all, nothing wrong with the input's own DOM
+  // focus the whole time.
+  const { app, sidebar } = await launch();
+  const [wcId] = await waitForServices(app, service.url, 1);
+  const interfaceFocused = () =>
+    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.isFocused());
+  // Same technique as switcher-panel.spec.ts's own `focusInterface`: a freshly shown window has no
+  // real window manager here to give it the system's focus on its own, so the request is repeated
+  // until it has actually taken — establishing a known starting point before handing focus to the
+  // account view below.
+  await expect
+    .poll(() =>
+      app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.focus())
+    )
+    .toBeUndefined();
+  await expect.poll(interfaceFocused).toBe(true);
+
+  await app.evaluate(({ webContents }, id) => webContents.fromId(id)?.focus(), wcId);
+  await expect
+    .poll(() => app.evaluate(({ webContents }, id) => webContents.fromId(id)?.isFocused(), wcId))
+    .toBe(true);
+  await expect.poll(interfaceFocused).toBe(false);
+
+  await openSearch(app, sidebar);
+
+  await expect.poll(interfaceFocused).toBe(true);
+});
+
 test('closes on Escape and on an outside click', async ({ launch }) => {
   const { app, sidebar } = await launch();
   const panel = await openSearch(app, sidebar);

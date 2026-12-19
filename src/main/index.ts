@@ -1737,6 +1737,21 @@ function setSearchOpen(open: boolean): void {
   if (open) {
     stopTween();
     for (const view of views.values()) view.setVisible(false);
+    // Hiding the account views above does not, on its own, give this window's own webContents
+    // back the native keyboard focus: whichever account was active a moment ago (selectAccount,
+    // a grid drop…) explicitly took it with its own `.focus()` call, and that stays put until
+    // something else explicitly claims it back — a hidden view keeps whatever native focus it
+    // already had (see the `wc.on('focus', …)` handler just above, which deliberately ignores a
+    // hidden view regaining focus, for the same reason: hidden is not the same as unfocused).
+    // Without this, the panel's own renderer calling `input.focus()` on its search box (see
+    // SearchPanel.tsx) only moves *DOM* focus inside this webContents — real keystrokes keep
+    // going to the still-natively-focused account view instead, however long it takes before some
+    // other event (the first keystroke that is long enough to actually start a search, whose own
+    // account-side dialog focus reclaims this the same way — see runSearch's own reclaimFocus)
+    // happens to hand it back. Confirmed live: a screen recording caught exactly this — several
+    // seconds of typing into the newly opened panel going nowhere at all, until the first word's
+    // own search finally kicked off and, as a side effect, reclaimed focus.
+    win?.webContents.focus();
   } else {
     applyLayout();
   }

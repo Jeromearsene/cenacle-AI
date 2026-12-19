@@ -1,5 +1,11 @@
 # cenacle-ai
 
+## 0.21.3
+
+### Patch Changes
+
+- [#214](https://github.com/Jeromearsene/cenacle-AI/pull/214) [`151d558`](https://github.com/Jeromearsene/cenacle-AI/commit/151d55879c6978652c85ef8354db8c22e3973e68) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The keyboard focus ring of the "Schedule" button is now visible: it was drawn in the button's own color.
+
 ## 0.21.2
 
 ### Patch Changes

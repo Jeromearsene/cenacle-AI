@@ -73,9 +73,10 @@ export function ScheduleDialog({
   // the accent one) are not ordered by the class attribute but by the stylesheet, so the second
   // would not always win.
   const shape =
-    'h-8 cursor-pointer rounded-[7px] border px-3 text-[13px] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent';
-  const button = `${shape} border-line bg-transparent text-ink hover:bg-hover`;
-  const primary = `${shape} border-accent bg-accent font-medium text-white hover:opacity-90 disabled:cursor-default disabled:opacity-40`;
+    'h-8 cursor-pointer rounded-[7px] border px-3 text-[13px] focus-visible:outline-2 focus-visible:outline-accent';
+  const button = `${shape} border-line bg-transparent text-ink hover:bg-hover focus-visible:-outline-offset-2`;
+  // Its ring goes outside, with a gap: drawn inside, it would be accent on accent.
+  const primary = `${shape} border-accent bg-accent font-medium text-white hover:opacity-90 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-40`;
   return (
     <div
       data-testid="schedule-backdrop"

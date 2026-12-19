@@ -2405,7 +2405,7 @@ function requestOpenSearch(): void {
   if (win && !win.isDestroyed()) win.webContents.send('open-search');
 }
 
-// ------------------------------------------------------------------ IPC (interface → processus principal)
+// ------------------------------------------------------------------ IPC (interface → main process)
 
 /** The account and view whose page (main frame only) sent this message. */
 function senderAccount(event: IpcMainEvent): { id: string; view: WebContentsView } | null {
@@ -2940,7 +2940,7 @@ function createWindow(): void {
   applyLayout();
 }
 
-// ------------------------------------------------------------------ cycle de vie
+// ------------------------------------------------------------------ lifecycle
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();

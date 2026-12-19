@@ -137,6 +137,62 @@ export function useAccountDrag(state: PublicState | null) {
   return { drag, start };
 }
 
+export interface GroupDrag {
+  /** The service whose group is being dragged. */
+  id: string;
+  /** The group it would be put before or after, if the drop would move it. */
+  target: { id: string; after: boolean } | null;
+}
+
+/** The group under the pointer (its header or one of its rows). A group dragged down goes after
+ * the one it is dropped on, a group dragged up goes before it. */
+function groupTargetAt(s: PublicState, id: string, x: number, y: number): GroupDrag['target'] {
+  const row = document
+    .elementFromPoint(x, y)
+    ?.closest<HTMLElement>('[data-group-id], [data-account-id]');
+  const targetId =
+    row?.dataset.groupId ?? s.accounts.find((a) => a.id === row?.dataset.accountId)?.provider;
+  if (!targetId || targetId === id) return null;
+  const listed = visibleAccounts(s.accounts, s.providers, s.accountView);
+  const groups = [...new Set(listed.map((a) => a.provider))];
+  return { id: targetId, after: groups.indexOf(targetId) > groups.indexOf(id) };
+}
+
+/** Dragging the header of a group, in the grouped view, to another place among the groups. */
+export function useGroupDrag(state: PublicState) {
+  const [groupDrag, setGroupDrag] = useState<GroupDrag | null>(null);
+  const latest = useRef(state);
+  latest.current = state;
+
+  const start = useCallback((id: string, down: PointerEvent) => {
+    if (down.button !== 0) return;
+    const origin = { x: down.clientX, y: down.clientY };
+    let active = false;
+    trackPointer(
+      (e) => {
+        if (!active) {
+          if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < DRAG_THRESHOLD) return;
+          active = true;
+          void api.setDragging(true);
+        }
+        setGroupDrag({ id, target: groupTargetAt(latest.current, id, e.clientX, e.clientY) });
+      },
+      (e, cancelled) => {
+        if (active) {
+          const target =
+            !cancelled && e ? groupTargetAt(latest.current, id, e.clientX, e.clientY) : null;
+          if (target) void api.moveGroup(id, target.id, target.after);
+          void api.setDragging(false);
+          swallowNextClick();
+        }
+        setGroupDrag(null);
+      }
+    );
+  }, []);
+
+  return { groupDrag, start };
+}
+
 /** Dragging a resize handle between two cells. `resizing` is that handle meanwhile. */
 export function useDividerDrag() {
   const [resizing, setResizing] = useState<Divider | null>(null);

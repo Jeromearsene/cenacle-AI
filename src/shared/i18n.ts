@@ -44,6 +44,7 @@ const en = {
   'view.label': 'Display',
   'view.list': 'List',
   'view.grouped': 'Grouped',
+  'view.moveGroup': 'Drag to move this group (Alt+↑ / Alt+↓)',
   'layout.label': 'Layout',
   'layout.single': 'Single',
   'layout.grid': 'Grid',
@@ -413,6 +414,19 @@ const en = {
   'searchDiagnose.ok':
     '{count} account(s) diagnosed, every page hidden for the whole run (the same condition the live search panel puts them under). Copied to the clipboard, and saved to:\n{path}\n\nPaste the clipboard content in the chat.',
 
+  // session recording (see src/main/session-recorder.ts) — dev builds only
+  'menu.recordSession': 'Record session (dev)…',
+  'menu.stopSessionRecording': 'Stop session recording (dev)…',
+  'sessionRecord.title': 'Session recording',
+  'sessionRecord.noAccount': 'No account page to record.',
+  'sessionRecord.unsupported': 'Recording a session is not set up for {provider}.',
+  'sessionRecord.started':
+    'Recording started: requests, answer shapes and page changes are being written down, never a text.\n\nDo what you want to observe in the page (send a message, wait for the usage banner…), then choose “Stop session recording” in the same menu.',
+  'sessionRecord.startedNoAnswers':
+    'Recording started, but the answers of the page cannot be read (is DevTools open on it?): only requests and page changes are written down, never a text.\n\nDo what you want to observe in the page, then choose “Stop session recording” in the same menu.',
+  'sessionRecord.done':
+    '{count} lines over {seconds} s, copied to the clipboard and saved to:\n{path}\n\nPaste the clipboard content in the chat.',
+
   // test message sent from a hidden window (see src/main/auto-send.ts) — dev builds only
   'menu.sendTestMessage': 'Send test message (dev)…',
   'sendTest.title': 'Send a test message',
@@ -465,6 +479,7 @@ const fr: Record<MessageKey, string> = {
   'view.label': 'Affichage',
   'view.list': 'Liste',
   'view.grouped': 'Groupé',
+  'view.moveGroup': 'Glisser pour déplacer ce groupe (Alt+↑ / Alt+↓)',
   'layout.label': 'Mise en page',
   'layout.single': 'Un seul',
   'layout.grid': 'Grille',
@@ -831,6 +846,19 @@ const fr: Record<MessageKey, string> = {
     'Un diagnostic est déjà en cours : attends qu’il se termine, puis réessaie.',
   'searchDiagnose.ok':
     '{count} compte(s) diagnostiqué(s), chaque page étant cachée pendant toute la durée (la même condition que la recherche globale leur impose). Copié dans le presse-papiers, et enregistré dans :\n{path}\n\nColle le contenu du presse-papiers dans la conversation.',
+
+  // enregistrement de session (voir src/main/session-recorder.ts) — builds de dev uniquement
+  'menu.recordSession': 'Enregistrer une session (dev)…',
+  'menu.stopSessionRecording': 'Arrêter l’enregistrement de session (dev)…',
+  'sessionRecord.title': 'Enregistrement de session',
+  'sessionRecord.noAccount': 'Aucune page de compte à enregistrer.',
+  'sessionRecord.unsupported': 'L’enregistrement de session n’est pas prévu pour {provider}.',
+  'sessionRecord.started':
+    'Enregistrement lancé : les requêtes, la forme des réponses et les changements de la page sont notés, jamais un texte.\n\nFais dans la page ce que tu veux observer (envoyer un message, attendre la bannière de limite…), puis choisis « Arrêter l’enregistrement de session » dans le même menu.',
+  'sessionRecord.startedNoAnswers':
+    'Enregistrement lancé, mais les réponses de la page ne peuvent pas être lues (DevTools est-il ouvert dessus ?) : seuls les requêtes et les changements de la page sont notés, jamais un texte.\n\nFais dans la page ce que tu veux observer, puis choisis « Arrêter l’enregistrement de session » dans le même menu.',
+  'sessionRecord.done':
+    '{count} lignes sur {seconds} s, copiées dans le presse-papiers et enregistrées dans :\n{path}\n\nColle le contenu du presse-papiers dans le chat.',
 
   // message de test envoyé depuis une fenêtre cachée (voir src/main/auto-send.ts) — builds de dev uniquement
   'menu.sendTestMessage': 'Envoyer un message de test (dev)…',

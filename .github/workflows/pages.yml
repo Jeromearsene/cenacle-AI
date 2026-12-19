@@ -1,7 +1,7 @@
 name: Website
 
 # Builds the showcase site (site/, see scripts/site/build.mjs) and publishes it on GitHub Pages
-# whenever it changes on main.
+# whenever it changes on main, and once a day to refresh the download counts of the README badges.
 # One-time setup: Settings > Pages > Build and deployment > Source: "GitHub Actions".
 on:
   push:
@@ -11,6 +11,8 @@ on:
       - scripts/site/**
       - .github/workflows/pages.yml
   workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * *"
 
 permissions:
   contents: read
@@ -22,14 +24,17 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# The build and the deployment are two jobs on purpose:
+# - "Re-run failed jobs" then runs only the deployment again, on the artifact already uploaded.
+#   With a single job, a re-run uploaded a second "github-pages" artifact, and deploy-pages
+#   refused to pick one ("Multiple artifacts named github-pages were unexpectedly found").
+# - The deployment starts in a fresh job, a little after the upload. Right after it, GitHub's
+#   artifact API sometimes does not list the artifact yet ("No artifacts named github-pages").
 jobs:
-  deploy:
-    name: Deploy to GitHub Pages
+  build:
+    name: Build the site
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -43,11 +48,36 @@ jobs:
       - name: Build the site
         run: node scripts/site/build.mjs
 
+      - name: Count the downloads
+        run: node scripts/site/downloads.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
       - name: Upload the site
         uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy
         id: deployment
+        uses: actions/deploy-pages@v5
+        # A failure here is usually GitHub not listing the artifact yet: retry once below.
+        continue-on-error: true
+
+      - name: Wait before retrying
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+
+      - name: Deploy (retry)
+        id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5

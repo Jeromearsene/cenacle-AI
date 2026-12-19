@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { translator } from '../shared/i18n';
+import { displayOrder } from '../shared/provider-view';
 import {
   accountShortcutLabel,
   formatAccelerator,
@@ -109,11 +110,12 @@ export function App() {
   const providerLabel = (id: string) => state.providers.find((p) => p.id === id)?.label ?? id;
   // Shortcut of each account, only while ⌘ / Ctrl is held.
   const inGrid = new Set(state.rects.map((r) => r.id));
+  const ordered = displayOrder(state.accounts, state.providers, state.accountView);
   const shortcutOf = (id: string): string | null =>
     // an account outside the grid cannot be switched to, so it has no shortcut either
     showHints && (state.layout !== 'grid' || inGrid.has(id))
       ? accountShortcutLabel(
-          state.accounts.findIndex((a) => a.id === id),
+          ordered.findIndex((a) => a.id === id),
           isMac
         )
       : null;

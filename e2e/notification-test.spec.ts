@@ -120,7 +120,7 @@ test.describe('notification test: the page', () => {
 });
 
 test.describe('View → Development submenu', () => {
-  test('groups the developer tools, the resource usage, the notification test, the captures, the diagnosis and the test message', async ({
+  test('groups the developer tools, the resource usage, the notification test, the captures, the diagnosis, the session recording and the test message', async ({
     launch,
   }) => {
     const { app } = await launch();
@@ -141,6 +141,7 @@ test.describe('View → Development submenu', () => {
       'capture-send-requests',
       'capture-conversation-dom',
       'diagnose-search',
+      'record-session',
       'send-test-message',
     ]);
   });

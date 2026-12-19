@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"><img src="https://img.shields.io/github/v/release/Jeromearsene/cenacle-AI?label=version" alt="Dernière version"></a>
+  <a href="https://github.com/Jeromearsene/cenacle-AI/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fjeromearsene.github.io%2Fcenacle-AI%2Fbadges%2Fdownloads-total.json&label=t%C3%A9l%C3%A9chargements" alt="Téléchargements"></a>
   <a href="https://github.com/Jeromearsene/cenacle-AI/actions/workflows/ci.yml"><img src="https://github.com/Jeromearsene/cenacle-AI/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/plateformes-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="Plateformes : macOS, Windows, Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-CC%20BY--NC--SA%204.0-lightgrey" alt="Licence : CC BY-NC-SA 4.0"></a>
@@ -20,9 +21,14 @@ Un forfait gratuit ici, un compte pro là, un compte perso à côté. Cénacle l
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/fr-grid-dark.png">
-    <img src="docs/images/fr-grid.png" alt="Cénacle avec trois comptes côte à côte en mode grille (conversations de démonstration)" width="860">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/fr-grid-loop-dark.webp">
+    <img src="docs/images/fr-grid-loop.webp" alt="Cénacle : trois comptes côte à côte en mode grille, puis une cellule glissée sous une autre (conversations de démonstration)" width="860">
   </picture>
+</p>
+
+<p align="center">
+  <a href="https://jeromearsene.github.io/cenacle-AI/fr/#tour"><img src="site/assets/fr-tour-poster.webp" alt="Voir la visite de Cénacle en 50 secondes (vidéo, sans son)" width="430"></a><br>
+  <a href="https://jeromearsene.github.io/cenacle-AI/fr/#tour">▶ Voir la visite en 50 secondes</a>
 </p>
 
 ## ✨ Fonctionnalités
@@ -33,18 +39,18 @@ Un forfait gratuit ici, un compte pro là, un compte perso à côté. Cénacle l
 - **Les limites d'utilisation d'un coup d'œil** : quand Claude annonce que tu approches de ta limite, le compte affiche une pastille, l'heure de retour et un sablier, et tu es notifié quand il est de nouveau utilisable.
 - **Des notifications qu'on distingue** : le nom et la couleur du compte sur chaque notification ; un clic t'amène au bon compte.
 - **Rapide à piloter** : ⌘1…⌘9 pour aller à un compte, Ctrl+Tab pour les parcourir (maintiens-le pour voir les comptes). Les comptes masqués continuent de tourner : une longue réponse n'est pas interrompue.
-- **Aucune télémétrie, aucune collecte des conversations** : Cénacle n'a pas de serveur applicatif et ne nous envoie aucune statistique, donnée d'usage ou contenu de conversation. Les messages vont directement au service choisi ; l'app observe seulement en local la courte bannière de limite de Claude pour afficher l'heure de réinitialisation.
+- **Aucune télémétrie, aucune collecte des conversations** : Cénacle n'a pas de serveur applicatif et ne nous envoie aucune statistique, donnée d'usage ou contenu de conversation. Les messages vont directement au service choisi ; en local, l'app observe seulement la courte bannière de limite de Claude (pour afficher l'heure de réinitialisation), le début d'une réponse et l'ouverture du panneau latéral (pour le garder fermé si vous l'avez fermé).
 - **Multiplateforme, en français et en anglais** : macOS, Windows et Linux, avec un thème clair, sombre ou système ([⚙ Paramètres](docs/fr/usage.md#langue-et-thème)).
 
 ## ⬇️ Télécharger
 
 Récupère le dernier installateur sur la [page des versions](https://github.com/Jeromearsene/cenacle-AI/releases/latest) :
 
-| Système | Fichier                         |
-| ------- | ------------------------------- |
-| macOS   | `.dmg` (Apple Silicon et Intel) |
-| Windows | installateur `.exe`             |
-| Linux   | AppImage ou `.deb`              |
+| Système | Fichier                         | Téléchargements                                                                                                                                                                     |
+| ------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS   | `.dmg` (Apple Silicon et Intel) | ![Téléchargements macOS](https://img.shields.io/endpoint?url=https%3A%2F%2Fjeromearsene.github.io%2Fcenacle-AI%2Fbadges%2Fdownloads-macos.json&label=t%C3%A9l%C3%A9chargements)     |
+| Windows | installateur `.exe`             | ![Téléchargements Windows](https://img.shields.io/endpoint?url=https%3A%2F%2Fjeromearsene.github.io%2Fcenacle-AI%2Fbadges%2Fdownloads-windows.json&label=t%C3%A9l%C3%A9chargements) |
+| Linux   | AppImage ou `.deb`              | ![Téléchargements Linux](https://img.shields.io/endpoint?url=https%3A%2F%2Fjeromearsene.github.io%2Fcenacle-AI%2Fbadges%2Fdownloads-linux.json&label=t%C3%A9l%C3%A9chargements)     |
 
 Sur un Mac, tu peux aussi l'installer avec [Homebrew](https://brew.sh) :
 

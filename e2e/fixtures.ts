@@ -80,6 +80,37 @@ box.addEventListener('keydown', (e) => {
 });
 </script>`;
 
+/**
+ * A conversation with a side panel, marked up like Claude's: it opens by itself a moment after the
+ * page loads, its own button closes it and the one of the header opens it again. `opened` counts
+ * the times it was shown.
+ */
+const PANEL_PAGE = `<!doctype html><title>faux chat</title>
+<main id="thread"><button id="open" data-action="panel" aria-pressed="false">open panel</button></main>
+<aside id="panel"></aside>
+<script>
+window.opened = 0;
+const panel = document.getElementById('panel');
+const header = document.getElementById('open');
+const show = (open) => {
+  header.hidden = open;
+  header.setAttribute('aria-pressed', String(open));
+  panel.replaceChildren();
+  if (!open) return;
+  window.opened++;
+  const close = document.createElement('button');
+  close.id = 'close';
+  close.textContent = 'close panel';
+  close.setAttribute('data-testid', 'side-panel-toggle');
+  close.setAttribute('aria-expanded', 'true');
+  close.addEventListener('click', () => show(false));
+  panel.append(close);
+};
+window.showPanel = show;
+header.addEventListener('click', () => show(true));
+setTimeout(() => show(true), 600);
+</script>`;
+
 async function startService(): Promise<{ service: FakeService; close: () => Promise<void> }> {
   const pageUserAgents: string[] = [];
   const service: FakeService = {
@@ -93,6 +124,34 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
     if (req.url === '/favicon.png') {
       res.setHeader('content-type', 'image/png');
       res.end(FAVICON);
+      return;
+    }
+    // A call to the service's own RPC (Connect): answered in protobuf, as the real one does. The
+    // answer holds a text, a number and a moment (3 hours from now, as a Timestamp).
+    if (req.method === 'POST' && req.url?.startsWith('/claudeai-rpc/')) {
+      req.resume();
+      req.on('end', () => {
+        const at = Math.floor(Date.now() / 1000) + 3 * 3600;
+        const varint = (value: number) => {
+          const out: number[] = [];
+          let rest = value;
+          while (rest >= 0x80) {
+            out.push((rest % 0x80) | 0x80);
+            rest = Math.floor(rest / 0x80);
+          }
+          out.push(rest);
+          return out;
+        };
+        const timestamp = [0x08, ...varint(at)];
+        res.setHeader('content-type', 'application/proto');
+        res.end(
+          Buffer.from([
+            ...[0x0a, 0x0c, ...Buffer.from('secret value')],
+            ...[0x10, 0x07],
+            ...[0x1a, timestamp.length, ...timestamp],
+          ])
+        );
+      });
       return;
     }
     // The request a service page makes to send a message (see providers.ts): accepted and
@@ -112,7 +171,34 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
             /* the pages of the other tests send no body */
           }
         }
-        res.statusCode = req.url?.includes('/refused/') ? 429 : 200;
+        const refused = req.url?.includes('/refused/') === true;
+        res.statusCode = refused ? 429 : 200;
+        if (refused && message) {
+          // A refused message is answered in JSON, with the windows of the limit (as the real
+          // one does): the short one about to reset, and the weekly one in 4 days.
+          const at = Math.floor(Date.now() / 1000);
+          res.setHeader('content-type', 'application/json');
+          res.end(
+            JSON.stringify({
+              type: 'error',
+              error: {
+                type: 'rate_limit_error',
+                message: 'a text that is never kept',
+                details: {
+                  message_limit: {
+                    resetsAt: at + 2400,
+                    representativeClaim: 'five_hour',
+                    windows: {
+                      '5h': { status: 'rejected', resets_at: at + 2400, utilization: 1.01 },
+                      '7d': { status: 'allowed', resets_at: at + 4 * 86400, utilization: 0.1 },
+                    },
+                  },
+                },
+              },
+            })
+          );
+          return;
+        }
         res.setHeader(
           'content-type',
           message ? 'text/event-stream; charset=utf-8' : 'application/json'
@@ -127,6 +213,11 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
       res.statusCode = 302;
       res.setHeader('location', '/login');
       res.end();
+      return;
+    }
+    if (req.method === 'GET' && pathname === '/chat/panel') {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(PANEL_PAGE);
       return;
     }
     if (req.method === 'GET' && (pathname === '/new' || pathname.startsWith('/chat/'))) {
@@ -340,7 +431,7 @@ export const publicState = (sidebar: Page): Promise<PublicState> =>
 
 /** The parts of state.json that tests read or change between two launches. */
 export interface SavedState {
-  accounts: { id: string; autoGreeting?: boolean }[];
+  accounts: { id: string; autoGreeting?: boolean; sidePanelClosed?: boolean }[];
   usage?: Record<string, SavedUsage>;
   scheduled?: Record<string, { text: string; url: string | null }>;
   providerIcons?: Record<string, string>;

@@ -3,10 +3,11 @@ import { ipcRenderer, webFrame } from 'electron';
 
 // Preload for service pages (Claude, ChatGPT, Gemini…). It exposes NOTHING to the page: it
 // dresses up web notifications with the account's name and color dot, so you can tell which
-// account they come from, and it reports two things to the app: the text of the service's
-// usage-limit banner, and the fact that a reply started to stream (nothing else is read, nothing
-// leaves the machine). This file is self-contained (no local imports): a sandboxed preload cannot
-// load other modules.
+// account they come from, and it reports three things to the app: the text of the service's
+// usage-limit banner, the fact that a reply started to stream, and whether its side panel is open
+// or closed (nothing else is read, nothing leaves the machine). The one thing it does in a page is
+// to close that panel again when the user had closed it. This file is self-contained (no local
+// imports): a sandboxed preload cannot load other modules.
 
 const ARG_PREFIX = '--cenacle-notifications=';
 const CLICK_EVENT = 'cenacle:notification-click';
@@ -106,10 +107,13 @@ const MAX_BANNER_CHARS = 240;
 
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
 
-/** The text of the usage banner shown right now, or null. */
-function findBanner(): string | null {
+/** How a banner was found: by its marker, or by reading the text of the page. */
+type BannerFound = 'marked' | 'scan';
+
+/** The text of the usage banner shown right now, and how it was found, or null. */
+function findBanner(): { text: string; how: BannerFound } | null {
   const marked = document.querySelector(BANNER_SELECTOR)?.textContent;
-  if (marked) return squash(marked).slice(0, 400);
+  if (marked) return { text: squash(marked).slice(0, 400), how: 'marked' };
   if (!document.body) return null;
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -123,7 +127,7 @@ function findBanner(): string | null {
       block = block.parentElement;
     }
     const text = squash(block?.textContent ?? own);
-    if (text.length <= MAX_BANNER_CHARS && LIMIT_RE.test(text)) return text;
+    if (text.length <= MAX_BANNER_CHARS && LIMIT_RE.test(text)) return { text, how: 'scan' };
   }
   return null;
 }
@@ -154,21 +158,96 @@ function reportStartedReplies(): void {
   if (started) ipcRenderer.send('account:message-sent');
 }
 
+// The side panel (Claude: the one that shows artifacts). The service opens it again by itself when a
+// conversation is loaded, so Cénacle remembers that the user closed it, and closes it again after a
+// restart or a reload. Its button is found by its test id, whatever the interface language; the
+// markup is the service's to change, and nothing happens when it is not found.
+const SIDE_PANEL_OPEN = '[data-testid="side-panel-toggle"][aria-expanded="true"]';
+// A panel that goes away this long after a click or a key press was closed by the user. Without
+// one, the service did it (the window got narrow, say), which is not a choice to remember.
+const GESTURE_MS = 2000;
+// Time the service is given to close the panel before its button is pressed again.
+const CLOSE_RETRY_MS = 500;
+
+// null until the app has answered; true until the user touches the page: from then on the panel is
+// theirs, and what they do with it is what gets remembered.
+let keepPanelClosed: boolean | null = null;
+let lastGestureAt = 0;
+let lastCloseAt = 0;
+// The page the panel was last seen open on: going to another conversation closes it too.
+let panelOpenOn: string | null = null;
+
+/** The button that closes the side panel, when the panel is open. */
+function openPanelButton(): HTMLElement | null {
+  for (const button of document.querySelectorAll<HTMLElement>(SIDE_PANEL_OPEN)) {
+    if (!button.closest('[inert], [hidden]')) return button;
+  }
+  return null;
+}
+
+function closeSidePanel(): void {
+  const button = openPanelButton();
+  if (!button || Date.now() - lastCloseAt < CLOSE_RETRY_MS) return;
+  lastCloseAt = Date.now();
+  button.click();
+}
+
+// Noted as soon as it shows: it can be closed again before the next scan.
+function noteOpenPanel(): void {
+  if (keepPanelClosed !== false || !openPanelButton()) return;
+  if (panelOpenOn === null) ipcRenderer.send('account:side-panel', true);
+  panelOpenOn = location.pathname;
+}
+
+// Told at the next scan only, once the page has settled: when the user goes to another
+// conversation, the panel can go away a moment before the address changes.
+function noteClosedPanel(): void {
+  if (keepPanelClosed !== false || panelOpenOn === null || openPanelButton()) return;
+  const closedByUser = panelOpenOn === location.pathname && Date.now() - lastGestureAt < GESTURE_MS;
+  if (closedByUser) ipcRenderer.send('account:side-panel', false);
+  panelOpenOn = null;
+}
+
+// Only real input counts (the click made above is not one), and a modifier alone is not: ⌘ / Ctrl
+// is held to see the account numbers.
+function noteGesture(event: Event): void {
+  if (!event.isTrusted) return;
+  if (event instanceof KeyboardEvent && ['Meta', 'Control', 'Alt', 'Shift'].includes(event.key)) {
+    return;
+  }
+  lastGestureAt = Date.now();
+  keepPanelClosed = false;
+}
+
+window.addEventListener('pointerdown', noteGesture, true);
+window.addEventListener('keydown', noteGesture, true);
+
+void ipcRenderer.invoke('account:side-panel-closed').then((closed: unknown) => {
+  // A click made while waiting for the answer already settled it.
+  keepPanelClosed ??= closed === true;
+  if (keepPanelClosed) closeSidePanel();
+  scheduleScan();
+});
+
 let lastBanner: string | null = null;
 let scanTimer: ReturnType<typeof setTimeout> | undefined;
 
 function reportBanner(): void {
-  const text = findBanner();
+  const banner = findBanner();
+  const text = banner?.text ?? null;
   if (text === lastBanner) return;
   lastBanner = text;
   // A vanished banner says nothing: the limit stays until its reset time.
-  if (text) ipcRenderer.send('account:quota-banner', text);
+  if (banner) ipcRenderer.send('account:quota-banner', banner.text, banner.how);
 }
 
 function scan(): void {
   scanTimer = undefined;
   reportBanner();
   reportStartedReplies();
+  if (keepPanelClosed) closeSidePanel();
+  noteOpenPanel();
+  noteClosedPanel();
 }
 
 function scheduleScan(): void {
@@ -176,13 +255,151 @@ function scheduleScan(): void {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  new MutationObserver(scheduleScan).observe(document.documentElement, {
+  new MutationObserver(() => {
+    // At once: a panel to close is then hardly seen, and one that opens is not missed.
+    if (keepPanelClosed) closeSidePanel();
+    noteOpenPanel();
+    scheduleScan();
+  }).observe(document.documentElement, {
     childList: true,
     subtree: true,
     characterData: true,
-    // A reply starts to stream when its attribute changes.
+    // A reply starts to stream, or the side panel opens or closes, when an attribute changes.
     attributes: true,
-    attributeFilter: ['data-is-streaming'],
+    attributeFilter: ['data-is-streaming', 'aria-expanded', 'hidden', 'inert'],
   });
   scan();
+});
+
+// ---- Session recording (dev builds only).
+//
+// While View → Development → Record session runs, the main process asks (`recorder:set`) for what
+// this page does to be reported: elements that appear, go away or change, told by tag, `data-testid`,
+// role and a few state attributes, and whether the message box holds something. Never a text. A
+// packaged app never asks, and ignores what it would be told (see src/main/session-recorder.ts).
+const MARKED = '[data-testid],[role="alert"],[role="status"],[aria-live]';
+const COMPOSER =
+  '[data-testid="chat-input"], div[contenteditable="true"][role="textbox"], div.ProseMirror[contenteditable="true"]';
+const WATCHED_ATTRIBUTES = [
+  'data-is-streaming',
+  'aria-busy',
+  'aria-disabled',
+  'aria-expanded',
+  'disabled',
+  'data-state',
+];
+const MAX_QUEUED = 500;
+const MAX_PER_ELEMENT = 8;
+
+interface RecordedEvent {
+  at: number;
+  kind: 'added' | 'removed' | 'attr' | 'composer';
+  selector: string;
+  attr?: string;
+  value?: string;
+}
+
+let recorderObserver: MutationObserver | undefined;
+const recorderQueue: RecordedEvent[] = [];
+let recorderTimer: ReturnType<typeof setTimeout> | undefined;
+let composerFilled: boolean | undefined;
+
+/** `div[data-testid=x][role=y]`: how the recorder names an element, or null if it says nothing. */
+function describeElement(el: Element): string | null {
+  const testId = el.getAttribute('data-testid');
+  const role = el.getAttribute('role');
+  const live = el.getAttribute('aria-live');
+  if (!testId && !role && !live) return null;
+  let text = el.tagName.toLowerCase();
+  if (testId) text += `[data-testid=${testId}]`;
+  if (role) text += `[role=${role}]`;
+  if (live) text += `[aria-live=${live}]`;
+  return text;
+}
+
+function queueEvent(event: RecordedEvent): void {
+  if (recorderQueue.length < MAX_QUEUED) recorderQueue.push(event);
+}
+
+/** An element that came or went, and the marked elements inside it. */
+function queueElement(node: Node, kind: 'added' | 'removed', at: number): void {
+  if (!(node instanceof Element)) return;
+  const own = describeElement(node);
+  if (own) queueEvent({ at, kind, selector: own });
+  let shown = 0;
+  for (const inner of node.querySelectorAll(MARKED)) {
+    if (shown++ >= MAX_PER_ELEMENT) break;
+    const selector = describeElement(inner);
+    if (selector) queueEvent({ at, kind, selector });
+  }
+}
+
+function flushRecorder(): void {
+  recorderTimer = undefined;
+  const filled = (document.querySelector(COMPOSER)?.textContent ?? '').trim().length > 0;
+  if (filled !== composerFilled) {
+    composerFilled = filled;
+    queueEvent({
+      at: Date.now(),
+      kind: 'composer',
+      selector: 'composer',
+      value: filled ? 'filled' : 'empty',
+    });
+  }
+  while (recorderQueue.length > 0) {
+    ipcRenderer.send('account:record-dom', recorderQueue.splice(0, 200));
+  }
+}
+
+function scheduleFlush(): void {
+  if (recorderTimer === undefined) recorderTimer = setTimeout(flushRecorder, 200);
+}
+
+function startRecorder(): void {
+  if (recorderObserver) return;
+  composerFilled = undefined;
+  recorderObserver = new MutationObserver((mutations) => {
+    const at = Date.now();
+    for (const mutation of mutations) {
+      if (mutation.type === 'attributes') {
+        const target = mutation.target;
+        const name = mutation.attributeName;
+        if (!(target instanceof Element) || !name) continue;
+        const value = target.getAttribute(name);
+        const selector = describeElement(target);
+        if (selector && value !== mutation.oldValue) {
+          queueEvent({ at, kind: 'attr', selector, attr: name, value: value ?? '' });
+        }
+      } else if (mutation.type === 'childList') {
+        for (const node of mutation.addedNodes) queueElement(node, 'added', at);
+        for (const node of mutation.removedNodes) queueElement(node, 'removed', at);
+      }
+    }
+    scheduleFlush();
+  });
+  recorderObserver.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    // What is typed in the message box changes its text: only whether it is empty is told.
+    characterData: true,
+    attributes: true,
+    attributeOldValue: true,
+    attributeFilter: WATCHED_ATTRIBUTES,
+  });
+  document.addEventListener('input', scheduleFlush, true);
+  // A first look, so that the recording says what the page already shows.
+  scheduleFlush();
+}
+
+function stopRecorder(): void {
+  recorderObserver?.disconnect();
+  recorderObserver = undefined;
+  document.removeEventListener('input', scheduleFlush, true);
+  if (recorderTimer !== undefined) clearTimeout(recorderTimer);
+  flushRecorder();
+}
+
+ipcRenderer.on('recorder:set', (_event, on: unknown) => {
+  if (on === true) startRecorder();
+  else stopRecorder();
 });

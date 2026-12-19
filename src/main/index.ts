@@ -4,6 +4,7 @@ import path from 'node:path';
 import type {
   HandlerDetails,
   IpcMainEvent,
+  IpcMainInvokeEvent,
   MenuItemConstructorOptions,
   MessageBoxOptions,
   Rectangle,
@@ -59,7 +60,7 @@ import {
 } from '../shared/i18n';
 import { isId } from '../shared/id';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
-import { activeFilter } from '../shared/provider-view';
+import { activeFilter, displayOrder, moveGroup } from '../shared/provider-view';
 import { formatTime, parseBanner, type QuotaInfo } from '../shared/quota';
 import type { SearchResultEvent, SearchTarget } from '../shared/search';
 import {
@@ -98,11 +99,14 @@ import { dockIconFile, windowIconFile } from './app-icon';
 import { type AutoMessageTrace, createAutoMessage } from './auto-message';
 import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
 import { attachContextMenu } from './context-menu';
-import { createDiagnosticsLog, momentDetail } from './diagnostics-log';
+import { bannerStart, createDiagnosticsLog, momentDetail } from './diagnostics-log';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
+import { checkEstimate, createWindowGaps } from './estimate-accuracy';
 import { closeHiddenPages, createHiddenPage } from './hidden-window';
 import type { KeyInput } from './key-input';
 import { OAUTH_PATH, restorableUrl } from './last-url';
+import type { LimitAnswer } from './limit-answer';
+import { createLimitReader, type LimitReader } from './limit-reader';
 import { ignoreShortcutsWhile } from './menu-guard';
 import {
   formatReport,
@@ -128,6 +132,7 @@ import {
   providerOf,
 } from './providers';
 import { createQuotaTracker } from './quota';
+import { createResponseProbe, type ResponseProbe } from './response-probe';
 import { captureScript, parseCaptureOutcome } from './search-capture';
 import { formatDiagnosisReport, runSearchDiagnosis } from './search-diagnose';
 import {
@@ -140,6 +145,13 @@ import {
 } from './search-drive';
 import { countRecognized, createRequestLog, formatRequests, type RequestLog } from './send-capture';
 import { watchSentMessages } from './sent-message';
+import {
+  cleanDomEvents,
+  createSessionRecorder,
+  formatRecording,
+  landmarksScript,
+  parseLandmarks,
+} from './session-recorder';
 import { createShortcutHint, shortcutModifierFor } from './shortcut-hint';
 import { isAccountColor, MAX_NAME, makeAccount, PALETTE, readState, writeStateFile } from './state';
 import { createSwitcher } from './switcher-view';
@@ -281,6 +293,11 @@ function requestLogOf(id: string): RequestLog {
   return log;
 }
 
+// Dev builds only: the session being recorded, if any (see session-recorder.ts). The probe reads
+// the shape of the answers through the page's debugger; it is null when that was not possible.
+const sessionRecorder = createSessionRecorder();
+let recording: { id: string; probe: ResponseProbe | null; answers: string } | null = null;
+
 // The "claude-" prefix is historical (the tool only handled Claude): it names the session
 // folder of every account, whatever the service. Changing it would lose the sign-ins.
 const partitionOf = (id: string) => `persist:claude-${id}`;
@@ -314,6 +331,30 @@ const journal = createDiagnosticsLog({
   },
 });
 
+// What a service says of its windows when it refuses a message (see limit-answer.ts), read through
+// the page's debugger. The weekly window is kept (the banner of the page does not give it); the
+// short one is only journaled, next to what the banner says, to compare them.
+function noteLimitAnswer(id: string, answer: LimitAnswer): void {
+  journal.record('limit-answer', who(id), {
+    claim: answer.claim,
+    windows: answer.windows.length,
+    resetsAt: momentDetail(answer.resetsAt),
+    sessionResetsAt: momentDetail(answer.session?.resetsAt),
+    sessionUtilization: answer.session?.utilization ?? null,
+    weeklyResetsAt: momentDetail(answer.weekly?.resetsAt),
+    weeklyUtilization: answer.weekly?.utilization ?? null,
+  });
+  if (answer.weekly && quota.reportWeekly(id, answer.weekly)) {
+    journal.record('weekly-known', who(id), {
+      resetsAt: momentDetail(answer.weekly.resetsAt),
+      utilization: answer.weekly.utilization ?? null,
+    });
+  }
+}
+
+/** The readers of refused messages, by account id (one per account whose service has them). */
+const limitReaders = new Map<string, LimitReader>();
+
 /** How an account is named in the journal: the name it has, its service and its id. */
 function who(id: string): string {
   const acc = state?.accounts.find((a) => a.id === id);
@@ -339,6 +380,8 @@ function noteMessageSent(id: string, from: 'page' | 'auto'): void {
   journal.record('message-sent', who(id), {
     from,
     windowOpened: opened,
+    // How long the account stayed idle after its window ended, before this first message.
+    ...(opened ? { afterEndMin: windowGaps.opened(id, Date.now()) } : {}),
     // Why no window was deduced: one is known already, or the last one was never seen ending.
     ...(opened ? {} : { reason: known ? 'window-already-known' : 'window-end-unknown' }),
   });
@@ -456,6 +499,9 @@ function scheduleSave(): void {
 
 // ------------------------------------------------------------------ usage limits
 
+// When each account's last window ended, to tell in the journal how long it stayed idle after it.
+const windowGaps = createWindowGaps();
+
 // The service pages report the usage banner they show (see preload/service.ts); the tracker
 // turns it into a state per account and wakes up when the limit is reset.
 const quota = createQuotaTracker({
@@ -474,6 +520,7 @@ const quota = createQuotaTracker({
   // What ended while the computer slept is told when it wakes (see `powerMonitor` below), what
   // ended while the app was closed when the state is put back (`launching`).
   onWindowEnded: (id, end) => {
+    windowGaps.ended(id, end.endedAt);
     journal.record('window-ended', who(id), {
       endedAt: momentDetail(end.endedAt),
       exact: end.exact,
@@ -1025,14 +1072,20 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
   if (provider.ua === 'clean') session.fromPartition(partition).setUserAgent(CLEAN_USER_AGENT);
   // A message accepted by the service opens a usage window when the previous one has ended.
   if (provider.sentMessage) {
-    // Dev builds keep the POST requests of the page for View → Development → Capture send requests.
+    // Dev builds keep the POST requests of the page for View → Development → Capture send requests,
+    // and every request while a session is recorded (View → Development → Record session).
     const log = app.isPackaged ? null : requestLogOf(acc.id);
     watchSentMessages(
       session.fromPartition(partition),
       new URL(urlOf(acc)).origin,
       provider.sentMessage,
       () => quota.messageSent(acc.id),
-      log ? (request, recognized) => log.add(request, recognized, Date.now()) : undefined
+      log
+        ? (request, recognized) => {
+            log.add(request, recognized, Date.now());
+            if (recording?.id === acc.id) sessionRecorder.request(request, recognized, Date.now());
+          }
+        : undefined
     );
   }
 
@@ -1053,6 +1106,24 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
   attachContextMenu(wc, t);
   trackShortcutHint(wc);
   wc.on('page-favicon-updated', (_event, favicons) => void learnProviderIcon(acc, wc, favicons));
+  // A page that loads while its session is recorded (a reload, a new address) is told again.
+  wc.on('dom-ready', () => {
+    if (recording?.id === acc.id) wc.send('recorder:set', true);
+  });
+  // The answer to a refused message tells the weekly window too. The debugger is the page's only
+  // once a recording or DevTools has it: the reader gives it up then, and takes it back on a load.
+  if (provider.sentMessage) {
+    const reader = createLimitReader(
+      wc.debugger,
+      new URL(urlOf(acc)).origin,
+      provider.sentMessage.path,
+      (answer) => noteLimitAnswer(acc.id, answer)
+    );
+    limitReaders.set(acc.id, reader);
+    wc.on('dom-ready', () => {
+      if (recording?.id !== acc.id) reader.start();
+    });
+  }
   wc.on('did-create-window', (child) => {
     child.webContents.setWindowOpenHandler(onWindowOpen);
     attachContextMenu(child.webContents, t);
@@ -1103,6 +1174,8 @@ function destroyView(id: string): void {
   const view = views.get(id);
   if (!view) return;
   views.delete(id);
+  limitReaders.get(id)?.stop();
+  limitReaders.delete(id);
   if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
   if (!view.webContents.isDestroyed()) view.webContents.close();
 }
@@ -1370,9 +1443,14 @@ function addAccount(providerId: string): string {
   return acc.id;
 }
 
+/** The accounts in the order of the sidebar, which the shortcut numbers follow. */
+function orderedAccounts(): Account[] {
+  return displayOrder(state.accounts, Object.values(PROVIDERS), state.accountView);
+}
+
 /** The accounts one can switch to: in grid mode, only the ones that are in the grid. */
 function selectableIds(): string[] {
-  return state.layout === 'grid' ? leaves(state.grid) : state.accounts.map((a) => a.id);
+  return state.layout === 'grid' ? leaves(state.grid) : orderedAccounts().map((a) => a.id);
 }
 
 function selectAccount(id: string): boolean {
@@ -1430,11 +1508,21 @@ function setLayout(mode: Layout): void {
   refresh();
 }
 
-/** Only the sidebar list changes: the pages, the grid and the shortcuts stay as they are. */
+/** Puts the group of a service before (or after) another one in the grouped view. */
+function reorderGroup(id: string, targetId: string, after: boolean): boolean {
+  const providers = Object.values(PROVIDERS);
+  const groups = moveGroup(state.accounts, providers, state.accountView, id, targetId, after);
+  if (!groups) return false;
+  state.accountView = { ...state.accountView, groups };
+  refresh({ relayout: false });
+  return true;
+}
+
+/** The sidebar list and the shortcut numbers follow it: the pages and the grid stay as they are. */
 function setAccountView(filter: unknown, sort: unknown): void {
   if (filter !== null && !isProviderId(filter)) return;
   if (sort !== 'manual' && sort !== 'provider') return;
-  state.accountView = { filter, sort };
+  state.accountView = { ...state.accountView, filter, sort };
   refresh({ relayout: false });
 }
 
@@ -1885,6 +1973,7 @@ async function removeAccount(id: string): Promise<boolean> {
 
   destroyView(id);
   quota.forget(id);
+  windowGaps.forget(id);
   autoMessage.cancel(id);
   delete state.greetingChats[id];
   delete state.scheduled[id];
@@ -2134,6 +2223,84 @@ async function diagnoseSearch(): Promise<void> {
   await info(t('searchDiagnose.ok', { count: candidates.length, path: file }));
 }
 
+// View → Development → Record session (dev builds only, see session-recorder.ts): starts, then
+// stops, the recording of what the active account's page does, on one timeline with the decisions of
+// the diagnostics journal. The report is copied to the clipboard and saved next to state.json.
+async function toggleSessionRecording(): Promise<void> {
+  const info = async (detail: string) => {
+    const options = { type: 'info' as const, message: t('sessionRecord.title'), detail };
+    if (win && !win.isDestroyed()) await dialog.showMessageBox(win, options);
+    else await dialog.showMessageBox(options);
+  };
+
+  if (recording) {
+    const current = recording;
+    recording = null;
+    const wc = views.get(current.id)?.webContents;
+    const alive = wc && !wc.isDestroyed() ? wc : null;
+    // The page reports what it still holds, and the last answers are read, before it all stops.
+    alive?.send('recorder:set', false);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    current.probe?.stop();
+    if (alive) limitReaders.get(current.id)?.start();
+    const landmarks = alive
+      ? parseLandmarks(await alive.executeJavaScript(landmarksScript()).catch(() => null))
+      : [];
+    const done = sessionRecorder.finish(Date.now());
+    buildMenu();
+    if (!done) return;
+    const report = formatRecording({
+      recording: done,
+      journal: journal.entries(),
+      landmarks,
+      answers: current.answers,
+    });
+    const dir = path.join(app.getPath('userData'), 'session-recordings');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${done.provider}-${done.startedAt}.txt`);
+    fs.writeFileSync(file, report, 'utf8');
+    clipboard.writeText(report);
+    await info(
+      t('sessionRecord.done', {
+        count: String(done.entries.length),
+        seconds: String(Math.round((done.endedAt - done.startedAt) / 1000)),
+        path: file,
+      })
+    );
+    return;
+  }
+
+  const acc = findAccount(state.activeId);
+  const wc = activeContents();
+  if (!acc || !wc) {
+    await info(t('sessionRecord.noAccount'));
+    return;
+  }
+  // The requests are watched for the services whose way of taking a message is known.
+  if (!providerOf(acc.provider).sentMessage) {
+    await info(t('sessionRecord.unsupported', { provider: acc.provider }));
+    return;
+  }
+  const origin = new URL(urlOf(acc)).origin;
+  sessionRecorder.start(acc.provider, origin, Date.now(), who(acc.id));
+  recording = { id: acc.id, probe: null, answers: 'not read' };
+  // The recording takes the page's debugger: the reader of refused messages gives it up.
+  limitReaders.get(acc.id)?.stop();
+  const probe = createResponseProbe(wc.debugger, origin, (answer) =>
+    sessionRecorder.body(answer, answer.lines, answer.at, answer.stream)
+  );
+  const started = await probe.start();
+  if (recording) {
+    recording.probe = started.ok ? probe : null;
+    recording.answers = started.ok
+      ? 'shapes of JSON, event-stream and protobuf answers read through the page debugger'
+      : `not read, the page debugger could not be attached (${started.reason})`;
+  }
+  wc.send('recorder:set', true);
+  buildMenu();
+  await info(t(started.ok ? 'sessionRecord.started' : 'sessionRecord.startedNoAnswers'));
+}
+
 // What View → Development → Send test message sends.
 const TEST_MESSAGE = 'Bonjour';
 
@@ -2263,7 +2430,7 @@ ipcMain.on('account:notification-click', (event) => {
 });
 
 // The account whose service page (main frame) sent this message, if any.
-function accountOfPage(event: IpcMainEvent): Account | undefined {
+function accountOfPage(event: IpcMainEvent | IpcMainInvokeEvent): Account | undefined {
   const entry = [...views].find(([, view]) => view.webContents === event.sender);
   if (!entry || event.senderFrame !== event.sender.mainFrame) return undefined;
   return findAccount(entry[0]);
@@ -2271,23 +2438,31 @@ function accountOfPage(event: IpcMainEvent): Account | undefined {
 
 // The usage banner read in a service page. Only the main frame of a service that has such a
 // banner is listened to, and the text is bounded: it is parsed, never displayed or stored.
-ipcMain.on('account:quota-banner', (event, text: unknown) => {
+ipcMain.on('account:quota-banner', (event, text: unknown, how: unknown) => {
   const acc = accountOfPage(event);
   if (!acc || !providerOf(acc.provider).usageBanner) return;
   if (typeof text !== 'string' || text.length === 0 || text.length > 500) return;
+  // How the page found it: by its marker, or by reading the text of the page (see preload/service.ts).
+  const found = how === 'marked' || how === 'scan' ? how : 'unknown';
   const read = parseBanner(text, Date.now());
+  // A banner replaces the estimate of the window: what it was has to be taken before.
+  const estimated = quota.sessions()[acc.id];
   const changed = quota.report(acc.id, text);
   if (!read) {
     // The text is the service's notice, not the user's: its start helps to see what was not understood.
     journal.record('banner-unreadable', who(acc.id), {
       length: text.length,
-      start: text.slice(0, 80),
+      start: bannerStart(text, found),
+      found,
     });
   } else if (changed) {
     journal.record('banner-read', who(acc.id), {
       level: read.level,
       resetsAt: momentDetail(read.resetsAt),
+      found,
     });
+    // The first real end after an estimate says how far the estimate was.
+    if (estimated) journal.record('estimate-checked', who(acc.id), checkEstimate(estimated, read));
     noteWindow(acc.id, 'banner');
   }
 });
@@ -2298,6 +2473,32 @@ ipcMain.on('account:message-sent', (event) => {
   const acc = accountOfPage(event);
   if (!acc || !providerOf(acc.provider).sentMessageInPage) return;
   noteMessageSent(acc.id, 'page');
+});
+
+// The side panel of a service page (see preload/service.ts): the page asks, each time it loads,
+// whether the user had closed it, then tells when that changes.
+ipcMain.handle('account:side-panel-closed', (event) => {
+  const acc = accountOfPage(event);
+  return !!acc && providerOf(acc.provider).sidePanel === true && acc.sidePanelClosed === true;
+});
+
+ipcMain.on('account:side-panel', (event, open: unknown) => {
+  const acc = accountOfPage(event);
+  if (!acc || !providerOf(acc.provider).sidePanel || typeof open !== 'boolean') return;
+  if (open === !acc.sidePanelClosed) return;
+  if (open) delete acc.sidePanelClosed;
+  else acc.sidePanelClosed = true;
+  scheduleSave();
+});
+
+// What the page does while its session is recorded (dev builds only, see session-recorder.ts): the
+// page is a website, so what it says is cleaned before it is kept.
+ipcMain.on('account:record-dom', (event, raw: unknown) => {
+  if (app.isPackaged || !recording) return;
+  const sender = senderAccount(event);
+  if (!sender || sender.id !== recording.id) return;
+  const now = Date.now();
+  sessionRecorder.dom(cleanDomEvents(raw, now), now);
 });
 
 function handle(channel: string, fn: (...args: unknown[]) => unknown): void {
@@ -2339,6 +2540,14 @@ handle(
   'accounts:move',
   (id, targetId, after) =>
     isId(id) && isId(targetId) && typeof after === 'boolean' && reorderAccount(id, targetId, after)
+);
+handle(
+  'accounts:moveGroup',
+  (id, targetId, after) =>
+    isProviderId(id) &&
+    isProviderId(targetId) &&
+    typeof after === 'boolean' &&
+    reorderGroup(id, targetId, after)
 );
 handle('layout:set', (mode) => setLayout(mode as Layout));
 handle('view:set', (view) => {
@@ -2399,7 +2608,7 @@ const SIDEBAR_MODE_LABELS: Record<SidebarMode, MessageKey> = {
 };
 
 function buildMenu(): void {
-  const accountItems: MenuItemConstructorOptions[] = state.accounts
+  const accountItems: MenuItemConstructorOptions[] = orderedAccounts()
     .slice(0, MAX_ACCOUNT_SHORTCUTS)
     .map((acc, i) => ({
       label: acc.name.replace(/&/g, '&&'),
@@ -2593,6 +2802,11 @@ function buildMenu(): void {
                     id: 'diagnose-search',
                     label: t('menu.diagnoseSearch'),
                     click: () => void diagnoseSearch(),
+                  },
+                  {
+                    id: 'record-session',
+                    label: recording ? t('menu.stopSessionRecording') : t('menu.recordSession'),
+                    click: () => void toggleSessionRecording(),
                   },
                   {
                     id: 'send-test-message',

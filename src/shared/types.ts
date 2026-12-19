@@ -37,6 +37,8 @@ export interface Account {
   provider: string;
   /** Address of the conversation the account was on, reopened at the next launch. */
   lastUrl?: string;
+  /** The user closed the side panel of the service's page: it is closed again when reloaded. */
+  sidePanelClosed?: boolean;
   /**
    * Say hello when a usage window ends, so the next one starts by itself (see
    * main/auto-greeting.ts). Only for services that can be written to from a hidden page.
@@ -52,6 +54,8 @@ export interface AccountView {
   /** A service id to list alone, or null for every service. */
   filter: string | null;
   sort: AccountSort;
+  /** Service ids, in the order the user gave their groups. Absent: the order of the service list. */
+  groups?: string[];
 }
 
 export interface Bounds {
@@ -230,6 +234,8 @@ export interface MultiApi {
   removeAccount(id: string): Promise<boolean>;
   /** Moves an account just before (or, with `after`, just after) another one in the list. */
   moveAccount(id: string, targetId: string, after: boolean): Promise<boolean>;
+  /** Moves the group of a service just before (or, with `after`, just after) another one. */
+  moveGroup(providerId: string, targetId: string, after: boolean): Promise<boolean>;
   setLayout(mode: Layout): Promise<void>;
   /** Filters and groups the accounts of the sidebar (kept between launches). */
   setAccountView(view: AccountView): Promise<void>;

@@ -13,6 +13,9 @@
 // sentMessageInPage (optional): the page tells when a reply starts to stream, which is how a message
 // sent from it is told (see preload/service.ts and quota.ts). Only Claude for now.
 //
+// sidePanel (optional): the service's page has a side panel that it opens again by itself, and
+// Cénacle keeps it closed once the user closed it (see preload/service.ts). Only Claude for now.
+//
 // sentMessage (optional): how the request the page makes to send a message looks like. Cénacle
 // only looks at the request (its method, its address, whether it was accepted and the type of the
 // answer), never at what it carries, to tell when a usage window opens (see sent-message.ts).
@@ -40,6 +43,7 @@ export interface Provider {
   authHosts?: string[];
   usageBanner?: boolean;
   sentMessageInPage?: boolean;
+  sidePanel?: boolean;
   sentMessage?: SentMessageShape;
   autoSend?: AutoSendShape;
 }
@@ -52,6 +56,7 @@ export const PROVIDERS: Record<string, Provider> = {
     ua: 'clean',
     usageBanner: true,
     sentMessageInPage: true,
+    sidePanel: true,
     // A message is a POST in a conversation, answered by a server-sent events stream. The route
     // as the web client calls it today is .../chat_conversations/{id}/completion.
     sentMessage: {

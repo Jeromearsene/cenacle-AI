@@ -108,15 +108,20 @@ function parseAccount(a: unknown): Account | null {
     ...(typeof lastUrl === 'string' && lastUrl.length <= MAX_URL_LENGTH ? { lastUrl } : {}),
     // state v1 to v6: no "autoGreeting" field, nothing was sent by itself
     ...(a.autoGreeting === true ? { autoGreeting: true as const } : {}),
+    // state v1 to v6: no "sidePanelClosed" field, the side panel was left as the service opens it
+    ...(a.sidePanelClosed === true ? { sidePanelClosed: true as const } : {}),
   };
 }
 
 /** A state saved before the sidebar could be filtered has no view: every account, in order. */
 export function parseAccountView(v: unknown, accounts: Account[]): AccountView {
   const raw = isRecord(v) ? v : {};
+  const groups = Array.isArray(raw.groups) ? [...new Set(raw.groups.filter(isProviderId))] : [];
   return {
     filter: activeFilter(accounts, isProviderId(raw.filter) ? raw.filter : null),
     sort: raw.sort === 'provider' ? 'provider' : 'manual',
+    // state v1 to v6: no "groups" field, the groups followed the order of the service list
+    ...(groups.length > 0 ? { groups } : {}),
   };
 }
 
@@ -174,6 +179,17 @@ export function parseUsage(raw: unknown, accounts: Account[]): Record<string, Sa
       ...(isTime(value.windowStartedAt) ? { windowStartedAt: value.windowStartedAt } : {}),
       ...(isTime(value.limitEndsAt) ? { limitEndsAt: value.limitEndsAt } : {}),
       ...(value.reopenable === true ? { reopenable: true as const } : {}),
+      ...(isRecord(value.weekly) && isTime(value.weekly.resetsAt)
+        ? {
+            weekly: {
+              resetsAt: value.weekly.resetsAt,
+              ...(typeof value.weekly.utilization === 'number' &&
+              Number.isFinite(value.weekly.utilization)
+                ? { utilization: value.weekly.utilization }
+                : {}),
+            },
+          }
+        : {}),
     };
     if (Object.keys(saved).length > 0) usage[id] = saved;
   }

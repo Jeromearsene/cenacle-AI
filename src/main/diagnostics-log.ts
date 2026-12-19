@@ -72,16 +72,17 @@ export function momentDetail(at: number | undefined): string | null {
   return at === undefined || !Number.isFinite(at) ? null : formatMoment(at);
 }
 
-export function formatEntry(entry: JournalEntry): string {
-  const parts = [
-    formatMoment(entry.at),
-    entry.account ? `[${entry.account}]` : '[app]',
-    entry.event,
-  ];
+/** What an entry says, without its moment: `[account] event key=value ...`. */
+export function formatEntryBody(entry: JournalEntry): string {
+  const parts = [entry.account ? `[${entry.account}]` : '[app]', entry.event];
   for (const [key, value] of Object.entries(entry.detail ?? {})) {
     parts.push(`${key}=${formatValue(value)}`);
   }
   return parts.join(' ');
+}
+
+export function formatEntry(entry: JournalEntry): string {
+  return `${formatMoment(entry.at)} ${formatEntryBody(entry)}`;
 }
 
 function isDetailValue(value: unknown): value is string | number | boolean | null {
@@ -176,4 +177,16 @@ export function createDiagnosticsLog({
       prune();
     },
   };
+}
+
+const BANNER_START = 80;
+const BANNER_START_MARKED = 160;
+
+/**
+ * The start of a banner the app could not understand, for the journal. A banner the page found by
+ * its marker is the service's own notice for sure, so more of it is kept; one found by scanning the
+ * page's text could be anything, so it stays short.
+ */
+export function bannerStart(text: string, found: 'marked' | 'scan' | 'unknown'): string {
+  return text.slice(0, found === 'marked' ? BANNER_START_MARKED : BANNER_START);
 }

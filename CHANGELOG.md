@@ -1,5 +1,13 @@
 # cenacle-ai
 
+## 0.22.1
+
+### Patch Changes
+
+- [#225](https://github.com/Jeromearsene/cenacle-AI/pull/225) [`17dffcc`](https://github.com/Jeromearsene/cenacle-AI/commit/17dffccaf61dfb706c74d40fa5255106010ffe04) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Hovering an account in the sidebar no longer shows the automatic relaunch icon twice (the mark and the button): the button takes the mark's place.
+
+- [#235](https://github.com/Jeromearsene/cenacle-AI/pull/235) [`fab7348`](https://github.com/Jeromearsene/cenacle-AI/commit/fab734803eec625ce3816cb252612384bc7184c2) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Dialogs and menus that cover the window (search, settings, scheduling, and the menu of a scheduled message) now share the same veil, which dims everything including the cell headers and the focus frame, and each cell keeps its outline on it. The menu of a scheduled message used to have no veil at all.
+
 ## 0.22.0
 
 ### Minor Changes

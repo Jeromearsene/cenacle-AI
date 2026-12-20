@@ -16,6 +16,7 @@ import { formatAccelerator } from '../../shared/shortcuts';
 import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
+import { Backdrop } from './Backdrop';
 import { CountPill } from './CountPill';
 import { IconButton } from './IconButton';
 import { SearchIcon } from './icons';
@@ -288,9 +289,10 @@ export function SearchPanel({
   let runningIndex = 0;
 
   return (
-    <div
-      data-testid="search-backdrop"
-      class="fixed inset-0 z-50 flex items-start justify-center bg-black/45 px-6 py-16"
+    <Backdrop
+      rects={state.rects}
+      testId="search-backdrop"
+      class="flex items-start justify-center px-6 py-16"
     >
       <div
         ref={dialog}
@@ -373,7 +375,7 @@ export function SearchPanel({
           </span>
         </div>
       </div>
-    </div>
+    </Backdrop>
   );
 }
 

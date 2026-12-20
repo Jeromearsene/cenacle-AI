@@ -4,6 +4,7 @@ import { MAX_SCHEDULED_LENGTH, type PublicState } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { hideServiceViews } from '../views-hidden';
+import { Backdrop } from './Backdrop';
 
 /**
  * The dialog that schedules a message for an account: written now, sent once when its usage
@@ -78,9 +79,10 @@ export function ScheduleDialog({
   // Its ring goes outside, with a gap: drawn inside, it would be accent on accent.
   const primary = `${shape} border-accent bg-accent font-medium text-white hover:opacity-90 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-40`;
   return (
-    <div
-      data-testid="schedule-backdrop"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-6"
+    <Backdrop
+      rects={state.rects}
+      testId="schedule-backdrop"
+      class="flex items-center justify-center p-6"
     >
       <div
         ref={dialog}
@@ -145,6 +147,6 @@ export function ScheduleDialog({
           </button>
         </div>
       </div>
-    </div>
+    </Backdrop>
   );
 }

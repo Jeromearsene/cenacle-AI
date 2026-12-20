@@ -5,6 +5,7 @@ import type { ShortcutTarget } from '../../shared/shortcuts';
 import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
 import { hideServiceViews } from '../views-hidden';
+import { Backdrop } from './Backdrop';
 import { IconButton } from './IconButton';
 import {
   CloseIcon,
@@ -163,11 +164,10 @@ export function Settings({
   // Full-window backdrop: a big, centered dialog (⌘, is a "stop and configure the app" moment, not
   // a quick tweak), closer to VS Code's or Discord's preferences than to an anchored popover.
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes the dialog (see the effect above)
-    // biome-ignore lint/a11y/noStaticElementInteractions: a click beside the dialog closes it
-    <div
-      data-testid="settings-backdrop"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-6 max-[640px]:p-2"
+    <Backdrop
+      rects={state.rects}
+      testId="settings-backdrop"
+      class="flex items-center justify-center p-6 max-[640px]:p-2"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -230,6 +230,6 @@ export function Settings({
           </div>
         </div>
       </div>
-    </div>
+    </Backdrop>
   );
 }

@@ -47,6 +47,7 @@ Un forfait gratuit ici, un compte pro là, un compte perso à côté. Cénacle l
 - **Réordonner, filtrer et grouper les comptes** : glisse les comptes dans l'ordre que tu veux, ou filtre-les et groupe-les par service dès que tu en utilises plusieurs ([en savoir plus](docs/fr/usage.md#les-bases)).
 - **Sélecteur de comptes** : maintiens le raccourci de changement de compte pour voir tous les comptes et en choisir un, avec une marque sur les limites d'utilisation et les notifications non lues ([en savoir plus](docs/fr/usage.md#raccourcis)).
 - **Utilisation des ressources par compte** : vois la mémoire et le CPU pris par chaque compte, et ce qui est partagé entre eux ([en savoir plus](docs/fr/usage.md#les-bases)).
+- **Panneau latéral (Claude)** : reste fermé après un redémarrage ou un rechargement si tu l'avais fermé ([en savoir plus](docs/fr/usage.md#les-bases)).
 
 ## ⬇️ Télécharger
 

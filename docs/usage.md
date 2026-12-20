@@ -4,7 +4,7 @@
 
 ← [Back to the README](../README.md)
 
-▶ [Watch a tour of the app](https://jeromearsene.github.io/cenacle-AI/#tour) (50 seconds, demo conversations).
+▶ [Watch a tour of the app](https://jeromearsene.github.io/cenacle-AI/#tour) (one minute, demo conversations).
 
 ## The basics
 

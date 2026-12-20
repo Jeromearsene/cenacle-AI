@@ -26,11 +26,16 @@ export const TEXTS = {
     dark: 'Dark',
     move: 'Drag to rearrange',
     names: ['Personal', 'Work', 'Research'],
+    searchQuery: 'plan',
     banner: (time) => `You are out of free messages until ${time}.`,
     placeholder: 'Write a message…',
     scenes: [
       {
         brand: 'claude',
+        search: [
+          { title: 'Weekend in Lisbon: the plan', date: 'Last month' },
+          { title: 'Plan B if the train is cancelled', date: 'Past year' },
+        ],
         messages: [
           { role: 'user', text: 'Can you plan a weekend in Lisbon for two, without a car?' },
           {
@@ -41,6 +46,18 @@ export const TEXTS = {
       },
       {
         brand: 'chatgpt',
+        search: [
+          {
+            title: 'Launch plan for the 14th',
+            snippet: '…moved to the 14th, pending the design review and a final plan for support…',
+            date: 'Dec 3',
+          },
+          {
+            title: 'Meeting notes',
+            snippet: '…agreed on a plan for the shared inbox, with an owner still to name…',
+            date: 'Nov 21',
+          },
+        ],
         messages: [
           { role: 'user', text: 'Summarize these meeting notes in three points.' },
           {
@@ -51,6 +68,18 @@ export const TEXTS = {
       },
       {
         brand: 'gemini',
+        search: [
+          {
+            title: 'Heat pump installation plan',
+            snippet: '“Which plan fits a house with underfloor heating?”',
+            date: '3d',
+          },
+          {
+            title: 'The garden in spring',
+            snippet: '“Draw up a planting plan for the south border.”',
+            date: '2w',
+          },
+        ],
         messages: [
           { role: 'user', text: 'Explain how a heat pump works, in simple terms.' },
           {
@@ -69,11 +98,16 @@ export const TEXTS = {
     dark: 'Sombre',
     move: 'Glisser pour réorganiser',
     names: ['Perso', 'Travail', 'Recherche'],
+    searchQuery: 'plan',
     banner: (time) => `Vous n’avez plus de messages gratuits jusqu’à ${time}.`,
     placeholder: 'Écrivez un message…',
     scenes: [
       {
         brand: 'claude',
+        search: [
+          { title: 'Week-end à Lisbonne : le plan', date: 'Mois dernier' },
+          { title: 'Plan B si le train est annulé', date: 'Année écoulée' },
+        ],
         messages: [
           {
             role: 'user',
@@ -87,6 +121,19 @@ export const TEXTS = {
       },
       {
         brand: 'chatgpt',
+        search: [
+          {
+            title: 'Plan de lancement du 14',
+            snippet:
+              '…décalé au 14, sous réserve de la revue de design et d’un dernier plan pour le support…',
+            date: '3 déc.',
+          },
+          {
+            title: 'Notes de réunion',
+            snippet: '…d’accord sur un plan pour la boîte partagée, avec un responsable à nommer…',
+            date: '21 nov.',
+          },
+        ],
         messages: [
           { role: 'user', text: 'Résume ces notes de réunion en trois points.' },
           {
@@ -97,6 +144,18 @@ export const TEXTS = {
       },
       {
         brand: 'gemini',
+        search: [
+          {
+            title: 'Plan d’installation de la pompe à chaleur',
+            snippet: '« Quel plan convient à une maison avec plancher chauffant ? »',
+            date: '3 j',
+          },
+          {
+            title: 'Le jardin au printemps',
+            snippet: '« Établis un plan de plantation pour la bordure sud. »',
+            date: '2 sem.',
+          },
+        ],
         messages: [
           { role: 'user', text: 'Explique simplement comment fonctionne une pompe à chaleur.' },
           {
@@ -136,9 +195,63 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>demo</title>
 <main id="thread"></main>
 <div id="composer"><span id="ph"></span><i></i></div>
 <script>
+
+// What each service shows when its own search is opened (⌘K / Ctrl+K) and a word typed: the
+// markup the extractors of the app read (src/main/search-*.ts), in the same shape as the real ones.
+let scene = null;
+let dialog = null;
+const el = (tag, attrs = {}, ...kids) => {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  node.append(...kids);
+  return node;
+};
+const row = {
+  claude: (h, i) => el('div', { role: 'presentation' },
+    el('button', { role: 'option', id: 'command-palette-item-00000000-0000-4000-8000-00000000000' + (i + 1), 'data-item-type': 'conversation' },
+      el('div', {}, el('span', { 'aria-hidden': 'true' }), el('span', {}, el('span', {}, h.title)), el('span', {}, ' Conversation')),
+      el('span', {}, h.date))),
+  chatgpt: (h, i) => el('li', { role: 'presentation' },
+    el('a', { role: 'option', href: '/c/00000000-0000-4000-8000-00000000000' + (i + 1) },
+      el('span', { 'data-testid': 'global-search-result-preview-trigger' }),
+      el('span', {}, el('span', {}, h.title), el('span', {}, h.snippet || '')),
+      el('span', {}, el('span', {}, h.date)))),
+  gemini: (h, i) => el('li', {},
+    el('a', { href: '/app/000000000000000' + (i + 1) },
+      el('span', {}, el('span', { 'aria-hidden': 'true' }, 'chat_bubble')),
+      el('div', {}, el('span', {}, h.title), el('span', {}, h.snippet || '')),
+      el('span', {}, el('span', {}, h.date)))),
+};
+const list = {
+  claude: (rows) => el('div', { id: 'command-palette-results', role: 'listbox' }, el('div', { role: 'group' }, ...rows)),
+  chatgpt: (rows) => el('div', { role: 'listbox' }, el('ul', { role: 'presentation' }, ...rows)),
+  gemini: (rows) => el('ul', { 'aria-labelledby': 'results-title' }, ...rows),
+};
+const showResults = () => {
+  const query = dialog.querySelector('input').value.trim().toLowerCase();
+  const hits = !query ? [] : (scene?.search || []).filter((h) =>
+    (h.title + ' ' + (h.snippet || '')).toLowerCase().includes(query));
+  const brand = scene?.brand || 'claude';
+  dialog.querySelector('.results').replaceChildren(list[brand](hits.map(row[brand])));
+};
+const openSearch = () => {
+  if (dialog) return;
+  const input = el('input', { type: 'search', 'aria-label': 'Search', autocomplete: 'off' });
+  input.addEventListener('input', showResults);
+  dialog = el('div', { role: 'dialog', style: 'position:fixed;inset:0;background:var(--bg);z-index:9' },
+    input, el('h2', { id: 'results-title' }, 'Results'), el('div', { class: 'results' }));
+  document.body.append(dialog);
+  input.focus();
+};
+window.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); }
+  else if (e.key === 'Escape' && dialog) { dialog.remove(); dialog = null; }
+});
+
 window.__dark = (on) => document.documentElement.classList.toggle('dark', on);
 const COLORS = { claude: '#d97757', chatgpt: '#10a37f', gemini: '#4285f4' };
-window.__scene = (scene) => {
+window.__scene = (next) => {
+  scene = next;
   document.documentElement.style.setProperty('--accent', COLORS[scene.brand] || '#888');
   document.getElementById('ph').textContent = scene.placeholder;
   const thread = document.getElementById('thread');

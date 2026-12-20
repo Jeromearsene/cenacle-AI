@@ -342,7 +342,7 @@ async function gridLoop(camera, session, texts, labels, { dark }) {
   await camera.settle(2.2);
 }
 
-/** The tour: accounts, switching, the grid, the usage limit, the sidebar and the settings. */
+/** The tour: accounts, switching, the grid, the usage limit, the search, the sidebar and the settings. */
 async function tour(camera, session, texts, labels) {
   const { app, sidebar } = session;
   const accounts = sidebar.locator('.account');
@@ -427,6 +427,33 @@ async function tour(camera, session, texts, labels) {
   );
   await sidebar.locator('.account .quota-pill').first().waitFor();
   await camera.settle(3);
+
+  // The search across every account: one word, the conversations of all of them.
+  camera.showKeys('⌘ ⇧ F  /  Ctrl + Shift + F');
+  const mod = process.platform === 'darwin' ? 'meta' : 'control';
+  await sendKey(app, 'keyDown', 'F', [mod, 'shift']);
+  await sendKey(app, 'keyUp', 'F', [mod, 'shift']);
+  const query = sidebar.locator('#global-search-input');
+  await query.waitFor();
+  camera.showKeys('');
+  await camera.settle(1.1);
+  // Typed in one go: the panel waits for the end of the word before it asks the accounts,
+  // so the intermediate letters would only show an empty "no result" state.
+  await query.pressSequentially(texts.searchQuery, { delay: 60 });
+  await camera.refresh();
+  await camera.shoot(0.3);
+  // Each account answers on its own: wait for all of them (2 results each).
+  await waitUntil(
+    async () =>
+      (await sidebar.locator('[data-testid="search-backdrop"] [role="option"]').count()) === 6,
+    'the results of the three accounts',
+    30_000
+  );
+  await camera.settle(3.2, 500);
+  await sidebar.keyboard.press('Escape');
+  await query.waitFor({ state: 'detached' });
+  await waitUntil(async () => (await visibleViews(app)).length === 3, 'the pages are back');
+  await camera.settle(1.2);
 
   // The three modes of the sidebar.
   for (const [name, seconds] of [

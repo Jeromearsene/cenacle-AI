@@ -17,6 +17,7 @@ Messages are sent directly from the app's embedded browser to the website of the
 A few local observations support app features:
 
 - For Claude's usage indicator, Cénacle reads the short text of the usage-limit banner displayed by Claude. It also detects the fact that an assistant reply has started streaming. These observations stay on the device; the reply's text is not read for this feature.
+- The global search panel (**⌘⇧F** / **Ctrl+Shift+F**) drives each account's own page to run that service's own search — the same keystrokes you would type — and reads back only what that service's own results already show (a title, an excerpt when the service's search gives one, and a date, as it displays them). Nothing is stored: a result lives only in the panel, for as long as it stays open.
 - In development builds only, diagnostic tools under **View → Development** can be triggered manually. “Capture conversation DOM” saves a cleaned, shortened copy of the visible conversation page to a local file and the clipboard; “Capture search DOM” saves the visible search-results panel locally and copies it to the clipboard; “Capture send requests” records request method, a path with identifiers masked, status and response content type, never request bodies or query strings. These tools are not present in the distributed app. Check a capture before sharing it.
 
 ## Connections outside Cénacle

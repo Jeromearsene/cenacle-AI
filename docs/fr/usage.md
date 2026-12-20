@@ -25,6 +25,16 @@
 - **Notifications** : une notification web émise par un service affiche le nom du compte dans son titre et la pastille de couleur du compte en guise d'icône, pour savoir de quel compte elle vient. Un clic dessus ramène l'app au premier plan sur ce compte. Si tu ne regardes pas ce compte quand il notifie, une pastille apparaît à côté de son nom (et au-dessus de sa colonne) jusqu'à ce que tu l'ouvres, l'icône du Dock rebondit (macOS) ou l'entrée de la barre des tâches clignote (Windows, Linux), et le badge de l'app indique combien de comptes attendent (Dock macOS, lanceur Unity sous Linux). Rien n'apparaît ? **Affichage → Développement → Tester les notifications…** indique si le système les affiche.
 - **Clic droit** dans une page de service : menu contextuel avec couper / copier / coller, suggestions d'orthographe, ouvrir ou copier un lien, copier une image, inspecter l'élément.
 
+## Recherche globale
+
+**⌘⇧F** / **Ctrl+Maj+F** (ou **Affichage → Rechercher dans tous les espaces…**) ouvre un panneau unique qui cherche dans les conversations de chaque compte, en direct : il pilote directement la recherche propre à chaque service — les mêmes frappes que tu taperais toi-même — et ne lit que ce que cette recherche affiche déjà.
+
+- La frappe est temporisée ; une recherche encore en cours pour un mot que tu as depuis changé est abandonnée dès qu'une plus récente se termine, jamais affichée après coup.
+- Les résultats arrivent au fur et à mesure que la recherche de chaque compte se termine, groupés sous son nom avec un compteur, le mot trouvé surligné dans le titre et, quand la recherche de ce service en donne un, un court extrait ; la date est celle du service, affichée telle quelle.
+- **↑ / ↓** déplace la sélection, **Entrée** ouvre le résultat sélectionné — en amenant ce compte au premier plan et en y naviguant directement, ou, pour un résultat Perplexity (qui n'a pas d'adresse propre), en rouvrant sa recherche, en retapant la requête et en cliquant dessus — et **Échap** ferme le panneau.
+- Un compte qui n'est pas affiché actuellement (exclu de la grille, ou simplement pas ouvert depuis un moment) est quand même cherché : Cénacle charge sa page hors écran pour l'occasion.
+- Intégré pour Claude, ChatGPT, Gemini et Perplexity. Un service que tu ajoutes toi-même ([Ajouter un service](services.md#ajouter-un-service)) n'en a pas encore, donc il ne contribue à aucun résultat tant qu'une recherche n'a pas été écrite pour lui (voir [Limites connues](services.md#limites-connues)).
+
 ## Raccourcis
 
 Sur macOS, ⌘ est la touche Commande ; sous Windows et Linux, utilise Ctrl à la place.
@@ -35,6 +45,7 @@ Sur macOS, ⌘ est la touche Commande ; sous Windows et Linux, utilise Ctrl à l
 | Ctrl+Tab / Ctrl+Maj+Tab | Changer de compte (modifiable)                    |
 | ⌘Maj+L / Ctrl+Maj+L     | Basculer un seul / grille (modifiable)            |
 | ⌘Maj+B / Ctrl+Maj+B     | Changer le mode de la barre latérale (modifiable) |
+| ⌘Maj+F / Ctrl+Maj+F     | Rechercher dans tous les espaces                  |
 | ⌘R / Ctrl+R             | Recharger le compte actif                         |
 | ⌘+ ⌘- ⌘0 / Ctrl+ + - 0  | Zoom du compte actif                              |
 | ⌘⌥I / Ctrl+Alt+I        | Outils de développement du compte actif           |

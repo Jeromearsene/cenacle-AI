@@ -27,8 +27,7 @@ Un forfait gratuit ici, un compte pro là, un compte perso à côté. Cénacle l
 </p>
 
 <p align="center">
-  <a href="https://jeromearsene.github.io/cenacle-AI/fr/#tour"><img src="site/assets/fr-tour-poster.webp" alt="Voir la visite de Cénacle en 50 secondes (vidéo, sans son)" width="430"></a><br>
-  <a href="https://jeromearsene.github.io/cenacle-AI/fr/#tour">▶ Voir la visite en 50 secondes</a>
+  <a href="https://jeromearsene.github.io/cenacle-AI/fr/#tour">▶ Voir la visite en une minute</a>
 </p>
 
 ## ✨ Fonctionnalités

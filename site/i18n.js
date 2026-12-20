@@ -63,7 +63,7 @@ export const messages = {
       'Animation: three accounts side by side, then one dragged to the bottom right and resized',
     tourTitle: 'A tour of the app',
     tourIntro:
-      'Fifty seconds: accounts, shortcuts, the grid, usage limits, the sidebar and the settings.',
+      'One minute: accounts, shortcuts, the grid, usage limits, the search, the sidebar and the settings.',
     tourLabel: 'Video without sound: a tour of Cénacle with demo conversations',
     shot2t: 'Know when a Claude account is back',
     shot2d:
@@ -258,7 +258,7 @@ export const messages = {
       'Animation : trois comptes côte à côte, puis l’un d’eux glissé en bas à droite et redimensionné',
     tourTitle: 'Le tour de l’application',
     tourIntro:
-      'Cinquante secondes : comptes, raccourcis, grille, limites d’usage, barre latérale et paramètres.',
+      'Une minute : comptes, raccourcis, grille, limites d’usage, recherche, barre latérale et paramètres.',
     tourLabel: 'Vidéo sans son : un tour de Cénacle avec des conversations de démonstration',
     shot2t: 'Sachez quand un compte Claude revient',
     shot2d:

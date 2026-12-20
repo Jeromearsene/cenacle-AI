@@ -4,7 +4,7 @@
 
 ← [Retour au README](../../README.fr.md)
 
-▶ [Voir le tour de l’application](https://jeromearsene.github.io/cenacle-AI/fr/#tour) (50 secondes, conversations de démonstration).
+▶ [Voir le tour de l’application](https://jeromearsene.github.io/cenacle-AI/fr/#tour) (une minute, conversations de démonstration).
 
 ## Les bases
 

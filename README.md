@@ -7,7 +7,7 @@
   Several Claude, ChatGPT, Gemini and Perplexity accounts, each in its own isolated session.
 </p>
 
-<p align="center"><strong>English</strong> · <a href="README.fr.md">Français</a></p>
+<p align="center"><strong>English</strong> · <a href="README.fr.md">Français</a> · <a href="https://jeromearsene.github.io/cenacle-AI/">Website</a></p>
 
 <p align="center">
   <a href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"><img src="https://img.shields.io/github/v/release/Jeromearsene/cenacle-AI?label=release" alt="Latest release"></a>
@@ -40,6 +40,13 @@ A free plan here, a work account there, a personal one on the side. Cénacle put
 - **Fast to drive**: ⌘1…⌘9 to jump to an account, Ctrl+Tab to cycle (hold it to see the accounts). Hidden accounts keep running, so a long answer is not interrupted.
 - **No telemetry, no conversation collection**: Cénacle has no backend and sends us no analytics, usage data or conversation content. Messages go directly to the service you choose; locally, the app only observes Claude's short usage-limit banner (to show its reset time), when a reply starts, and whether the side panel is open (to keep it closed if you closed it).
 - **Cross-platform, in English and French**: macOS, Windows and Linux, with a light, dark or system theme ([⚙ Settings](docs/usage.md#language-and-theme)).
+- **Automatic greeting**: have a Claude account start its next usage window by itself as soon as the quota resets, instead of waiting for your next message ([more](docs/usage.md#automatic-greeting)).
+- **Scheduled messages**: write a message now and have it sent once, when the usage window ends ([more](docs/usage.md#scheduled-message)).
+- **Wake the Mac**: have Cénacle wake a sleeping Mac just before a scheduled message, a resume or a greeting is due ([more](docs/usage.md#waking-the-mac-macos)).
+- **Three sidebar modes**: full, icons only, or hidden entirely, one shortcut away ([more](docs/usage.md#the-basics)).
+- **Reorder, filter and group accounts**: drag accounts into the order you want, or filter and group them by service once you use more than one ([more](docs/usage.md#the-basics)).
+- **Account switcher**: hold the switch-account shortcut to see every account and pick one, with a mark on usage limits and unread notifications ([more](docs/usage.md#shortcuts)).
+- **Per-account resource usage**: see the memory and CPU each account takes, and what is shared between them ([more](docs/usage.md#the-basics)).
 
 ## ⬇️ Download
 

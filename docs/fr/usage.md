@@ -104,15 +104,14 @@ Quand la limite d'utilisation coupe une réponse de Claude, Cénacle peut écrir
 - Comme un message programmé, une reprise armée est rattrapée au lancement. Elle est abandonnée si tu écris toi-même dans le compte avant, ou si elle ne peut pas partir (une notification en donne la raison).
 - Cénacle ne peut pas distinguer une réponse coupée d'une dernière réponse qui vient de se terminer quand la limite a été atteinte : c'est pourquoi demander est le choix par défaut. Rien n'est proposé sur la page qui démarre une nouvelle discussion.
 
-### Réveil du Mac (expérimental, macOS)
+### Réveil du Mac (macOS)
 
 Un Mac en veille à la fin d'une fenêtre d'utilisation n'envoie rien avant de se réveiller. **⚙ Paramètres → Automatisation → Réveil du Mac** fait que Cénacle le réveille juste après la plus proche fin parmi les comptes qui ont quelque chose à envoyer (un message programmé, une reprise ou une salutation cochée), le garde éveillé jusqu'à l'envoi, et annule le réveil quand tu quittes l'app.
 
 - **Une seule fois**, macOS demande ton mot de passe administrateur. Cénacle ajoute alors une règle sudo, `/etc/sudoers.d/cenacle-wake`, qui permet à ton utilisateur de lancer `pmset schedule wake` et `pmset schedule cancel wake` avec une date et le nom « Cenacle », **et rien d'autre**, sans mot de passe. Le fichier est vérifié par `visudo` avant de remplacer quoi que ce soit.
 - **Retirer l'autorisation**, dans les mêmes paramètres, supprime ce fichier (le mot de passe est redemandé). Désactiver le réglage la garde, pour éviter une demande la fois suivante.
-- Le réveil prévu se vérifie avec `pmset -g sched` dans un terminal.
+- Le réveil prévu se vérifie avec `pmset -g sched` dans un terminal ; si le Mac ne se réveille pas, ça dit si l'événement a bien été planifié.
 - Il réveille le Mac pour les fenêtres dont Cénacle connaît déjà la fin (lue dans la bannière du service, ou déduite du premier message). Si le Mac ne peut pas être réveillé (capot fermé sur batterie, par exemple), ce qui est dû part quand il se réveille de lui-même, comme avant.
-- Pas encore testé sur un vrai Mac par son auteur : si le Mac ne se réveille pas, `pmset -g sched` dit si l'événement a bien été planifié.
 
 ### Journal de diagnostic
 

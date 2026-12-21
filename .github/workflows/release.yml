@@ -12,7 +12,8 @@ name: Release
 #   at the new release: merging it is what makes `brew upgrade` offer the new version.
 # - each time the "Version packages" pull request is opened or updated, the screenshots of the
 #   docs and the website are retaken from main and pushed to it when they changed: they are
-#   released together with the version they show.
+#   released together with the version they show. If that pull request is merged before they
+#   are pushed (or was already), they go to a pull request of their own instead of being lost.
 on:
   push:
     branches: [main]
@@ -92,8 +93,10 @@ jobs:
     timeout-minutes: 30
     steps:
       # The pull request can be merged, and its branch deleted, while this job waits for a runner
-      # (it has happened: the checkout then failed and the whole run showed as failed).
-      # There is nothing left to do then; the next "Version packages" pull request retakes them.
+      # (it has happened: the checkout then failed and the whole run showed as failed). The
+      # screenshots are then retaken from main and go to a pull request of their own: the ones
+      # that an earlier run pushed to the branch were lost when `version` reset it, and nothing
+      # else would bring them back before the next "Version packages" pull request.
       - name: Check that the pull request branch is still there
         id: branch
         shell: bash
@@ -101,7 +104,7 @@ jobs:
           if gh api "repos/$GITHUB_REPOSITORY/branches/changeset-release/main" --silent; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::The branch of the \"Version packages\" pull request is gone (merged or closed): no screenshots to push."
+            echo "::notice::The branch of the \"Version packages\" pull request is gone (merged or closed): the screenshots are retaken from main."
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
         env:
@@ -109,26 +112,21 @@ jobs:
       # The branch of the "Version packages" pull request: it was just pushed by `version`
       # (changesets/action resets it to main plus the version commit on every run).
       - uses: actions/checkout@v7
-        if: steps.branch.outputs.exists == 'true'
         with:
-          ref: changeset-release/main
+          ref: ${{ steps.branch.outputs.exists == 'true' && 'changeset-release/main' || 'main' }}
       - name: Enable Corepack (Yarn version comes from package.json)
-        if: steps.branch.outputs.exists == 'true'
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/corepack-bin"
           corepack enable --install-directory "$RUNNER_TEMP/corepack-bin"
           echo "$RUNNER_TEMP/corepack-bin" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v7
-        if: steps.branch.outputs.exists == 'true'
         with:
           node-version: 22
           cache: yarn
       - run: yarn install --immutable
-        if: steps.branch.outputs.exists == 'true'
       # The font of the captures (see scripts/screenshots/fonts.conf) and the tools they need.
       - name: Install the capture tools
-        if: steps.branch.outputs.exists == 'true'
         shell: bash
         run: |
           sudo apt-get update
@@ -136,13 +134,11 @@ jobs:
           mkdir -p ~/.config/fontconfig
           cp scripts/screenshots/fonts.conf ~/.config/fontconfig/fonts.conf
       - name: Retake the screenshots
-        if: steps.branch.outputs.exists == 'true'
         # A virtual screen large enough for the window at twice the pixel density.
         run: xvfb-run --auto-servernum --server-args="-screen 0 2800x1800x24" yarn screenshots
       # The WebP copies are only made when a PNG changed: another ImageMagick version would
       # encode the same picture differently and show up as a change.
       - name: Make the website copies
-        if: steps.branch.outputs.exists == 'true'
         shell: bash
         run: |
           if git diff --quiet -- docs/images && [ -z "$(git ls-files --others --exclude-standard docs/images)" ]; then
@@ -154,7 +150,6 @@ jobs:
       # A failure here must not keep the screenshots from being pushed.
       - name: Record the animations
         id: animations
-        if: steps.branch.outputs.exists == 'true'
         continue-on-error: true
         shell: bash
         run: |
@@ -168,20 +163,37 @@ jobs:
           git clean -q -f -- "${made[@]}"
           echo "::warning::The animations could not be recorded: the previous ones are kept."
       - name: Push the new screenshots to the pull request
-        if: steps.branch.outputs.exists == 'true'
         shell: bash
         run: |
           git add docs/images site/assets
           if git diff --cached --quiet; then
             exit 0
           fi
-          # Taking the screenshots takes a few minutes: the pull request may have been merged since.
-          if ! git ls-remote --exit-code --heads origin changeset-release/main > /dev/null; then
-            echo "::notice::The branch of the \"Version packages\" pull request is gone (merged or closed): the new screenshots are not pushed."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Taking the screenshots takes a few minutes: the pull request may have been merged since.
+          # They then go to a pull request of their own, made from main, so that they are not lost.
+          if ! git ls-remote --exit-code --heads origin changeset-release/main > /dev/null; then
+            echo "::notice::The branch of the \"Version packages\" pull request is gone (merged or closed): the new screenshots go to a pull request of their own."
+            branch=chore/update-screenshots
+            git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+            git diff --cached --binary origin/main -- docs/images site/assets > "$RUNNER_TEMP/screenshots.patch"
+            git reset -q --hard HEAD
+            git switch -q -C "$branch" origin/main
+            git apply --index "$RUNNER_TEMP/screenshots.patch"
+            if git diff --cached --quiet; then
+              echo "::notice::main already has these screenshots."
+              exit 0
+            fi
+            git commit -m "chore: update the screenshots"
+            git push --force origin "$branch"
+            if [ "$(gh pr list --head "$branch" --state open --json number --jq length)" = "0" ]; then
+              gh pr create --base main --head "$branch" \
+                --title "chore: update the screenshots" \
+                --body "Retaken from \`main\` by the Release workflow: the \"Version packages\" pull request was merged before the screenshots could be pushed to it."
+            fi
+            exit 0
+          fi
           base=$(git rev-parse HEAD)
           git commit -m "chore: update the screenshots"
           # A newer run of `version` can reset the branch while the screenshots were being taken;
@@ -194,6 +206,8 @@ jobs:
             fi
             exit 1
           fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build:
     name: Installers (${{ matrix.os }})

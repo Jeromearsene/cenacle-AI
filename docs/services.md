@@ -47,11 +47,11 @@ A service gets no extra feature for free: each one switches on only when its own
 Filled from the real `PROVIDERS` entries; a blank cell means the service does not have that field set today.
 
 | Service    | Usage-limit banner | Message-sent detection | Side panel | Automatic relaunch / scheduled messages |
-| ---------- | ------------------- | ------------------------ | ---------- | ---------------------------------------- |
-| Claude     | Yes                  | Yes                       | Yes         | Yes                                        |
-| ChatGPT    | —                    | —                         | —           | —                                          |
-| Gemini     | —                    | —                         | —           | —                                          |
-| Perplexity | —                    | —                         | —           | —                                          |
+| ---------- | ------------------ | ---------------------- | ---------- | --------------------------------------- |
+| Claude     | Yes                | Yes                    | Yes        | Yes                                     |
+| ChatGPT    | —                  | —                      | —          | —                                       |
+| Gemini     | —                  | —                      | —          | —                                       |
+| Perplexity | —                  | —                      | —          | —                                       |
 
 Automatic relaunch and scheduled messages (see [`usage.md`](usage.md)) need `autoSend`, so they only work for Claude today.
 

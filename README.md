@@ -47,6 +47,7 @@ A free plan here, a work account there, a personal one on the side. Cénacle put
 - **Reorder, filter and group accounts**: drag accounts into the order you want, or filter and group them by service once you use more than one ([more](docs/usage.md#the-basics)).
 - **Account switcher**: hold the switch-account shortcut to see every account and pick one, with a mark on usage limits and unread notifications ([more](docs/usage.md#shortcuts)).
 - **Per-account resource usage**: see the memory and CPU each account takes, and what is shared between them ([more](docs/usage.md#the-basics)).
+- **Side panel (Claude)**: stays closed across restarts and reloads if you had closed it ([more](docs/usage.md#the-basics)).
 
 ## ⬇️ Download
 

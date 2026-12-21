@@ -104,15 +104,14 @@ When the usage limit cuts a Claude answer short, Cénacle can write in **the sam
 - Like a scheduled message, an armed resume is caught up with at launch. It is dropped if you write in the account yourself first, or if it cannot be sent (a notification says why).
 - Cénacle cannot tell a reply that was cut from a last reply that just finished as the limit was reached: that is why asking is the default. Nothing is offered on the page that starts a new conversation.
 
-### Waking the Mac (experimental, macOS)
+### Waking the Mac (macOS)
 
 A Mac that sleeps at the end of a usage window sends nothing until it wakes. **⚙ Settings → Automation → Wake the Mac** makes Cénacle wake it just after the earliest end among the accounts that have something to send (a scheduled message, a resume or a ticked greeting), keeps it awake until the message is out, and cancels the wake when you quit the app.
 
 - **Once**, macOS asks for your administrator password. Cénacle then adds a sudo rule, `/etc/sudoers.d/cenacle-wake`, that lets your user run `pmset schedule wake` and `pmset schedule cancel wake` with a date and the name "Cenacle", **and nothing else**, without a password. The file is checked with `visudo` before it replaces anything.
 - **Remove the permission** in the same settings deletes that file (it asks for the password again). Turning the setting off keeps it, to avoid a prompt next time.
-- The planned wake can be checked with `pmset -g sched` in a terminal.
+- The planned wake can be checked with `pmset -g sched` in a terminal; if the Mac does not wake, that tells whether the event was actually planned.
 - It wakes the Mac for windows Cénacle already knows the end of (read from the service's banner, or deduced from the first message). If the Mac cannot be woken (lid closed on battery, for example), what is due goes out when it wakes by itself, as before.
-- Not tested on a real Mac by its author yet: if the Mac does not wake, `pmset -g sched` tells whether the event was planned.
 
 ### Diagnostics journal
 

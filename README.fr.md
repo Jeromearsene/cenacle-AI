@@ -7,7 +7,7 @@
   Plusieurs comptes Claude, ChatGPT, Gemini et Perplexity, chacun dans sa session isolée.
 </p>
 
-<p align="center"><a href="README.md">English</a> · <strong>Français</strong></p>
+<p align="center"><a href="README.md">English</a> · <strong>Français</strong> · <a href="https://jeromearsene.github.io/cenacle-AI/">Site</a></p>
 
 <p align="center">
   <a href="https://github.com/Jeromearsene/cenacle-AI/releases/latest"><img src="https://img.shields.io/github/v/release/Jeromearsene/cenacle-AI?label=version" alt="Dernière version"></a>
@@ -40,6 +40,13 @@ Un forfait gratuit ici, un compte pro là, un compte perso à côté. Cénacle l
 - **Rapide à piloter** : ⌘1…⌘9 pour aller à un compte, Ctrl+Tab pour les parcourir (maintiens-le pour voir les comptes). Les comptes masqués continuent de tourner : une longue réponse n'est pas interrompue.
 - **Aucune télémétrie, aucune collecte des conversations** : Cénacle n'a pas de serveur applicatif et ne nous envoie aucune statistique, donnée d'usage ou contenu de conversation. Les messages vont directement au service choisi ; en local, l'app observe seulement la courte bannière de limite de Claude (pour afficher l'heure de réinitialisation), le début d'une réponse et l'ouverture du panneau latéral (pour le garder fermé si vous l'avez fermé).
 - **Multiplateforme, en français et en anglais** : macOS, Windows et Linux, avec un thème clair, sombre ou système ([⚙ Paramètres](docs/fr/usage.md#langue-et-thème)).
+- **Salutation automatique** : fais démarrer la prochaine fenêtre d'utilisation d'un compte Claude tout seul, dès que le quota se réinitialise, sans attendre ton prochain message ([en savoir plus](docs/fr/usage.md#salutation-automatique)).
+- **Messages programmés** : écris un message maintenant et fais-le envoyer une seule fois, à la fin de la fenêtre d'utilisation ([en savoir plus](docs/fr/usage.md#message-programmé)).
+- **Réveil du Mac** : fais réveiller un Mac en veille par Cénacle juste avant qu'un message programmé, une reprise ou une salutation soit dû ([en savoir plus](docs/fr/usage.md#réveil-du-mac-macos)).
+- **Trois modes de barre latérale** : complète, icônes seules, ou masquée entièrement, à un raccourci près ([en savoir plus](docs/fr/usage.md#les-bases)).
+- **Réordonner, filtrer et grouper les comptes** : glisse les comptes dans l'ordre que tu veux, ou filtre-les et groupe-les par service dès que tu en utilises plusieurs ([en savoir plus](docs/fr/usage.md#les-bases)).
+- **Sélecteur de comptes** : maintiens le raccourci de changement de compte pour voir tous les comptes et en choisir un, avec une marque sur les limites d'utilisation et les notifications non lues ([en savoir plus](docs/fr/usage.md#raccourcis)).
+- **Utilisation des ressources par compte** : vois la mémoire et le CPU pris par chaque compte, et ce qui est partagé entre eux ([en savoir plus](docs/fr/usage.md#les-bases)).
 
 ## ⬇️ Télécharger
 

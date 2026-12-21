@@ -70,3 +70,4 @@ The Gemini service therefore uses Electron's native identifier (`ua: 'native'` i
 - Sign-in popups (domains listed in `src/main/providers.ts`, paths such as `/oauth`, `/authorize`, `/login`) open inside the app, in the right account's session. Other links open in the default browser. This is a heuristic: if a link opens on the wrong side, adjust `COMMON_AUTH_HOSTS` or a service's own `authHosts` (`src/main/providers.ts`) or `OAUTH_PATH` (`src/main/last-url.ts`).
 - Websites change without notice: rendering may evolve, but the tool itself depends on no API.
 - Services may require an anti-bot check (Cloudflare, for example) depending on your network.
+- A service you add yourself (above) has no search driver of its own (`DRIVERS` in `src/main/search-drive.ts` only covers the four built-in services): the [global search panel](usage.md#global-search) still searches every other account, but silently finds nothing in that one, the same as if it had none.

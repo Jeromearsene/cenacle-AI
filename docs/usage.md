@@ -25,6 +25,16 @@
 - **Notifications**: a web notification raised by a service shows the account's name in its title and the account's color dot as its icon, so you know which account it comes from. Clicking it brings the app forward on that account. If you are not looking at that account when it notifies, a dot appears next to its name (and above its column) until you open it, the Dock icon bounces (macOS) or the taskbar entry flashes (Windows, Linux), and the app badge shows how many accounts are waiting (macOS Dock, Linux Unity launcher). Nothing appears? **View → Development → Test notifications…** tells whether the system displays them.
 - **Right-click** in a service page opens a context menu: cut / copy / paste, spelling suggestions, open or copy a link, copy an image, inspect element.
 
+## Global search
+
+**⌘⇧F** / **Ctrl+Shift+F** (or **View → Search all spaces…**) opens one panel that searches every account's own conversations, live: it drives each service's own search dialog directly — the same keystrokes you would type — and reads back only what that service's own search already shows.
+
+- Typing is debounced; a search still running for a word you have since changed is dropped once a newer one settles, never shown after the fact.
+- Results stream in as each account's own search finishes, grouped under its name with a count, the matched word highlighted in the title and, when that service's own search gives one, a short excerpt; the date is the service's own, shown exactly as it displays it.
+- **↑ / ↓** moves the selection, **Enter** opens it — bringing that account to the front and navigating straight to the result, or, for a Perplexity result (which has no address of its own), reopening its search, retyping the query and clicking through to it — and **Esc** closes the panel.
+- An account that is not currently shown (excluded from the grid, or simply not opened in a while) is searched too: Cénacle loads its page off-screen just for this.
+- Built in for Claude, ChatGPT, Gemini and Perplexity. A service you add yourself ([Adding a service](services.md#adding-a-service)) has none of its own yet, so it contributes nothing to a search until one is written for it (see [Known limitations](services.md#known-limitations)).
+
 ## Shortcuts
 
 On macOS ⌘ is the Command key; on Windows and Linux use Ctrl instead.
@@ -35,6 +45,7 @@ On macOS ⌘ is the Command key; on Windows and Linux use Ctrl instead.
 | Ctrl+Tab / Ctrl+Shift+Tab | Switch account (changeable)           |
 | ⌘⇧L / Ctrl+Shift+L        | Toggle single / grid (changeable)     |
 | ⌘⇧B / Ctrl+Shift+B        | Cycle the sidebar mode (changeable)   |
+| ⌘⇧F / Ctrl+Shift+F        | Search all spaces                     |
 | ⌘R / Ctrl+R               | Reload the active account             |
 | ⌘+ ⌘- ⌘0 / Ctrl+ + - 0    | Zoom the active account               |
 | ⌘⌥I / Ctrl+Alt+I          | Developer tools of the active account |

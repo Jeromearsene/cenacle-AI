@@ -58,7 +58,7 @@ brew tap Jeromearsene/cenacle https://github.com/Jeromearsene/cenacle-AI
 brew install --cask jeromearsene/cenacle/cenacle
 ```
 
-L'app n'est **pas encore signée** : macOS et Windows t'avertissent au premier lancement, voici [comment l'ouvrir](docs/fr/install.md#plateformes) (installée avec Homebrew, macOS ne t'avertit pas). Elle se met à jour toute seule sous Windows et Linux ; sous macOS, tant qu'elle n'est pas signée, lance `brew upgrade --cask cenacle` ou télécharge chaque nouvelle version. Tu préfères la construire toi-même ? Voir [Développement](docs/fr/development.md#lancer-depuis-les-sources).
+L'app n'est **pas encore signée** : macOS et Windows t'avertissent au premier lancement, voici [comment l'ouvrir](docs/fr/install.md#plateformes) (installée avec Homebrew, macOS ne t'avertit pas). Elle se met à jour toute seule sous Windows et sous Linux (AppImage uniquement) ; sous macOS, tant qu'elle n'est pas signée, lance `brew upgrade --cask cenacle` ou télécharge chaque nouvelle version. Tu préfères la construire toi-même ? Voir [Développement](docs/fr/development.md#lancer-depuis-les-sources).
 
 ## Services pris en charge
 
@@ -78,7 +78,7 @@ L'app n'est **pas encore signée** : macOS et Windows t'avertissent au premier l
 
 - Mémoire partagée entre les comptes via un serveur MCP commun.
 - Limites d'utilisation pour ChatGPT, Gemini et Perplexity (Claude seulement pour l'instant).
-- Icône dans la barre de menus, raccourcis personnalisables.
+- Icône dans la barre de menus.
 - Signature et notarisation du code (nécessaires aux mises à jour macOS, à Touch ID et aux clés d'accès).
 - D'autres services.
 

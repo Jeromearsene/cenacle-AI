@@ -31,6 +31,30 @@ example: {
 - `authHosts` : les popups de connexion qui s'ouvrent sur ces domaines restent dans l'app, dans la session du bon compte. Les connexions Google, Microsoft et Apple sont déjà gérées pour tous les services.
 - Lance `yarn test:e2e` : un test vérifie que chaque entrée est bien formée. Puis ouvre une pull request.
 
+## Capacités facultatives
+
+Un service ne gagne aucune fonctionnalité en plus gratuitement : chacune ne s'active que si l'entrée du service dans `PROVIDERS` (`src/main/providers.ts`) définit le champ correspondant. Le balisage d'un nouveau service lui appartient et peut changer à tout moment, donc tout ceci dépend de la lecture du balisage actuel de la page, via les outils de développement ci-dessous (versions de dev uniquement, `View → Development`).
+
+- `usageBanner` : le service affiche dans sa page une bannière de limite d'usage, que Cénacle lit pour afficher l'heure de réinitialisation de la limite (voir `quota.ts`).
+- `sentMessageInPage` : la page elle-même indique à Cénacle quand une réponse commence à s'afficher au fil de l'eau, ce qui permet de repérer un message envoyé à la main depuis la page (non automatisé) (voir `preload/service.ts`).
+- `sentMessage` : à quoi ressemble la requête réseau d'un message envoyé — un `path` qui correspond aux requêtes d'une conversation, et le `type` de la réponse diffusée. Cénacle ne regarde que la requête elle-même (sa méthode, son adresse, si elle a été acceptée, et le type de la réponse), jamais ce qu'elle transporte, pour savoir quand une fenêtre d'usage s'ouvre (voir `sent-message.ts`).
+- `autoSend` : à quoi ressemble la page quand un message en est envoyé, pour que Cénacle puisse en envoyer un depuis une fenêtre que personne ne voit, pour la relance automatique et les messages programmés (voir `auto-send.ts`) : `newChatPath` est une page qui démarre une conversation, `composer` la zone de message, `streamingReply` la marque d'une réponse en cours d'écriture. `View → Development → Capture conversation DOM` montre le vrai balisage de la page, et `View → Development → Send test message` indique quelle étape échoue.
+- `sidePanel` : la page du service a un panneau latéral qui se rouvre de lui-même (Claude : celui qui montre les artefacts). Cénacle remarque seulement si le panneau est ouvert ou fermé, via son bouton, et si l'utilisateur l'avait fermé, le referme après un redémarrage ou un rechargement — il ne lit jamais ce que montre le panneau (voir `preload/service.ts`).
+- `authHosts` : couvert plus haut, dans « Ajouter un service ».
+
+## Fonctionnalités par service
+
+Rempli à partir des vraies entrées de `PROVIDERS` ; une cellule vide signifie que le service n'a pas ce champ défini aujourd'hui.
+
+| Service    | Bannière de limite d'usage | Détection des messages envoyés | Panneau latéral | Relance automatique / messages programmés |
+| ---------- | ---------------------------- | --------------------------------- | ---------------- | -------------------------------------------- |
+| Claude     | Oui                           | Oui                                | Oui               | Oui                                           |
+| ChatGPT    | —                             | —                                  | —                 | —                                              |
+| Gemini     | —                             | —                                  | —                 | —                                              |
+| Perplexity | —                             | —                                  | —                 | —                                              |
+
+La relance automatique et les messages programmés (voir [`usage.md`](usage.md)) nécessitent `autoSend`, donc ils ne fonctionnent que pour Claude aujourd'hui.
+
 ## Gemini et la connexion Google
 
 Google refuse la connexion depuis un navigateur intégré (« Ce navigateur ou cette application ne sont peut-être pas sécurisés »). Dans cette application, les services Claude et ChatGPT envoient un identifiant de navigateur « nettoyé » (sans `Electron/x`), qui passe mieux les contrôles anti-robots. Pour Google, c'est l'inverse : des retours d'expérience d'autres projets Electron indiquent que Google accepte l'identifiant d'Electron laissé tel quel et refuse l'identifiant nettoyé ([exemple](https://github.com/stablyai/orca/issues/11518)).

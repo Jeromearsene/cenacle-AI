@@ -59,6 +59,12 @@ export const messages = {
       'Drag and drop accounts to build rows and columns. The layout is kept between launches.',
     shot1a:
       'Cénacle while an account is dragged: the target cell is highlighted and offers to swap the two',
+    shot1v:
+      'Animation: three accounts side by side, then one dragged to the bottom right and resized',
+    tourTitle: 'A tour of the app',
+    tourIntro:
+      'One minute: accounts, shortcuts, the grid, usage limits, the search, the sidebar and the settings.',
+    tourLabel: 'Video without sound: a tour of Cénacle with demo conversations',
     shot2t: 'Know when a Claude account is back',
     shot2d:
       'When Claude shows a limit, the account gets a pill, its return time and an hourglass bar. A notification tells you.',
@@ -248,6 +254,12 @@ export const messages = {
       'Glissez-déposez les comptes pour former des lignes et des colonnes. La disposition est conservée d’un lancement à l’autre.',
     shot1a:
       'Cénacle pendant le glisser-déposer d’un compte : la cellule visée est surlignée et propose d’échanger les deux',
+    shot1v:
+      'Animation : trois comptes côte à côte, puis l’un d’eux glissé en bas à droite et redimensionné',
+    tourTitle: 'Le tour de l’application',
+    tourIntro:
+      'Une minute : comptes, raccourcis, grille, limites d’usage, recherche, barre latérale et paramètres.',
+    tourLabel: 'Vidéo sans son : un tour de Cénacle avec des conversations de démonstration',
     shot2t: 'Sachez quand un compte Claude revient',
     shot2d:
       'Quand Claude indique une limite, le compte affiche une pastille, l’heure de retour et une barre sablier. Une notification vous prévient.',

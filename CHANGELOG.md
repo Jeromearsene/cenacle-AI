@@ -1,5 +1,23 @@
 # cenacle-ai
 
+## 0.22.1
+
+### Patch Changes
+
+- [#225](https://github.com/Jeromearsene/cenacle-AI/pull/225) [`17dffcc`](https://github.com/Jeromearsene/cenacle-AI/commit/17dffccaf61dfb706c74d40fa5255106010ffe04) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Hovering an account in the sidebar no longer shows the automatic relaunch icon twice (the mark and the button): the button takes the mark's place.
+
+- [#235](https://github.com/Jeromearsene/cenacle-AI/pull/235) [`fab7348`](https://github.com/Jeromearsene/cenacle-AI/commit/fab734803eec625ce3816cb252612384bc7184c2) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Dialogs and menus that cover the window (search, settings, scheduling, and the menu of a scheduled message) now share the same veil, which dims everything including the cell headers and the focus frame, and each cell keeps its outline on it. The menu of a scheduled message used to have no veil at all.
+
+## 0.22.0
+
+### Minor Changes
+
+- [#189](https://github.com/Jeromearsene/cenacle-AI/pull/189) [`35272e1`](https://github.com/Jeromearsene/cenacle-AI/commit/35272e198ac36f2893695e1512c1070a4e23069e) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Added global search across all spaces: ⌘⇧F / Ctrl+Shift+F (or View → Search all spaces…) opens a panel that searches every account's own conversations live, grouped by space, with matches highlighted and the original dates shown. Opening a result brings that space to the front, on the matching conversation.
+
+### Patch Changes
+
+- [#214](https://github.com/Jeromearsene/cenacle-AI/pull/214) [`151d558`](https://github.com/Jeromearsene/cenacle-AI/commit/151d55879c6978652c85ef8354db8c22e3973e68) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The keyboard focus ring of the "Schedule" button is now visible: it was drawn in the button's own color.
+
 ## 0.21.2
 
 ### Patch Changes

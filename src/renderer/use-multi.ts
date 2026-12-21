@@ -64,3 +64,13 @@ export function useOpenSettingsRequest(): number | null {
   useEffect(() => api.onOpenSettings(() => setToken(Date.now())), []);
   return token;
 }
+
+/**
+ * A new, distinct value each time the ⌘⇧F / Ctrl+Shift+F shortcut or the "Search all spaces" menu
+ * item is used (null until the first time). SearchPanel watches this to open itself.
+ */
+export function useOpenSearchRequest(): number | null {
+  const [token, setToken] = useState<number | null>(null);
+  useEffect(() => api.onOpenSearch(() => setToken(Date.now())), []);
+  return token;
+}

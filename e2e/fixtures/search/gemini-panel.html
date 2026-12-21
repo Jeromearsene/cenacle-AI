@@ -1,0 +1,60 @@
+<!--
+  Gemini's conversation-search dialog (gemini.google.com/app), captured via View → Development →
+  Capture search DOM (see src/main/search-capture.ts) and anonymized: the real title, excerpt and
+  conversation/fragment ids are replaced with placeholders; structure, attributes and the
+  relative-date wording ("3j") are kept as captured. Non-essential tracking attributes (jslog,
+  data-ve-uid) were dropped for clarity — everything the extractor reads is kept.
+
+  Gemini has no `[cmdk-root]` or `[role="listbox"]`, so the capture tool's selector fell back to
+  the whole `[role="dialog"]` — which is why the search input and sort button show up here too
+  (and why the dialog's own root class attribute leaked before the fix in search-capture.ts). The
+  extractor instead targets the narrower `ul[aria-labelledby]` results list, which pairs with the
+  `<h2 id="_r_j_">` heading the same way Gemini's own markup does — both ids are React-generated
+  and change on every render, which is why the extractor matches on the attribute's presence, not
+  its value.
+
+  The icon before each result's content is a Material Symbols ligature ("chat_bubble" as literal
+  text, not an image) — excluded from the title/excerpt by position, the same way
+  search-claude.ts does, since Gemini gives it no stable class or testid to match on.
+-->
+<div data-open="" id="_r_3_" role="dialog" tabindex="-1" data-base-ui-focusable="" aria-modal="true" data-luminous-shortcut-scope="" aria-label="Rechercher dans les discussions">
+  <section aria-label="Rechercher dans les discussions" role="search">
+    <div>
+      <div>
+        <span><span aria-hidden="true">search</span></span>
+        <input aria-label="Rechercher dans les discussions" autocomplete="off" enterkeyhint="search" placeholder="Rechercher dans les discussions" type="search" value="cog" dir="auto">
+        <button aria-label="Effacer la recherche" type="button"><span>Effacer</span></button>
+        <button aria-label="Fermer" type="button"><span aria-hidden="true">close</span></button>
+      </div>
+    </div>
+    <section aria-labelledby="_r_j_">
+      <div>
+        <h2 id="_r_j_">Résultats</h2>
+        <span>
+          <button aria-expanded="false" type="button" tabindex="0" aria-haspopup="menu" id="base-ui-_r_n_">
+            <span><span aria-hidden="true">sort</span></span>
+            <span>Les plus pertinents</span>
+          </button>
+        </span>
+      </div>
+      <div role="presentation">
+        <div tabindex="-1">
+          <div role="presentation">
+            <ul aria-labelledby="_r_j_">
+              <li>
+                <a href="/app/0000000000000001#0000000000000002">
+                  <span><span aria-hidden="true">chat_bubble</span></span>
+                  <div>
+                    <span><bdi dir="auto">Overview of a gearbox-<span>cog</span>-spring assembly</bdi></span>
+                    <span><bdi dir="auto">"What if the gearbox needs an extra <span>cog</span> to mesh properly?"</bdi></span>
+                  </div>
+                  <span><span>3j</span></span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
+</div>

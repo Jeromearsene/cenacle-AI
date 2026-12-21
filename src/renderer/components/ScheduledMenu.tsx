@@ -3,6 +3,7 @@ import { formatTime } from '../../shared/quota';
 import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
 import { hideServiceViews } from '../views-hidden';
+import { Backdrop } from './Backdrop';
 import { CloseIcon, EditIcon } from './icons';
 
 /** Width of the menu, and the space kept between it and the edges of the window (px). */
@@ -72,10 +73,9 @@ export function ScheduledMenu({
   const item =
     'flex h-[34px] w-full cursor-pointer items-center gap-2.5 rounded-[7px] border-0 bg-transparent px-2.5 text-left text-[13px] text-ink hover:bg-hover focus-visible:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent';
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the backdrop only closes the menu; the keyboard closes it with Escape
-    <div
-      data-testid="scheduled-menu-backdrop"
-      class="fixed inset-0 z-50"
+    <Backdrop
+      rects={state.rects}
+      testId="scheduled-menu-backdrop"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -116,6 +116,6 @@ export function ScheduledMenu({
           {t('scheduled.cancelSchedule')}
         </button>
       </div>
-    </div>
+    </Backdrop>
   );
 }

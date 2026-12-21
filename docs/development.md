@@ -140,7 +140,7 @@ docs/                              the documentation (English; French in docs/fr
 
 ## Adding a language
 
-To add a language, add its code to `LOCALES`, its own name to `LOCALE_LABELS`, and a full set of messages in `src/shared/i18n.ts` (TypeScript refuses an incomplete set), then add a test line in `e2e/i18n.spec.ts`. To try a language without changing the system one, start the app unpackaged with `CENACLE_LANG=fr yarn dev` (see [Environment variables](#environment-variables)).
+To add a language to the app's interface, add its code to `LOCALES`, its own name to `LOCALE_LABELS`, and a full set of messages in `src/shared/i18n.ts` (TypeScript refuses an incomplete set), then add a test line in `e2e/i18n.spec.ts`. That's all the app itself needs. To also offer it on the website, add a full set of messages to `site/i18n.js`'s `messages` object and its code to `LANGS` in `scripts/site/build.mjs`. To also offer the docs in it, add a `docs/<code>/` folder mirroring every `docs/*.md` page, and a `README.<code>.md` at the root mirroring `README.md`. To try a language without changing the system one, start the app unpackaged with `CENACLE_LANG=fr yarn dev` (see [Environment variables](#environment-variables)).
 
 ## Automation (Playwright / Puppeteer), off by default
 

@@ -30,6 +30,9 @@ The [development guide](docs/development.md) explains the project layout, the te
 - **Code in English**: names, comments, test names, commit messages and logs.
 - **User-facing texts** (buttons, menus, dialogs, labels) go in `src/shared/i18n.ts`, in both
   English and French, never hard-coded in a component. English is the reference.
+- **Docs stay bilingual**: when you change a page of `docs/` or a README, change its French
+  counterpart in `docs/fr/` or `README.fr.md` in the same pull request. If the change affects a
+  text the website also shows, update `site/i18n.js` too.
 - **Tests**: a bug fix comes with a test that fails without the fix; a feature comes with tests
   of what it does. The suite must pass on macOS, Linux and Windows (CI runs all three).
 - **Lint and types**: `yarn check` must pass. Biome formats the code (`yarn lint:fix`).

@@ -31,7 +31,7 @@ Service pages are websites, so the app grants them only what a chat needs: notif
 
 ## Messages sent by the app
 
-Cénacle never writes in a service by itself, except for what you ask for: the **automatic relaunch** you tick for an account (Settings), and a **message you schedule** yourself, which is stored in `state.json` until it is sent. For the relaunch: when its quota resets, it types one short word in a hidden page that uses that account's own session, and in the conversation it used the last time. Nothing is read from the conversation: only whether the message box was found, the text went in, and a reply started. A scheduled message goes the same way, in the conversation you wrote it for. By default nothing is ever sent: both are off until you ask.
+Cénacle never writes in a service by itself, except for what you ask for: the **automatic greeting** you tick for an account (Settings), and a **message you schedule** yourself, which is stored in `state.json` until it is sent. For the greeting: when its quota resets, it types one short word in a hidden page that uses that account's own session, and in the conversation it used the last time. Nothing is read from the conversation: only whether the message box was found, the text went in, and a reply started. A scheduled message goes the same way, in the conversation you wrote it for. By default nothing is ever sent: both are off until you ask.
 
 ## Waking the Mac
 

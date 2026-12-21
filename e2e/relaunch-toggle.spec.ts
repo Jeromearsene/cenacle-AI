@@ -17,7 +17,7 @@ test('off by default: a quiet icon in the header, nothing in the sidebar until i
 }) => {
   const { sidebar } = await launch();
   const toggle = header(sidebar).getByTestId('relaunch-toggle');
-  await expect(toggle).toHaveAccessibleName('Turn on automatic relaunch');
+  await expect(toggle).toHaveAccessibleName('Turn on automatic greeting');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(row(sidebar).getByTestId('relaunch-mark')).toHaveCount(0);
 });
@@ -32,14 +32,14 @@ test('the header button turns it on and off, and says so in the sidebar', async 
 
   // On: the word, the pressed state, and the mark that is always there in the sidebar.
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(toggle).toContainText('Relaunch');
-  await expect(toggle).toHaveAccessibleName(/Automatic relaunch is on/);
+  await expect(toggle).toContainText('Greeting');
+  await expect(toggle).toHaveAccessibleName(/Automatic greeting is on/);
   await expect(row(sidebar).getByTestId('relaunch-mark')).toBeVisible();
   await expect.poll(() => savedRelaunch(userDataDir)).toEqual([true]);
 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await expect(toggle).not.toContainText('Relaunch');
+  await expect(toggle).not.toContainText('Greeting');
   await expect(row(sidebar).getByTestId('relaunch-mark')).toHaveCount(0);
   await expect.poll(() => savedRelaunch(userDataDir)).toEqual([false]);
 });
@@ -51,7 +51,7 @@ test('the sidebar row has the same button on hover, and from the keyboard', asyn
   const { sidebar } = await launch();
   const item = row(sidebar);
   await item.hover();
-  const toggle = item.getByRole('button', { name: 'Turn on automatic relaunch' });
+  const toggle = item.getByRole('button', { name: 'Turn on automatic greeting' });
   await expect(toggle).toBeVisible();
   await toggle.click();
   await expect(header(sidebar).getByTestId('relaunch-toggle')).toHaveAttribute(
@@ -60,7 +60,7 @@ test('the sidebar row has the same button on hover, and from the keyboard', asyn
   );
   await expect.poll(() => savedRelaunch(userDataDir)).toEqual([true]);
   // Under the pointer the button (now pressed) stands for the mark: never both icons at once.
-  await expect(item.getByRole('button', { name: /Automatic relaunch is on/ })).toBeVisible();
+  await expect(item.getByRole('button', { name: /Automatic greeting is on/ })).toBeVisible();
   await expect(item.getByTestId('relaunch-mark')).toBeHidden();
 
   // The mark is back once the pointer and the focus (left on the button by the click) leave;
@@ -70,7 +70,7 @@ test('the sidebar row has the same button on hover, and from the keyboard', asyn
   await expect(item.getByTestId('relaunch-mark')).toBeVisible();
   await item.focus();
   await sidebar.keyboard.press('Tab');
-  const off = item.getByRole('button', { name: /Automatic relaunch is on/ });
+  const off = item.getByRole('button', { name: /Automatic greeting is on/ });
   await expect(off).toBeFocused();
   await sidebar.keyboard.press('Enter');
   await expect(item.getByTestId('relaunch-mark')).toHaveCount(0);
@@ -81,7 +81,7 @@ test('it is the same switch as in Settings', async ({ launch }) => {
   const { sidebar } = await launch();
   await header(sidebar).getByTestId('relaunch-toggle').click();
   const panel = await openSettings(sidebar, 'automation');
-  const setting = panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
+  const setting = panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch');
   await expect(setting).toHaveAttribute('aria-checked', 'true');
   // From there too, the header and the sidebar follow.
   await setting.click();
@@ -99,7 +99,7 @@ test('with a scheduled message the header keeps the icon and drops the word', as
   const { sidebar } = await launch();
   const toggle = header(sidebar).getByTestId('relaunch-toggle');
   await toggle.click();
-  await expect(toggle).toContainText('Relaunch');
+  await expect(toggle).toContainText('Greeting');
 
   await header(sidebar).getByRole('button', { name: 'Schedule a message' }).click();
   const dialog = sidebar.getByRole('dialog');
@@ -107,7 +107,7 @@ test('with a scheduled message the header keeps the icon and drops the word', as
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(sidebar.getByTestId('scheduled-badge').first()).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(toggle).not.toContainText('Relaunch');
+  await expect(toggle).not.toContainText('Greeting');
 });
 
 test('a service that cannot be written to by itself has no button, nowhere', async ({ launch }) => {
@@ -117,5 +117,5 @@ test('a service that cannot be written to by itself has no button, nowhere', asy
   await expect(row(sidebar, 1)).toHaveAttribute('aria-current', 'true');
   await expect(header(sidebar).getByTestId('relaunch-toggle')).toHaveCount(0);
   await row(sidebar, 1).hover();
-  await expect(row(sidebar, 1).getByRole('button', { name: /automatic relaunch/i })).toHaveCount(0);
+  await expect(row(sidebar, 1).getByRole('button', { name: /automatic greeting/i })).toHaveCount(0);
 });

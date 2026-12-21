@@ -440,13 +440,13 @@ test('the diagnostics page can test the notifications', async ({ launch }) => {
   await expect(panel.getByTestId('notifications-test')).toBeEnabled();
 });
 
-test.describe('automatic relaunch', () => {
+test.describe('automatic greeting', () => {
   // One app for the three: the accounts are added one after the other, and the panel is opened again
   // after each to look at what it shows.
   test('the switches and the list follow the accounts', async ({ launch }) => {
     const { sidebar } = await launch();
     const switches = (panel: Locator) =>
-      panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
+      panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch');
     const closePanel = async (panel: Locator) => {
       // Escape only works once the focus has moved into the panel
       await expect(panel.locator(':focus')).toHaveCount(1);
@@ -477,7 +477,7 @@ test.describe('automatic relaunch', () => {
       // only the card of a service that can has the switch, the other says why
       await expect(rows.nth(0).getByRole('switch')).toHaveCount(1);
       await expect(rows.nth(1).getByRole('switch')).toHaveCount(0);
-      await expect(rows.nth(1)).toContainText('Only Claude accounts can relaunch by themselves.');
+      await expect(rows.nth(1)).toContainText('Only Claude accounts can greet by themselves.');
       await closePanel(panel);
     });
 
@@ -490,13 +490,25 @@ test.describe('automatic relaunch', () => {
     });
   });
 
+  test('the page explains what goes out when the quota comes back, in order', async ({
+    launch,
+  }) => {
+    const { sidebar } = await launch();
+    const panel = await openSettings(sidebar, 'automation');
+    const how = panel.getByTestId(/^send-how-/);
+    await expect(how).toHaveCount(2);
+    await expect(how.nth(0)).toContainText('Scheduled message');
+    await expect(how.nth(0)).toContainText('managed from that header');
+    await expect(how.nth(1)).toContainText('Greeting');
+  });
+
   test('is ticked and unticked from the keyboard, and kept for the next launch', async ({
     launch,
     userDataDir,
   }) => {
     const first = await launch();
     const panel = await openSettings(first.sidebar, 'automation');
-    const greeting = panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch');
+    const greeting = panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch');
     await greeting.focus();
     await first.sidebar.keyboard.press('Space');
     await expect(greeting).toHaveAttribute('aria-checked', 'true');
@@ -507,7 +519,7 @@ test.describe('automatic relaunch', () => {
 
     const second = await launch();
     const again = (await openSettings(second.sidebar, 'automation'))
-      .getByRole('group', { name: 'Automatic relaunch' })
+      .getByRole('group', { name: 'Automatic greeting' })
       .getByRole('switch');
     await expect(again).toHaveAttribute('aria-checked', 'true');
     await again.click();
@@ -519,7 +531,7 @@ test.describe('automatic relaunch', () => {
   }) => {
     const { sidebar } = await launch();
     const panel = await openSettings(sidebar, 'accounts');
-    const onCard = panel.getByRole('switch', { name: 'Claude 1 · Relaunch when the quota resets' });
+    const onCard = panel.getByRole('switch', { name: 'Claude 1 · Greet when the quota resets' });
     await onCard.click();
     await expect(onCard).toHaveAttribute('aria-checked', 'true');
 
@@ -528,7 +540,7 @@ test.describe('automatic relaunch', () => {
     await expect(automation).toBeFocused();
     await expect(automation).toHaveAttribute('aria-selected', 'true');
     await expect(
-      panel.getByRole('group', { name: 'Automatic relaunch' }).getByRole('switch')
+      panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch')
     ).toHaveAttribute('aria-checked', 'true');
   });
 });

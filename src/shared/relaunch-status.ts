@@ -1,14 +1,25 @@
-// What the settings say about the automatic relaunch of one account. Shared file: it must not
-// import anything from Node or Electron.
+// What the settings say about what an account sends by itself when its usage window ends. Shared
+// file: it must not import anything from Node or Electron.
 import type { PublicState } from './types';
 
+/**
+ * What an account writes when its window ends. Only one goes out, the first of these that exists:
+ * the message the user scheduled, then the greeting (the account's automatic greeting).
+ */
+export type SendKind = 'scheduled' | 'greeting';
+
+/** The kinds, in the order they go out. */
+export const SEND_ORDER: readonly SendKind[] = ['scheduled', 'greeting'];
+
 export interface RelaunchStatus {
-  /** The relaunch is ticked for this account. */
+  /** The automatic greeting is ticked for this account. */
   on: boolean;
   /** When the current usage window ends, if it is known (epoch milliseconds). */
   endsAt: number | null;
-  /** A message is waiting for the end of the window: it goes out before the relaunch. */
+  /** A message is waiting for the end of the window: it goes out before the greeting. */
   scheduled: boolean;
+  /** What goes out when the window ends, or null when nothing is planned. */
+  next: SendKind | null;
   /** The computer is woken for it if it sleeps. */
   woken: boolean;
 }
@@ -18,11 +29,14 @@ export function relaunchStatus(
   id: string
 ): RelaunchStatus {
   const { supported, enabled, allowed } = state.wake;
+  const on = state.accounts.find((a) => a.id === id)?.autoGreeting === true;
+  const scheduled = id in state.scheduled;
   return {
-    on: state.accounts.find((a) => a.id === id)?.autoGreeting === true,
+    on,
     // The banner of the page is exact, the deduced window only an estimate (see quota.ts).
     endsAt: state.quotas[id]?.resetsAt ?? state.sessions[id]?.resetsAt ?? null,
-    scheduled: id in state.scheduled,
+    scheduled,
+    next: scheduled ? 'scheduled' : on ? 'greeting' : null,
     woken: supported && enabled && allowed,
   };
 }

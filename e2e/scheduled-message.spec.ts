@@ -211,6 +211,21 @@ test.describe('the menu of the mark', () => {
     await expect(menu).toContainText('new conversation');
     await expect(menu.getByRole('menuitem', { name: 'Edit message…' })).toBeFocused();
     await expect(menu.getByRole('menuitem', { name: 'Cancel scheduling' })).toBeVisible();
+    // The order the window end is answered in: the message goes out, the greeting is off.
+    await expect(menu.getByTestId('send-order-scheduled')).toHaveAttribute('data-chosen', 'true');
+    await expect(menu.getByTestId('send-order-scheduled')).toContainText('Goes out');
+    await expect(menu.getByTestId('send-order-greeting')).toHaveAttribute('data-chosen', 'false');
+    await expect(menu.getByTestId('send-order-greeting')).toContainText('Off');
+  });
+
+  test('the menu shows the automatic greeting waiting behind the message', async ({ launch }) => {
+    const { sidebar } = await launch();
+    await header(sidebar).getByTestId('relaunch-toggle').click();
+    await schedule(sidebar, 'Continue the plan');
+    const menu = await openMenu(sidebar);
+    await expect(menu.getByTestId('send-order-scheduled')).toHaveAttribute('data-chosen', 'true');
+    await expect(menu.getByTestId('send-order-greeting')).toHaveAttribute('data-chosen', 'false');
+    await expect(menu.getByTestId('send-order-greeting')).toContainText('Waits');
   });
 
   test('arrow keys move in it, Escape closes it and gives the focus back to the mark', async ({

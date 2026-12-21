@@ -19,6 +19,7 @@ test.describe('what the settings say of the relaunch of an account', () => {
       on: false,
       endsAt: null,
       scheduled: false,
+      next: null,
       woken: false,
     });
   });
@@ -33,6 +34,15 @@ test.describe('what the settings say of the relaunch of an account', () => {
     );
     expect(status.on).toBe(true);
     expect(status.scheduled).toBe(true);
+  });
+
+  test('sends the scheduled message first, then the greeting, and nothing otherwise', () => {
+    const next = (over: Record<string, unknown>) => relaunchStatus(state(over), 'a').next;
+    const greeting = [{ ...account, autoGreeting: true }];
+    expect(next({})).toBe(null);
+    expect(next({ accounts: greeting })).toBe('greeting');
+    expect(next({ scheduled: { a: { text: 'Continue' } } })).toBe('scheduled');
+    expect(next({ accounts: greeting, scheduled: { a: { text: 'Continue' } } })).toBe('scheduled');
   });
 
   test('takes the end the page gives over the one that is deduced', () => {

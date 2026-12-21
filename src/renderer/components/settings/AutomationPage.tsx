@@ -1,5 +1,6 @@
 import type { PublicState } from '../../../shared/types';
 import { useT } from '../../i18n';
+import { KindPill } from '../SendOrder';
 import { showWakeField, WakeField } from '../WakeField';
 import { RelaunchTimeline } from './diagrams';
 import { Facts, LINK_CLASS, Section, Steps, Subtitle } from './parts';
@@ -10,6 +11,30 @@ export function AutomationPage({ state }: { state: PublicState }) {
   const { accounts, services } = relaunchable(state);
   return (
     <>
+      <Section title={t('settings.sendTitle')} hint={t('settings.sendIntro')}>
+        <ol class="m-0 list-none rounded-[10px] border border-line px-3.5 py-1">
+          {(['scheduled', 'greeting'] as const).map((kind, index) => (
+            <li
+              key={kind}
+              data-testid={`send-how-${kind}`}
+              class="flex items-start gap-3 border-t border-line py-2.5 first:border-t-0"
+            >
+              <span
+                aria-hidden="true"
+                class="mt-px grid size-[18px] flex-none place-items-center rounded-full border border-line text-[10.5px] text-muted"
+              >
+                {index + 1}
+              </span>
+              <span class="w-[132px] flex-none">
+                <KindPill kind={kind} />
+              </span>
+              <span class="min-w-0 flex-1 text-muted">
+                {t(kind === 'scheduled' ? 'settings.sendScheduled' : 'settings.sendGreeting')}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </Section>
       <Section title={t('settings.autoGreeting')} hint={t('settings.relaunchIntro')}>
         {accounts.length === 0 ? (
           <p class="m-0 text-muted">{t('settings.relaunchNoAccount', { services })}</p>
@@ -72,10 +97,6 @@ export function AutomationPage({ state }: { state: PublicState }) {
           ]}
         />
       </Section>
-      <section class="rounded-[10px] border border-dashed border-line px-3.5 py-3">
-        <h3 class="m-0 text-[13px] font-semibold text-ink">{t('settings.scheduledTitle')}</h3>
-        <p class="mt-1 mb-0 text-muted">{t('settings.scheduledText')}</p>
-      </section>
       <WakeField state={state} />
     </>
   );

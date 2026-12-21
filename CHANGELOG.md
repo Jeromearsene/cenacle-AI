@@ -1,5 +1,13 @@
 # cenacle-ai
 
+## 0.23.0
+
+### Minor Changes
+
+- [#240](https://github.com/Jeromearsene/cenacle-AI/pull/240) [`dca2305`](https://github.com/Jeromearsene/cenacle-AI/commit/dca23055cd893e1d97433147df8cee3f6e1657a3) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The automatic relaunch is now called the automatic greeting, so it no longer sounds like resuming a conversation. The menu of a scheduled message shows the order things go out in when a usage window ends (the scheduled message first, the greeting waiting behind it), the greeting is drawn as an outlined pill (a standing setting) next to the full pill of a one-off message, and Settings → Automation opens with a short explanation of what goes out and in which order.
+
+- [#241](https://github.com/Jeromearsene/cenacle-AI/pull/241) [`bbbdabc`](https://github.com/Jeromearsene/cenacle-AI/commit/bbbdabca7e82c62ea2b3f3cb78efc807312a27f6) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Resume after an interruption: when the usage limit cuts a Claude answer short, Cénacle offers (or, if an account is set to automatic, plans) to write in the same conversation once the quota is back, so that Claude carries on. A strip under the header asks first by default; Settings → Automation chooses what every account does, per account if needed, and the message sent. A scheduled message still goes first, then the resume, then the greeting.
+
 ## 0.22.1
 
 ### Patch Changes

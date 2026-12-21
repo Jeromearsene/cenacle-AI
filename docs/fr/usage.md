@@ -73,22 +73,25 @@ Une fenêtre d'utilisation démarre à ton premier message : une limite qui revi
 
 - Chaque compte qui l'a activée affiche une **icône cercle et lecture** dans la barre latérale, et un bouton **Relance** dans son en-tête (une icône discrète tant qu'elle est coupée). Un clic sur ce bouton, ou sur celui qui apparaît au survol du compte dans la barre latérale, l'active ou la coupe sans ouvrir les Paramètres ; les Paramètres montrent le même interrupteur.
 - C'est **toujours la même conversation**, réutilisée à chaque fois pour ne pas en créer une nouvelle à chaque fenêtre. Une nouvelle n'est ouverte (puis réutilisée) que si l'ancienne a été supprimée ou n'accepte plus de messages.
-- Le message est écrit depuis une page cachée qui utilise la session du compte, exactement comme tu l'écrirais : pas d'API, pas de rejeu de requêtes.
+- Le message est écrit depuis une page cachée qui utilise la session du compte, exactement comme tu l'écrirais : pas d'API, pas de rejeu de requêtes. Comme un message que tu écrirais toi-même, il est **réel** et compte dans la nouvelle fenêtre : l'activer **utilise un message de la limite d'utilisation** qu'elle est censée relancer.
+- Son texte est **fixe** — « Bonjour », ou « Hello » si la langue de l'interface est l'anglais — et ne peut pas être changé.
 - Si l'ordinateur était en veille à la fin de la fenêtre, la relance part dès son réveil. Une fenêtre terminée pendant que Cénacle était **fermé** n'est pas relancée : la fenêtre suivante démarre alors à ton propre message.
 - En cas d'échec (hors ligne, déconnecté, page modifiée), il réessaie quelques fois pendant environ 15 minutes, puis une notification t'en donne la raison ; la fenêtre démarre alors à ton prochain message.
 - Rien n'est envoyé pour une fenêtre que tu as déjà ouverte toi-même, ni quand la case est décochée. Il ne part que d'une fenêtre que Cénacle a vue se terminer : un compte jamais vu à sa limite, et qui n'a pas envoyé de message depuis, n'en a pas encore.
+- Envoyer un message en ton nom comme ça peut aller contre les conditions d'utilisation du service : lis-les avant d'activer cette fonction. Comme pour le reste de l'app (voir [Projet non officiel](../../README.fr.md#projet-non-officiel)), c'est à tes propres risques.
 
 ### Message programmé
 
 Le bouton **◷** de l'en-tête d'un compte Claude ouvre « Programmer un message » : écris un message maintenant, il part **une seule fois**, à la fin de la fenêtre d'utilisation de ce compte, ce qui démarre aussi la fenêtre suivante.
 
-- Il va dans **la discussion que la page du compte affiche** au moment où tu le programmes (une nouvelle discussion si elle n'en affiche aucune), écrit depuis une page cachée qui utilise la session du compte.
+- Il va dans **la discussion que la page du compte affiche** au moment où tu le programmes (une nouvelle discussion si elle n'en affiche aucune), écrit depuis une page cachée qui utilise la session du compte : comme un message que tu écrirais toi-même, il est **réel** et **utilise un message de la limite d'utilisation** de la fenêtre qu'il ouvre.
 - Le compte affiche une marque **Programmé** dans son en-tête et dans la barre latérale, à la place du bouton ◷. Un message par compte : programmer de nouveau le remplace.
 - Un clic sur la marque ouvre son menu : le message et l'heure d'envoi prévue, **Modifier le message…** (la même fenêtre, sur le message) et **Annuler la programmation**. L'annulation est immédiate ; **Annulé · Rétablir** prend la place de la marque pendant quelques secondes et remet le message exactement comme il était, discussion comprise.
 - Il passe **avant la relance automatique**, qui n'a alors plus rien à démarrer.
 - Contrairement à la relance, il est aussi **rattrapé au lancement** : si la fenêtre s'est terminée pendant que Cénacle était fermé, il part dès l'ouverture de l'app.
 - S'il ne peut pas partir (déconnecté, hors ligne, discussion supprimée ou pleine), une notification en donne la raison et le message **reste programmé** pour la fenêtre suivante ; il n'est jamais déplacé dans une autre discussion. La discussion n'affiche le nouveau message qu'après un rechargement de la page (↻).
 - Sans fenêtre d'utilisation connue (compte jamais vu à sa limite et sans message envoyé depuis), il attend la fin de la prochaine que Cénacle verra.
+- Même réserve que pour la relance automatique : envoyer un message en ton nom peut aller contre les conditions d'utilisation du service, donc lis-les d'abord ; c'est à tes propres risques, comme pour le reste de l'app (voir [Projet non officiel](../../README.fr.md#projet-non-officiel)).
 
 ### Réveil du Mac (expérimental, macOS)
 

@@ -164,15 +164,15 @@ Careful: any local process that can reach this port controls every signed-in ses
 
 Every variable the app reads from `process.env`, what it does, and whether it still has an effect once the app is packaged (`app.isPackaged`):
 
-| Variable | Effect | Where it works |
-| --- | --- | --- |
-| `CENACLE_LANG` | Starts the app in that language without changing the system locale, e.g. `CENACLE_LANG=fr yarn dev` | Dev only |
-| `CENACLE_DEBUG_PORT` | Opens the Chrome DevTools Protocol on `127.0.0.1` at that port, for Playwright/Puppeteer automation | Dev and packaged builds |
-| `CENACLE_DISABLE_UPDATES` | Turns off the GitHub Releases update check | Packaged builds only — the check itself never runs from source, so the variable has nothing to disable there |
-| `MULTI_TEST_URL` | Points every service at this address instead of its real one, for tests against a local server | Dev only |
-| `CENACLE_ICONS_DIR` | Reads service icons from this folder instead of the bundled `resources/provider-icons`, for tests | Dev only |
-| `CENACLE_TEST_WAKE_LOG` | Replaces the Mac wake check with a line appended to this log file, for tests | Dev only |
-| `CENACLE_ANIMATIONS` | Forces CSS animations on (`1`) or off (`0`); the CI machines set it to turn animations off | Dev and packaged builds |
-| `CENACLE_TEST_SWITCHER_IDLE_MS` | Overrides the account switcher panel's idle delay, so a test does not wait minutes for its page to settle | Dev and packaged builds |
+| Variable                        | Effect                                                                                                    | Where it works                                                                                               |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `CENACLE_LANG`                  | Starts the app in that language without changing the system locale, e.g. `CENACLE_LANG=fr yarn dev`       | Dev only                                                                                                     |
+| `CENACLE_DEBUG_PORT`            | Opens the Chrome DevTools Protocol on `127.0.0.1` at that port, for Playwright/Puppeteer automation       | Dev and packaged builds                                                                                      |
+| `CENACLE_DISABLE_UPDATES`       | Turns off the GitHub Releases update check                                                                | Packaged builds only — the check itself never runs from source, so the variable has nothing to disable there |
+| `MULTI_TEST_URL`                | Points every service at this address instead of its real one, for tests against a local server            | Dev only                                                                                                     |
+| `CENACLE_ICONS_DIR`             | Reads service icons from this folder instead of the bundled `resources/provider-icons`, for tests         | Dev only                                                                                                     |
+| `CENACLE_TEST_WAKE_LOG`         | Replaces the Mac wake check with a line appended to this log file, for tests                              | Dev only                                                                                                     |
+| `CENACLE_ANIMATIONS`            | Forces CSS animations on (`1`) or off (`0`); the CI machines set it to turn animations off                | Dev and packaged builds                                                                                      |
+| `CENACLE_TEST_SWITCHER_IDLE_MS` | Overrides the account switcher panel's idle delay, so a test does not wait minutes for its page to settle | Dev and packaged builds                                                                                      |
 
 `CENACLE_DEBUG_PORT`, `CENACLE_ANIMATIONS` and `CENACLE_TEST_SWITCHER_IDLE_MS` are not guarded by `app.isPackaged`, so they also work in an installed build, even though only the first is meant to be used that way. The others are read only when `!app.isPackaged` and are ignored once the app is packaged.

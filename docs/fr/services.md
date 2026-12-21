@@ -47,11 +47,11 @@ Un service ne gagne aucune fonctionnalité en plus gratuitement : chacune ne s'a
 Rempli à partir des vraies entrées de `PROVIDERS` ; une cellule vide signifie que le service n'a pas ce champ défini aujourd'hui.
 
 | Service    | Bannière de limite d'usage | Détection des messages envoyés | Panneau latéral | Relance automatique / messages programmés |
-| ---------- | ---------------------------- | --------------------------------- | ---------------- | -------------------------------------------- |
-| Claude     | Oui                           | Oui                                | Oui               | Oui                                           |
-| ChatGPT    | —                             | —                                  | —                 | —                                              |
-| Gemini     | —                             | —                                  | —                 | —                                              |
-| Perplexity | —                             | —                                  | —                 | —                                              |
+| ---------- | -------------------------- | ------------------------------ | --------------- | ----------------------------------------- |
+| Claude     | Oui                        | Oui                            | Oui             | Oui                                       |
+| ChatGPT    | —                          | —                              | —               | —                                         |
+| Gemini     | —                          | —                              | —               | —                                         |
+| Perplexity | —                          | —                              | —               | —                                         |
 
 La relance automatique et les messages programmés (voir [`usage.md`](usage.md)) nécessitent `autoSend`, donc ils ne fonctionnent que pour Claude aujourd'hui.
 

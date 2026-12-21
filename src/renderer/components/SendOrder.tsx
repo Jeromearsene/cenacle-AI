@@ -1,9 +1,9 @@
 import { relaunchStatus, SEND_ORDER, type SendKind } from '../../shared/relaunch-status';
 import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
-import { RelaunchIcon, ScheduleIcon } from './icons';
+import { RelaunchIcon, ResumeIcon, ScheduleIcon } from './icons';
 
-const ICONS = { scheduled: ScheduleIcon, greeting: RelaunchIcon };
+const ICONS = { scheduled: ScheduleIcon, resume: ResumeIcon, greeting: RelaunchIcon };
 
 /**
  * What a kind of message looks like wherever it is named: a full pill for what is sent once (it
@@ -31,7 +31,11 @@ export function KindPill({ kind }: { kind: SendKind }) {
 export function SendOrder({ state, accountId }: { state: PublicState; accountId: string }) {
   const t = useT();
   const status = relaunchStatus(state, accountId);
-  const present: Record<SendKind, boolean> = { scheduled: status.scheduled, greeting: status.on };
+  const present: Record<SendKind, boolean> = {
+    scheduled: status.scheduled,
+    resume: status.resume,
+    greeting: status.on,
+  };
   return (
     <div class="px-1 pb-1">
       <p class="m-0 px-1.5 pb-1 text-[11px] uppercase tracking-wide text-muted">

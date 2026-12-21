@@ -4,6 +4,7 @@ import type { Area, Divider, DropZone, GridNode } from './grid';
 import type { Locale } from './i18n';
 import type { ResourceUsage } from './metrics';
 import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
+import type { ArmedResume, ResumeMode, ResumeStage } from './resume';
 import type { SearchResultEvent, SearchTarget } from './search';
 import type { ShortcutTarget } from './shortcuts';
 import type { SidebarMode } from './sidebar';
@@ -44,6 +45,8 @@ export interface Account {
    * main/auto-greeting.ts). Only for services that can be written to from a hidden page.
    */
   autoGreeting?: boolean;
+  /** What this account does when the limit interrupts an answer; absent: the global choice. */
+  resumeMode?: ResumeMode;
 }
 
 /** `manual`: the order of the accounts as they are (shortcuts follow it). `provider`: grouped by service. */
@@ -102,6 +105,12 @@ export interface PersistedState {
   greetingChats: Record<string, string>;
   /** The message waiting for the end of the usage window of each account, by account id. */
   scheduled: Record<string, ScheduledMessage>;
+  /** What every account does when the limit interrupts an answer, unless it says otherwise. */
+  resumeMode: ResumeMode;
+  /** What a resume writes; empty: the default text of the interface language. */
+  resumeText: string;
+  /** The resumes waiting for the end of the usage window, by account id. */
+  resumes: Record<string, ArmedResume>;
   /** Wake the Mac from sleep for the end of a usage window (see main/wake.ts). */
   wakeMac: boolean;
 }
@@ -114,7 +123,10 @@ export interface Rect {
   width: number;
   /** Total height, header included. */
   height: number;
+  /** Height above the service view: the header, and the strip that offers a resume if any. */
   headerH: number;
+  /** Height of that strip, the lower part of `headerH` (0 when there is none). */
+  stripH: number;
 }
 
 export interface ProviderInfo {
@@ -171,6 +183,10 @@ export interface PublicState {
   sessions: Record<string, QuotaSession>;
   /** Accounts with a message waiting for the end of their usage window, by account id. */
   scheduled: Record<string, { text: string; newChat: boolean }>;
+  /** Accounts interrupted by the limit: a resume offered to the user, or armed; by account id. */
+  resumes: Record<string, ResumeStage>;
+  /** What every account does when the limit interrupts an answer, and what it then writes. */
+  resume: { mode: ResumeMode; text: string };
   /** Waking the Mac from sleep for the end of a usage window. */
   wake: {
     /** The computer can do it (a Mac). */
@@ -216,6 +232,20 @@ export interface MultiApi {
    * none, or when another one was scheduled since.
    */
   restoreScheduledMessage(id: string): Promise<boolean>;
+  /**
+   * Chooses what an account does when the limit interrupts an answer (`id`), or what every account
+   * does unless it says otherwise (`id` null). A null `mode` gives an account back the global one.
+   */
+  setResumeMode(id: string | null, mode: ResumeMode | null): Promise<boolean>;
+  /** Sets what a resume writes; empty gives back the default text. False when it is too long. */
+  setResumeText(text: string): Promise<boolean>;
+  /**
+   * Accepts the resume offered to an account. With `replaceScheduled`, the message scheduled for it
+   * is cancelled (it can be restored) so that the resume goes out instead.
+   */
+  acceptResume(id: string, replaceScheduled: boolean): Promise<boolean>;
+  /** Drops the resume offered to an account, or cancels the one that is armed. */
+  dismissResume(id: string): Promise<boolean>;
   /**
    * Turns the wake from sleep on or off. Turning it on the first time asks macOS for an
    * administrator password, once, to allow it.

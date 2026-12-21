@@ -87,15 +87,26 @@ Le bouton **◷** de l'en-tête d'un compte Claude ouvre « Programmer un messag
 - Il va dans **la discussion que la page du compte affiche** au moment où tu le programmes (une nouvelle discussion si elle n'en affiche aucune), écrit depuis une page cachée qui utilise la session du compte : comme un message que tu écrirais toi-même, il est **réel** et **utilise un message de la limite d'utilisation** de la fenêtre qu'il ouvre.
 - Le compte affiche une marque **Programmé** dans son en-tête et dans la barre latérale, à la place du bouton ◷. Un message par compte : programmer de nouveau le remplace.
 - Un clic sur la marque ouvre son menu : le message et l'heure d'envoi prévue, **Modifier le message…** (la même fenêtre, sur le message) et **Annuler la programmation**. L'annulation est immédiate ; **Annulé · Rétablir** prend la place de la marque pendant quelques secondes et remet le message exactement comme il était, discussion comprise.
-- Il passe **avant la salutation automatique**, qui n'a alors plus rien à démarrer. Le menu de sa pastille montre cet ordre.
+- Il passe **avant une reprise et la salutation automatique**, qui n'ont alors plus rien à démarrer. Le menu de sa pastille montre cet ordre.
 - Contrairement à la salutation, il est aussi **rattrapé au lancement** : si la fenêtre s'est terminée pendant que Cénacle était fermé, il part dès l'ouverture de l'app.
 - S'il ne peut pas partir (déconnecté, hors ligne, discussion supprimée ou pleine), une notification en donne la raison et le message **reste programmé** pour la fenêtre suivante ; il n'est jamais déplacé dans une autre discussion. La discussion n'affiche le nouveau message qu'après un rechargement de la page (↻).
 - Sans fenêtre d'utilisation connue (compte jamais vu à sa limite et sans message envoyé depuis), il attend la fin de la prochaine que Cénacle verra.
 - Même réserve que pour la salutation automatique : envoyer un message en ton nom peut aller contre les conditions d'utilisation du service, donc lis-les d'abord ; c'est à tes propres risques, comme pour le reste de l'app (voir [Projet non officiel](../../README.fr.md#projet-non-officiel)).
 
+### Reprise après une interruption
+
+Quand la limite d'utilisation coupe une réponse de Claude, Cénacle peut écrire dans **la même discussion** dès que le quota revient, pour que Claude continue. Il voit la coupure quand la bannière de limite apparaît juste après (ou pendant) l'écriture d'une réponse.
+
+- Par défaut Cénacle **demande** : une bande sous l'en-tête du compte indique « Interrompu par la limite d'utilisation » et propose **Reprendre** ou **Non merci**. Rien n'est envoyé sans ton accord.
+- **⚙ Paramètres → Automatisation → Reprise après une interruption** choisit ce que font tous les comptes : _Jamais_, _Me demander_ ou _Automatique_ (la reprise est prévue tout de suite, sans bande). Chaque compte peut suivre ce choix ou avoir le sien. Le message envoyé est « Continue », sauf si tu en écris un autre.
+- Une reprise acceptée affiche une marque **Reprise** dans l'en-tête (un clic l'annule). Elle part une seule fois, à la fin de la fenêtre, dans la discussion qui a été coupée, et pas dans une autre.
+- Ordre à la fin d'une fenêtre : **message programmé, puis reprise, puis salutation** ; seul le premier qui existe part. Avec un message programmé en attente, on te demande toujours, même en mode automatique : la bande propose **Reprendre à la place** (le message est annulé, et peut être rétabli) ou **Garder mon message**.
+- Comme un message programmé, une reprise armée est rattrapée au lancement. Elle est abandonnée si tu écris toi-même dans le compte avant, ou si elle ne peut pas partir (une notification en donne la raison).
+- Cénacle ne peut pas distinguer une réponse coupée d'une dernière réponse qui vient de se terminer quand la limite a été atteinte : c'est pourquoi demander est le choix par défaut. Rien n'est proposé sur la page qui démarre une nouvelle discussion.
+
 ### Réveil du Mac (expérimental, macOS)
 
-Un Mac en veille à la fin d'une fenêtre d'utilisation n'envoie rien avant de se réveiller. **⚙ Paramètres → Automatisation → Réveil du Mac** fait que Cénacle le réveille juste après la plus proche fin parmi les comptes qui ont quelque chose à envoyer (un message programmé ou une salutation cochée), le garde éveillé jusqu'à l'envoi, et annule le réveil quand tu quittes l'app.
+Un Mac en veille à la fin d'une fenêtre d'utilisation n'envoie rien avant de se réveiller. **⚙ Paramètres → Automatisation → Réveil du Mac** fait que Cénacle le réveille juste après la plus proche fin parmi les comptes qui ont quelque chose à envoyer (un message programmé, une reprise ou une salutation cochée), le garde éveillé jusqu'à l'envoi, et annule le réveil quand tu quittes l'app.
 
 - **Une seule fois**, macOS demande ton mot de passe administrateur. Cénacle ajoute alors une règle sudo, `/etc/sudoers.d/cenacle-wake`, qui permet à ton utilisateur de lancer `pmset schedule wake` et `pmset schedule cancel wake` avec une date et le nom « Cenacle », **et rien d'autre**, sans mot de passe. Le fichier est vérifié par `visudo` avant de remplacer quoi que ce soit.
 - **Retirer l'autorisation**, dans les mêmes paramètres, supprime ce fichier (le mot de passe est redemandé). Désactiver le réglage la garde, pour éviter une demande la fois suivante.
@@ -105,7 +116,7 @@ Un Mac en veille à la fin d'une fenêtre d'utilisation n'envoie rien avant de s
 
 ### Journal de diagnostic
 
-Un journal de ce que l'app a décidé à propos des fenêtres d'utilisation, des messages programmés et des réveils — pas de ce que tu écris — pour comprendre pourquoi un message n'est pas parti. Il garde les **7 derniers jours** (et 5 000 entrées au plus).
+Un journal de ce que l'app a décidé à propos des fenêtres d'utilisation, des messages programmés, des reprises et des réveils — pas de ce que tu écris — pour comprendre pourquoi un message n'est pas parti. Il garde les **7 derniers jours** (et 5 000 entrées au plus).
 
 - Trouve-le dans **⚙ Paramètres → Diagnostic**.
 - **Exporter le journal** le copie dans le presse-papiers et enregistre `cenacle-diagnostics-<date>.txt` dans ton dossier Téléchargements.

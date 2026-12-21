@@ -239,6 +239,32 @@ const scheduled = (url: string | null = 'https://service.test/chat/mine'): Job =
   replaceable: false,
 });
 
+const resume = (url: string | null = 'https://service.test/chat/cut'): Job => ({
+  kind: 'resume',
+  text: 'Continue',
+  url,
+  replaceable: false,
+});
+
+test('a resume is sent in the conversation that was cut, and is never moved', async () => {
+  const { greeting, log } = setup([ok('https://service.test/chat/cut')], { job: () => resume() });
+  await greeting.windowEnded('a');
+  expect(log.kinds).toEqual(['resume']);
+  expect(log.sends).toEqual(['https://service.test/chat/cut']);
+});
+
+test('a resume that finds a window open is told so, and not sent', async () => {
+  const skipped: string[] = [];
+  const { greeting, log } = setup([ok()], {
+    job: () => resume(),
+    isWindowOpen: () => true,
+    onSkipped: (_id, job) => skipped.push(job.kind),
+  });
+  await greeting.windowEnded('a');
+  expect(log.sends).toEqual([]);
+  expect(skipped).toEqual(['resume']);
+});
+
 test('a scheduled message is sent in its own conversation', async () => {
   const { greeting, log } = setup([ok('https://service.test/chat/mine')], {
     job: () => scheduled(),
@@ -465,6 +491,70 @@ test.describe('in the app', () => {
     await expect.poll(() => service.messages, { timeout: 30_000 }).toContain('Hello');
     await sendsOver(app);
     expect(service.messages).toEqual(['Hello']);
+  });
+
+  test.describe('a resume', () => {
+    // An account that was interrupted by the limit last time: a resume waits in its conversation.
+    async function leaveResume(userDataDir: string, serviceUrl: string, resumeText?: string) {
+      const { id } = savedState(userDataDir).accounts[0];
+      editState(userDataDir, (saved) => {
+        const [account] = saved.accounts;
+        account.autoGreeting = true;
+        saved.usage = { [account.id]: { limitEndsAt: Date.now() + HOUR } };
+        saved.resumes = { [account.id]: { url: new URL('/chat/cut', serviceUrl).toString() } };
+        if (resumeText) saved.resumeText = resumeText;
+      });
+      return id;
+    }
+
+    test('goes out in place of the greeting, once, with the text that was chosen', async ({
+      launch,
+      service,
+      userDataDir,
+    }) => {
+      const first = await launch();
+      await first.app.close();
+      const id = await leaveResume(userDataDir, service.url, 'Go on');
+
+      const { app } = await launch();
+      await endsAfter(2, app);
+      await expect.poll(() => service.messages, { timeout: 30_000 }).toEqual(['Go on']);
+      await sendsOver(app);
+      // It was meant for that window only: nothing is left to send the next time.
+      await expect.poll(() => readState(userDataDir).resumes, { timeout: 15_000 }).toEqual({});
+      expect(service.messages).toEqual(['Go on']);
+      expect(readState(userDataDir).greetingChats[id]).toBeUndefined();
+    });
+
+    test('says "Continue" when no text was chosen', async ({ launch, service, userDataDir }) => {
+      const first = await launch();
+      await first.app.close();
+      await leaveResume(userDataDir, service.url);
+
+      const { app } = await launch();
+      await endsAfter(2, app);
+      await expect.poll(() => service.messages, { timeout: 30_000 }).toEqual(['Continue']);
+    });
+
+    test('waits behind a scheduled message, which clears it', async ({
+      launch,
+      service,
+      userDataDir,
+    }) => {
+      const first = await launch();
+      await first.app.close();
+      const id = await leaveResume(userDataDir, service.url);
+      editState(userDataDir, (saved) => {
+        saved.scheduled = { [id]: { text: 'My own message', url: null } };
+      });
+
+      const { app } = await launch();
+      await endsAfter(2, app);
+      await expect.poll(() => service.messages, { timeout: 30_000 }).toEqual(['My own message']);
+      await sendsOver(app);
+      expect(service.messages).toEqual(['My own message']);
+      await expect.poll(() => readState(userDataDir).resumes, { timeout: 15_000 }).toEqual({});
+    });
   });
 
   test.describe('a scheduled message', () => {

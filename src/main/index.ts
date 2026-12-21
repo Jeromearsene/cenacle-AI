@@ -62,6 +62,13 @@ import { isId } from '../shared/id';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
 import { activeFilter, displayOrder, moveGroup } from '../shared/provider-view';
 import { formatTime, parseBanner, type QuotaInfo } from '../shared/quota';
+import {
+  effectiveResumeMode,
+  isResumeMode,
+  MAX_RESUME_TEXT,
+  onInterruption,
+  type ResumeMode,
+} from '../shared/resume';
 import type { SearchResultEvent, SearchTarget } from '../shared/search';
 import {
   acceleratorFromChord,
@@ -182,6 +189,7 @@ const iconsDir = () =>
   (!app.isPackaged && process.env.CENACLE_ICONS_DIR) || resource('provider-icons');
 
 const HEADER_H = 32; // height of each cell header (px)
+const STRIP_H = 36; // height of the strip that offers a resume, under a header (px)
 const isMac = process.platform === 'darwin';
 
 // Windows groups and names notifications by this identifier. The installer already uses the same
@@ -386,6 +394,11 @@ function noteMessageSent(id: string, from: 'page' | 'auto'): void {
     ...(opened ? {} : { reason: known ? 'window-already-known' : 'window-end-unknown' }),
   });
   if (opened) noteWindow(id, 'message-sent');
+  // The user is writing again, in the conversation or another: there is nothing to offer.
+  if (from === 'page' && proposals.delete(id)) {
+    journal.record('resume-dropped', who(id), { why: 'user-wrote' });
+    proposalsChanged();
+  }
 }
 
 function traceAutoMessage(event: AutoMessageTrace): void {
@@ -436,6 +449,7 @@ function noteAccounts(why: string): void {
     journal.record('account-status', who(acc.id), {
       why,
       scheduled: acc.id in state.scheduled,
+      resume: acc.id in state.resumes ? 'armed' : proposals.has(acc.id) ? 'proposed' : 'none',
       greeting: acc.autoGreeting === true,
       windowSource: limit ? 'banner' : session ? 'deduced' : 'none',
       windowEndsAt: momentDetail(limit?.resetsAt ?? session?.resetsAt),
@@ -516,6 +530,7 @@ const quota = createQuotaTracker({
       resetsAt: momentDetail(previous.resetsAt),
     });
     notifyQuotaBack(id, previous);
+    if (proposals.delete(id)) proposalsChanged();
   },
   // What ended while the computer slept is told when it wakes (see `powerMonitor` below), what
   // ended while the app was closed when the state is put back (`launching`).
@@ -569,9 +584,26 @@ function notifyAccount(acc: Account, title: string, body: string): void {
 // ------------------------------------------------------------------ automatic messages
 
 // When a usage window ends, an account sends by itself, from a hidden page, what it has to send: a
-// message the user scheduled (once, then it is removed), else a greeting if its box is ticked.
+// message the user scheduled (once, then it is removed), else the resume of a conversation the
+// limit cut short (once too), else a greeting if its box is ticked.
 // Either one starts the next window (see auto-message.ts). A greeting always goes to the same
 // conversation, a new one when it is gone; a scheduled message goes to the one it was written for.
+const SENT_TITLES = {
+  scheduled: 'scheduled.sentTitle',
+  resume: 'resume.sentTitle',
+  greeting: 'autoGreeting.sentTitle',
+} as const;
+
+// A resume that will not be sent: the user is told by the strip or the mark disappearing.
+function dropResume(id: string, why: string): void {
+  if (!(id in state.resumes)) return;
+  delete state.resumes[id];
+  journal.record('resume-dropped', who(id), { why });
+  scheduleSave();
+  updateWake();
+  notify();
+}
+
 const autoMessage = createAutoMessage({
   trace: traceAutoMessage,
   job: (id, atLaunch) => {
@@ -583,6 +615,18 @@ const autoMessage = createAutoMessage({
         kind: 'scheduled',
         text: scheduled.text,
         url: scheduled.url === null ? null : restorableUrl(scheduled.url, urlOf(acc)),
+        replaceable: false,
+      };
+    }
+    // A resume was armed by the user (or by their choice of "automatic"): like a message they
+    // wrote, it is caught up with after the app was closed. It goes to the conversation that was
+    // cut, and only to that one.
+    const resume = state.resumes[id];
+    if (resume) {
+      return {
+        kind: 'resume',
+        text: state.resumeText || t('resume.text'),
+        url: restorableUrl(resume.url, urlOf(acc)),
         replaceable: false,
       };
     }
@@ -628,23 +672,29 @@ const autoMessage = createAutoMessage({
         state.greetingChats[id] = saved;
         scheduleSave();
       }
-    } else {
+    } else if (job.kind === 'scheduled') {
       delete state.scheduled[id];
+    }
+    // A window is open now: a resume that waited behind the message has no reason to go out later.
+    if (job.kind !== 'greeting') {
+      delete state.resumes[id];
       scheduleSave();
       notify();
     }
     const end = quota.sessions()[id]?.resetsAt;
     notifyAccount(
       acc,
-      t(job.kind === 'greeting' ? 'autoGreeting.sentTitle' : 'scheduled.sentTitle'),
+      t(SENT_TITLES[job.kind]),
       end === undefined
         ? t('autoGreeting.sentBodyUnknown')
         : t('autoGreeting.sentBody', { time: formatTime(end, locale) })
     );
   },
   // A scheduled message that finds a window open stays scheduled; without this, nothing says so.
+  // A resume does not stay: the user went on by themselves, in that conversation or another.
   onSkipped: (id, job) => {
     const acc = findAccount(id);
+    if (acc && job.kind === 'resume') dropResume(id, 'window-open');
     if (!acc || job.kind !== 'scheduled') return;
     notifyAccount(acc, t('scheduled.skippedTitle'), t('scheduled.skippedBody'));
   },
@@ -652,12 +702,16 @@ const autoMessage = createAutoMessage({
     const acc = findAccount(id);
     if (!acc) return;
     const why = t(`autoGreeting.reason.${reason}`);
+    // A resume that could not go out is not kept for the next window: it was meant for this one.
+    if (job.kind === 'resume') dropResume(id, 'gave-up');
     notifyAccount(
       acc,
-      t('autoGreeting.failedTitle'),
+      t(job.kind === 'resume' ? 'resume.failedTitle' : 'autoGreeting.failedTitle'),
       job.kind === 'greeting'
         ? t('autoGreeting.failedBody', { reason: why })
-        : t('scheduled.failedBody', { reason: why })
+        : job.kind === 'resume'
+          ? t('resume.failedBody', { reason: why })
+          : t('scheduled.failedBody', { reason: why })
     );
   },
 });
@@ -697,7 +751,7 @@ function wantedWake(): number | null {
   for (const acc of state.accounts) {
     if (!providerOf(acc.provider).autoSend) continue;
     // Nothing to send when its window ends: no reason to wake the Mac for it.
-    if (!state.scheduled[acc.id] && acc.autoGreeting !== true) continue;
+    if (!state.scheduled[acc.id] && !state.resumes[acc.id] && acc.autoGreeting !== true) continue;
     const end = limits[acc.id]?.resetsAt ?? sessions[acc.id]?.resetsAt;
     if (end !== undefined) ends.push(end);
   }
@@ -796,6 +850,103 @@ function setScheduledMessage(id: string, text: unknown): boolean {
   noteWindow(id, 'schedule');
   scheduleSave();
   updateWake();
+  notify();
+  return true;
+}
+
+// ------------------------------------------------------------------ resume
+
+// The resumes offered to the user (by account id, with the conversation they are about), until they
+// answer, write something, or the limit is lifted. In memory only: a proposal is for the moment.
+const proposals = new Map<string, string>();
+
+// The strip that offers a resume takes room: the pages are placed again, then the window is told.
+function proposalsChanged(): void {
+  applyLayout();
+  notify();
+}
+
+// A service page showed that the limit was reached while a reply was being written. The reply may
+// have been cut; or it may have been the last one the limit allowed, which cannot be told apart.
+// Hence the proposal as the default: only an account set to "automatic" acts without being asked.
+function noteInterruption(acc: Account): void {
+  if (!providerOf(acc.provider).autoSend) return;
+  const url = conversationOf(acc);
+  const mode = effectiveResumeMode(acc.resumeMode, state.resumeMode);
+  const outcome = onInterruption({
+    mode,
+    conversation: url !== null,
+    scheduled: acc.id in state.scheduled,
+    armed: acc.id in state.resumes,
+    proposed: proposals.has(acc.id),
+  });
+  journal.record('interruption', who(acc.id), {
+    mode,
+    outcome: outcome.action,
+    ...(outcome.action === 'ignore' ? { reason: outcome.reason } : {}),
+  });
+  if (outcome.action === 'ignore' || url === null) return;
+  if (outcome.action === 'arm') {
+    armResume(acc.id, url);
+  } else {
+    proposals.set(acc.id, url);
+    proposalsChanged();
+  }
+}
+
+function armResume(id: string, url: string): void {
+  state.resumes[id] = { url };
+  proposals.delete(id);
+  applyLayout();
+  journal.record('resume-armed', who(id), { text: state.resumeText ? 'custom' : 'default' });
+  noteWindow(id, 'resume');
+  scheduleSave();
+  updateWake();
+  notify();
+}
+
+function acceptResume(id: string, replaceScheduled: boolean): boolean {
+  const acc = findAccount(id);
+  const url = proposals.get(id);
+  if (!acc || url === undefined) return false;
+  if (replaceScheduled) cancelScheduledMessage(id);
+  armResume(id, url);
+  return true;
+}
+
+// Drops the resume offered to an account, or cancels the one that is armed.
+function dismissResume(id: string): boolean {
+  if (!findAccount(id)) return false;
+  if (proposals.delete(id)) {
+    journal.record('resume-dropped', who(id), { why: 'dismissed' });
+    proposalsChanged();
+    return true;
+  }
+  if (!(id in state.resumes)) return false;
+  dropResume(id, 'cancelled');
+  return true;
+}
+
+function setResumeMode(id: string | null, mode: ResumeMode | null): boolean {
+  if (id === null) {
+    if (mode === null) return false;
+    state.resumeMode = mode;
+  } else {
+    const acc = findAccount(id);
+    if (!acc || !providerOf(acc.provider).autoSend) return false;
+    if (mode === null) delete acc.resumeMode;
+    else acc.resumeMode = mode;
+  }
+  scheduleSave();
+  notify();
+  return true;
+}
+
+function setResumeText(text: string): boolean {
+  const clean = text.trim();
+  if (clean.length > MAX_RESUME_TEXT) return false;
+  state.resumeText = clean;
+  scheduleSave();
   notify();
   return true;
 }
@@ -1225,16 +1376,11 @@ function syncGridState(): void {
 }
 
 function computeRects(w: BrowserWindow): { rects: Rect[]; dividers: Divider[] } {
-  const toRect = (c: {
-    id: string;
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  }): Rect => ({
-    ...c,
-    headerH: HEADER_H,
-  });
+  const toRect = (c: { id: string; x: number; y: number; width: number; height: number }): Rect => {
+    // A cell that is offered a resume has a strip under its header: the page starts below it.
+    const stripH = proposals.has(c.id) ? STRIP_H : 0;
+    return { ...c, headerH: HEADER_H + stripH, stripH };
+  };
   if (state.layout === 'grid') {
     const geometry = computeGrid(state.grid, gridArea(w));
     return { rects: geometry.cells.map(toRect), dividers: geometry.dividers };
@@ -1400,6 +1546,11 @@ function publicState(): PublicState {
         { text: m.text, newChat: m.url === null },
       ])
     ),
+    resumes: {
+      ...Object.fromEntries([...proposals.keys()].map((id) => [id, 'proposed' as const])),
+      ...Object.fromEntries(Object.keys(state.resumes).map((id) => [id, 'armed' as const])),
+    },
+    resume: { mode: state.resumeMode, text: state.resumeText },
   };
 }
 
@@ -1992,6 +2143,8 @@ async function removeAccount(id: string): Promise<boolean> {
   autoMessage.cancel(id);
   delete state.greetingChats[id];
   delete state.scheduled[id];
+  delete state.resumes[id];
+  proposals.delete(id);
   cancelledSchedules.delete(id);
   requestLogs.delete(id);
   unread.forget(id);
@@ -2453,7 +2606,7 @@ function accountOfPage(event: IpcMainEvent | IpcMainInvokeEvent): Account | unde
 
 // The usage banner read in a service page. Only the main frame of a service that has such a
 // banner is listened to, and the text is bounded: it is parsed, never displayed or stored.
-ipcMain.on('account:quota-banner', (event, text: unknown, how: unknown) => {
+ipcMain.on('account:quota-banner', (event, text: unknown, how: unknown, interrupted: unknown) => {
   const acc = accountOfPage(event);
   if (!acc || !providerOf(acc.provider).usageBanner) return;
   if (typeof text !== 'string' || text.length === 0 || text.length > 500) return;
@@ -2479,6 +2632,8 @@ ipcMain.on('account:quota-banner', (event, text: unknown, how: unknown) => {
     // The first real end after an estimate says how far the estimate was.
     if (estimated) journal.record('estimate-checked', who(acc.id), checkEstimate(estimated, read));
     noteWindow(acc.id, 'banner');
+    // A reply was being written when the limit was reached: it may be cut (see `noteInterruption`).
+    if (read.level === 'reached' && interrupted === true) noteInterruption(acc);
   }
 });
 
@@ -2544,6 +2699,17 @@ handle('accounts:setScheduledMessage', (id, text) => {
   if (!isId(id) || (text !== null && typeof text !== 'string')) return false;
   return setScheduledMessage(id, text);
 });
+handle('accounts:setResumeMode', (id, mode) => {
+  if (id !== null && !isId(id)) return false;
+  if (mode !== null && !isResumeMode(mode)) return false;
+  return setResumeMode(id, mode);
+});
+handle('accounts:setResumeText', (text) => typeof text === 'string' && setResumeText(text));
+handle(
+  'accounts:acceptResume',
+  (id, replace) => isId(id) && typeof replace === 'boolean' && acceptResume(id, replace)
+);
+handle('accounts:dismissResume', (id) => isId(id) && dismissResume(id));
 handle('accounts:cancelScheduled', (id) => isId(id) && cancelScheduledMessage(id));
 handle('accounts:restoreScheduled', (id) => isId(id) && restoreScheduledMessage(id));
 handle(

@@ -496,10 +496,11 @@ test.describe('automatic greeting', () => {
     const { sidebar } = await launch();
     const panel = await openSettings(sidebar, 'automation');
     const how = panel.getByTestId(/^send-how-/);
-    await expect(how).toHaveCount(2);
+    await expect(how).toHaveCount(3);
     await expect(how.nth(0)).toContainText('Scheduled message');
     await expect(how.nth(0)).toContainText('managed from that header');
-    await expect(how.nth(1)).toContainText('Greeting');
+    await expect(how.nth(1)).toContainText('Resume');
+    await expect(how.nth(2)).toContainText('Greeting');
   });
 
   test('is ticked and unticked from the keyboard, and kept for the next launch', async ({

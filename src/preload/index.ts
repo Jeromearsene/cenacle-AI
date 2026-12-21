@@ -19,6 +19,12 @@ const api: MultiApi = {
   setScheduledMessage: (id: string, text: string | null) =>
     ipcRenderer.invoke('accounts:setScheduledMessage', id, text),
   cancelScheduledMessage: (id: string) => ipcRenderer.invoke('accounts:cancelScheduled', id),
+  setResumeMode: (id: string | null, mode: string | null) =>
+    ipcRenderer.invoke('accounts:setResumeMode', id, mode),
+  setResumeText: (text: string) => ipcRenderer.invoke('accounts:setResumeText', text),
+  acceptResume: (id: string, replaceScheduled: boolean) =>
+    ipcRenderer.invoke('accounts:acceptResume', id, replaceScheduled),
+  dismissResume: (id: string) => ipcRenderer.invoke('accounts:dismissResume', id),
   restoreScheduledMessage: (id: string) => ipcRenderer.invoke('accounts:restoreScheduled', id),
   setWakeMac: (enabled: boolean) => ipcRenderer.invoke('wake:set', enabled),
   removeWakePermission: () => ipcRenderer.invoke('wake:removePermission'),

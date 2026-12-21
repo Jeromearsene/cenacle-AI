@@ -9,6 +9,7 @@ test.describe('what the settings say of the relaunch of an account', () => {
       quotas: {},
       sessions: {},
       scheduled: {},
+      resumes: {},
       wake: { supported: true, enabled: false, allowed: false, at: null },
       ...over,
     }) as unknown as Parameters<typeof relaunchStatus>[0];
@@ -19,6 +20,7 @@ test.describe('what the settings say of the relaunch of an account', () => {
       on: false,
       endsAt: null,
       scheduled: false,
+      resume: false,
       next: null,
       woken: false,
     });
@@ -43,6 +45,18 @@ test.describe('what the settings say of the relaunch of an account', () => {
     expect(next({ accounts: greeting })).toBe('greeting');
     expect(next({ scheduled: { a: { text: 'Continue' } } })).toBe('scheduled');
     expect(next({ accounts: greeting, scheduled: { a: { text: 'Continue' } } })).toBe('scheduled');
+  });
+
+  test('puts an armed resume between the scheduled message and the greeting', () => {
+    const next = (over: Record<string, unknown>) => relaunchStatus(state(over), 'a').next;
+    const greeting = [{ ...account, autoGreeting: true }];
+    expect(next({ resumes: { a: 'armed' } })).toBe('resume');
+    expect(next({ accounts: greeting, resumes: { a: 'armed' } })).toBe('resume');
+    expect(next({ resumes: { a: 'armed' }, scheduled: { a: { text: 'Continue' } } })).toBe(
+      'scheduled'
+    );
+    // Only offered: nothing is planned yet
+    expect(next({ accounts: greeting, resumes: { a: 'proposed' } })).toBe('greeting');
   });
 
   test('takes the end the page gives over the one that is deduced', () => {

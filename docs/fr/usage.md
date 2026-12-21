@@ -116,7 +116,7 @@ Un Mac en veille à la fin d'une fenêtre d'utilisation n'envoie rien avant de s
 
 ### Journal de diagnostic
 
-Un journal de ce que l'app a décidé à propos des fenêtres d'utilisation, des messages programmés et des réveils — pas de ce que tu écris — pour comprendre pourquoi un message n'est pas parti. Il garde les **7 derniers jours** (et 5 000 entrées au plus).
+Un journal de ce que l'app a décidé à propos des fenêtres d'utilisation, des messages programmés, des reprises et des réveils — pas de ce que tu écris — pour comprendre pourquoi un message n'est pas parti. Il garde les **7 derniers jours** (et 5 000 entrées au plus).
 
 - Trouve-le dans **⚙ Paramètres → Diagnostic**.
 - **Exporter le journal** le copie dans le presse-papiers et enregistre `cenacle-diagnostics-<date>.txt` dans ton dossier Téléchargements.

@@ -81,9 +81,9 @@ src/main/context-menu*.ts          right-click menu (pure template + wiring)
 src/main/account-notifications.ts  notification title and color dot of an account
 src/main/app-icon.ts               which icon the app shows, real build or dev (pure)
 src/main/quota.ts                  usage-limit state per account, reset timers
-src/main/diagnostics-log.ts        7-day journal of usage-window / scheduled-message / wake decisions, exported from the settings (pure, tested)
+src/main/diagnostics-log.ts        7-day journal of usage-window / scheduled-message / resume / wake decisions, exported from the settings (pure, tested)
 src/main/estimate-accuracy.ts      how good an estimated usage window was, for the diagnostics journal
-src/main/auto-message.ts           sends a message by itself when a usage window ends (a scheduled message, or a greeting)
+src/main/auto-message.ts           sends a message by itself when a usage window ends (a scheduled message, a resume, or a greeting)
 src/main/auto-send.ts              sends a message from a service's own page, in a hidden window
 src/main/hidden-window.ts          the window a message is sent from, never shown
 src/main/sent-message.ts           tells when a message was sent from a service page
@@ -121,6 +121,7 @@ src/shared/switcher.ts             the order accounts are cycled through by the 
 src/shared/account-order.ts        reordering the sidebar's accounts (pure, tested)
 src/shared/provider-view.ts        filtering and grouping the sidebar's account list (pure)
 src/shared/relaunch-status.ts      what the settings say about one account's automatic greeting
+src/shared/resume.ts               what an account does when the usage limit cuts a reply short: never, ask, or automatic (pure, tested)
 src/shared/contrast.ts             WCAG contrast maths for account colors (pure)
 src/shared/focus-ring.ts           the two themes' gutter and ink, kept in step with styles.css
 src/shared/id.ts                   account id rules (used in file names and messages)

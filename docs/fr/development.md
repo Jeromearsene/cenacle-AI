@@ -81,9 +81,9 @@ src/main/context-menu*.ts          menu du clic droit (modèle pur + branchement
 src/main/account-notifications.ts  titre et pastille de couleur des notifications d'un compte
 src/main/app-icon.ts               quelle icône l'app affiche, build réelle ou dev (pur)
 src/main/quota.ts                  état de limite par compte, minuteurs de réinitialisation
-src/main/diagnostics-log.ts        journal de 7 jours des décisions sur les fenêtres d'utilisation, messages programmés et réveils, exporté depuis les paramètres (pur, testé)
+src/main/diagnostics-log.ts        journal de 7 jours des décisions sur les fenêtres d'utilisation, messages programmés, reprises et réveils, exporté depuis les paramètres (pur, testé)
 src/main/estimate-accuracy.ts      qualité d'une estimation de fenêtre d'utilisation, pour le journal de diagnostic
-src/main/auto-message.ts           envoie un message tout seul quand une fenêtre d'utilisation se termine (message programmé, ou salutation)
+src/main/auto-message.ts           envoie un message tout seul quand une fenêtre d'utilisation se termine (message programmé, reprise, ou salutation)
 src/main/auto-send.ts              envoie un message depuis la page propre d'un service, dans une fenêtre cachée
 src/main/hidden-window.ts          la fenêtre d'où un message est envoyé, jamais affichée
 src/main/sent-message.ts           dit quand un message a été envoyé depuis une page de service
@@ -121,6 +121,7 @@ src/shared/switcher.ts             l'ordre dans lequel le sélecteur parcourt le
 src/shared/account-order.ts        réordonner les comptes de la barre latérale (pur, testé)
 src/shared/provider-view.ts        filtrer et grouper la liste des comptes de la barre latérale (pur)
 src/shared/relaunch-status.ts      ce que les paramètres disent de la salutation automatique d'un compte
+src/shared/resume.ts               ce que fait un compte quand la limite d'usage coupe une réponse : rien, demander, ou automatique (pur, testé)
 src/shared/contrast.ts             calculs de contraste WCAG pour les couleurs de compte (pur)
 src/shared/focus-ring.ts           la gouttière et l'encre des deux thèmes, alignées sur styles.css
 src/shared/id.ts                   règles des identifiants de compte (utilisés dans des noms de fichiers et des messages)

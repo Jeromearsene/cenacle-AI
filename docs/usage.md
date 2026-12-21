@@ -116,7 +116,7 @@ A Mac that sleeps at the end of a usage window sends nothing until it wakes. **�
 
 ### Diagnostics journal
 
-A journal of what the app decided about usage windows, scheduled messages and wake-ups — not of what you write — so you can find out why a message did not go out. It keeps the last **7 days** (and at most 5,000 entries).
+A journal of what the app decided about usage windows, scheduled messages, resumes and wake-ups — not of what you write — so you can find out why a message did not go out. It keeps the last **7 days** (and at most 5,000 entries).
 
 - Find it in **⚙ Settings → Diagnostics**.
 - **Export the journal** copies it to the clipboard and saves `cenacle-diagnostics-<date>.txt` in your Downloads folder.

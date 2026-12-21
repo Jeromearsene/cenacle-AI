@@ -7,6 +7,12 @@ import { isId } from '../shared/id';
 import { activeFilter } from '../shared/provider-view';
 import type { SavedUsage } from '../shared/quota';
 import {
+  type ArmedResume,
+  DEFAULT_RESUME_MODE,
+  isResumeMode,
+  MAX_RESUME_TEXT,
+} from '../shared/resume';
+import {
   acceleratorsOf,
   defaultShortcut,
   isAccelerator,
@@ -85,6 +91,9 @@ export function defaultState(): PersistedState {
     usage: {},
     greetingChats: {},
     scheduled: {},
+    resumeMode: DEFAULT_RESUME_MODE,
+    resumeText: '',
+    resumes: {},
     wakeMac: false,
   };
 }
@@ -108,6 +117,8 @@ function parseAccount(a: unknown): Account | null {
     ...(typeof lastUrl === 'string' && lastUrl.length <= MAX_URL_LENGTH ? { lastUrl } : {}),
     // state v1 to v6: no "autoGreeting" field, nothing was sent by itself
     ...(a.autoGreeting === true ? { autoGreeting: true as const } : {}),
+    // state v1 to v6: no "resumeMode" field, the account follows the global choice
+    ...(isResumeMode(a.resumeMode) ? { resumeMode: a.resumeMode } : {}),
     // state v1 to v6: no "sidePanelClosed" field, the side panel was left as the service opens it
     ...(a.sidePanelClosed === true ? { sidePanelClosed: true as const } : {}),
   };
@@ -227,6 +238,19 @@ export function parseScheduled(
   return scheduled;
 }
 
+/** The resumes waiting for a window to end: only accounts that still exist, only the shape. */
+export function parseResumes(raw: unknown, accounts: Account[]): Record<string, ArmedResume> {
+  if (!isRecord(raw)) return {};
+  const known = new Set(accounts.map((a) => a.id));
+  const resumes: Record<string, ArmedResume> = {};
+  for (const [id, value] of Object.entries(raw)) {
+    if (!known.has(id) || !isRecord(value)) continue;
+    const { url } = value;
+    if (typeof url === 'string' && url.length <= MAX_URL_LENGTH) resumes[id] = { url };
+  }
+  return resumes;
+}
+
 function parseBounds(b: unknown): Bounds | null {
   if (!isRecord(b)) return null;
   const { x, y, width, height } = b;
@@ -277,6 +301,13 @@ export function parseState(raw: unknown): PersistedState {
     greetingChats: parseGreetingChats(raw.greetingChats, accounts),
     // state v1 to v6: no "scheduled" field
     scheduled: parseScheduled(raw.scheduled, accounts),
+    // state v1 to v6: no "resumeMode" field, an interrupted account asks what to do
+    resumeMode: isResumeMode(raw.resumeMode) ? raw.resumeMode : DEFAULT_RESUME_MODE,
+    // state v1 to v6: no "resumeText" field, the default text of the language is written
+    resumeText:
+      typeof raw.resumeText === 'string' ? raw.resumeText.trim().slice(0, MAX_RESUME_TEXT) : '',
+    // state v1 to v6: no "resumes" field
+    resumes: parseResumes(raw.resumes, accounts),
     // state v1 to v6: no "wakeMac" field, the Mac was never woken
     wakeMac: raw.wakeMac === true,
   };

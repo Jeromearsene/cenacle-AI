@@ -1,6 +1,7 @@
 // Sends a message by itself when a usage window ends, so that the next window starts without
 // waiting for the user to come back (the service counts a window from the first message). What it
-// sends is decided by the caller, one "job" at a time: a message the user scheduled, or a greeting.
+// sends is decided by the caller, one "job" at a time: a message the user scheduled, the resume of
+// a conversation the limit cut short, or a greeting.
 //
 // This file decides whether to send, retries when it fails, and tells what happened. How a message
 // is sent (a hidden window, see auto-send.ts) and where things are stored are given by the caller,
@@ -10,7 +11,7 @@ import type { SendFailure, SendResult } from './auto-send';
 /** What there is to send to an account, now. */
 export interface Job {
   /** Tells two jobs apart: what was learnt about one conversation is not true of another job. */
-  kind: 'scheduled' | 'greeting';
+  kind: 'scheduled' | 'resume' | 'greeting';
   text: string;
   /** The conversation to write in, or null for a new one. */
   url: string | null;

@@ -87,15 +87,26 @@ The **◷** button in the header of a Claude account opens "Schedule a message":
 - It goes to **the conversation the account's page shows** when you schedule it (a new conversation if the page shows none), written from a hidden page that uses the account's own session: like a message you would type yourself, it is **real** and **uses one message of the usage limit** of the window it opens.
 - The account shows a **Scheduled** mark in its header and in the sidebar, in place of the ◷ button. One message per account: scheduling again replaces it.
 - Click the mark for its menu: the message and when it should go, **Edit message…** (the same dialog, on the message) and **Cancel scheduling**. Cancelling is immediate; **Cancelled · Undo** takes its place for a few seconds and gives the message back exactly as it was, conversation included.
-- It goes **before the automatic greeting**, which then has nothing left to start. The menu of its mark shows this order.
+- It goes **before a resume and the automatic greeting**, which then have nothing left to start. The menu of its mark shows this order.
 - Unlike the greeting, it is also **caught up with at launch**: if the window ended while Cénacle was closed, it is sent as soon as the app opens.
 - If it cannot be sent (signed out, offline, conversation deleted or full), a notification says why and the message **stays scheduled** for the next window; it is never moved to another conversation. Its conversation shows the new message only once the page is reloaded (↻).
 - Without a known usage window (an account never seen at its limit, with no message sent since), it waits for the end of the next one Cénacle sees.
 - The same caveat as the automatic greeting applies: sending a message on your behalf may be against the service's terms of use, so read them first; this is at your own risk, like the rest of the app (see [Unofficial project](../README.md#unofficial-project)).
 
+### Resume after an interruption
+
+When the usage limit cuts a Claude answer short, Cénacle can write in **the same conversation** once the quota is back, so that Claude carries on. It sees the cut when the limit banner appears right after (or while) a reply was being written.
+
+- By default Cénacle **asks**: a strip under the header of the account says "Cut off by the usage limit" and offers **Resume** or **No thanks**. Nothing is sent unless you accept.
+- **⚙ Settings → Automation → Resume after an interruption** chooses what every account does: _Never_, _Ask me_ or _Automatic_ (the resume is planned at once, without a strip). Each account can follow that choice or have its own. The message sent is "Continue" unless you write another.
+- An accepted resume shows a **Resume** mark in the header (click it to cancel). It goes out once, when the window ends, in the conversation that was cut, and not in another.
+- Order at the end of a window: **scheduled message, then resume, then greeting**; only the first that exists goes out. With a scheduled message waiting, you are always asked, even in automatic mode: the strip offers **Resume instead** (the message is cancelled, and can be restored) or **Keep my message**.
+- Like a scheduled message, an armed resume is caught up with at launch. It is dropped if you write in the account yourself first, or if it cannot be sent (a notification says why).
+- Cénacle cannot tell a reply that was cut from a last reply that just finished as the limit was reached: that is why asking is the default. Nothing is offered on the page that starts a new conversation.
+
 ### Waking the Mac (experimental, macOS)
 
-A Mac that sleeps at the end of a usage window sends nothing until it wakes. **⚙ Settings → Automation → Wake the Mac** makes Cénacle wake it just after the earliest end among the accounts that have something to send (a scheduled message or a ticked greeting), keeps it awake until the message is out, and cancels the wake when you quit the app.
+A Mac that sleeps at the end of a usage window sends nothing until it wakes. **⚙ Settings → Automation → Wake the Mac** makes Cénacle wake it just after the earliest end among the accounts that have something to send (a scheduled message, a resume or a ticked greeting), keeps it awake until the message is out, and cancels the wake when you quit the app.
 
 - **Once**, macOS asks for your administrator password. Cénacle then adds a sudo rule, `/etc/sudoers.d/cenacle-wake`, that lets your user run `pmset schedule wake` and `pmset schedule cancel wake` with a date and the name "Cenacle", **and nothing else**, without a password. The file is checked with `visudo` before it replaces anything.
 - **Remove the permission** in the same settings deletes that file (it asks for the password again). Turning the setting off keeps it, to avoid a prompt next time.

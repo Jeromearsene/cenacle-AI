@@ -5,6 +5,13 @@ import { showWakeField, WakeField } from '../WakeField';
 import { RelaunchTimeline } from './diagrams';
 import { Facts, LINK_CLASS, Section, Steps, Subtitle } from './parts';
 import { RelaunchSwitch, relaunchable } from './RelaunchSwitch';
+import { ResumeSection } from './ResumeSection';
+
+const SEND_TEXTS = {
+  scheduled: 'settings.sendScheduled',
+  resume: 'settings.sendResume',
+  greeting: 'settings.sendGreeting',
+} as const;
 
 export function AutomationPage({ state }: { state: PublicState }) {
   const t = useT();
@@ -13,7 +20,7 @@ export function AutomationPage({ state }: { state: PublicState }) {
     <>
       <Section title={t('settings.sendTitle')} hint={t('settings.sendIntro')}>
         <ol class="m-0 list-none rounded-[10px] border border-line px-3.5 py-1">
-          {(['scheduled', 'greeting'] as const).map((kind, index) => (
+          {(['scheduled', 'resume', 'greeting'] as const).map((kind, index) => (
             <li
               key={kind}
               data-testid={`send-how-${kind}`}
@@ -28,13 +35,12 @@ export function AutomationPage({ state }: { state: PublicState }) {
               <span class="w-[132px] flex-none">
                 <KindPill kind={kind} />
               </span>
-              <span class="min-w-0 flex-1 text-muted">
-                {t(kind === 'scheduled' ? 'settings.sendScheduled' : 'settings.sendGreeting')}
-              </span>
+              <span class="min-w-0 flex-1 text-muted">{t(SEND_TEXTS[kind])}</span>
             </li>
           ))}
         </ol>
       </Section>
+      <ResumeSection state={state} />
       <Section title={t('settings.autoGreeting')} hint={t('settings.relaunchIntro')}>
         {accounts.length === 0 ? (
           <p class="m-0 text-muted">{t('settings.relaunchNoAccount', { services })}</p>

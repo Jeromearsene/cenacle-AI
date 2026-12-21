@@ -144,6 +144,14 @@ export const ScheduleIcon = ({ size }: { size?: number }) => (
   </ActionIcon>
 );
 
+/** A play head after a bar: the conversation goes on where it was cut. */
+export const ResumeIcon = ({ size }: { size?: number }) => (
+  <ActionIcon size={size}>
+    <path d="M3 3.5v9" />
+    <path d="M6.5 3.8v8.4L13 8z" />
+  </ActionIcon>
+);
+
 /** A turning arrow: load the page again. Its head sticks out in a corner, hence the smaller ring. */
 export const ReloadIcon = () => (
   <ActionIcon>

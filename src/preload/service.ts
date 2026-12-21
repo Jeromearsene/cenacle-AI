@@ -145,6 +145,10 @@ const STREAMING_REPLY = '[data-testid="assistant-message"][data-is-streaming="tr
 
 // The replies that were streaming at the last look: a reply that was not is a new one.
 let streamingReplies = new Set<string>();
+// When a reply was last seen streaming: a limit banner that shows up right after means the reply
+// was cut (see `reportBanner`).
+let lastStreamingAt = 0;
+const INTERRUPTED_WITHIN_MS = 20_000;
 
 function reportStartedReplies(): void {
   const now = new Set<string>();
@@ -155,6 +159,7 @@ function reportStartedReplies(): void {
     if (!streamingReplies.has(key)) started = true;
   });
   streamingReplies = now;
+  if (now.size > 0) lastStreamingAt = Date.now();
   if (started) ipcRenderer.send('account:message-sent');
 }
 
@@ -238,7 +243,12 @@ function reportBanner(): void {
   if (text === lastBanner) return;
   lastBanner = text;
   // A vanished banner says nothing: the limit stays until its reset time.
-  if (banner) ipcRenderer.send('account:quota-banner', banner.text, banner.how);
+  if (banner) {
+    // Only a fact: a reply was being written when the banner appeared, or just before.
+    const interrupted =
+      streamingReplies.size > 0 || Date.now() - lastStreamingAt < INTERRUPTED_WITHIN_MS;
+    ipcRenderer.send('account:quota-banner', banner.text, banner.how, interrupted);
+  }
 }
 
 function scan(): void {

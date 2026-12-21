@@ -429,6 +429,8 @@ export interface SavedState {
   accounts: { id: string; autoGreeting?: boolean; sidePanelClosed?: boolean }[];
   usage?: Record<string, SavedUsage>;
   scheduled?: Record<string, { text: string; url: string | null }>;
+  resumes?: Record<string, { url: string }>;
+  resumeText?: string;
   providerIcons?: Record<string, string>;
 }
 

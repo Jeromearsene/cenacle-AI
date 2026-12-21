@@ -5,6 +5,7 @@ import { useT } from '../i18n';
 import { hideServiceViews } from '../views-hidden';
 import { Backdrop } from './Backdrop';
 import { CloseIcon, EditIcon } from './icons';
+import { SendOrder } from './SendOrder';
 
 /** Width of the menu, and the space kept between it and the edges of the window (px). */
 const MENU_WIDTH = 288;
@@ -102,6 +103,9 @@ export function ScheduledMenu({
           <p class="m-0 mt-1.5 text-[11px] text-muted leading-snug">
             {t(message.newChat ? 'scheduled.targetNewChat' : 'scheduled.targetChat')}
           </p>
+        </div>
+        <div class="mb-1.5 border-line border-b pb-1.5">
+          <SendOrder state={state} accountId={accountId} />
         </div>
         <button type="button" role="menuitem" class={item} onClick={onEdit}>
           <span class="flex w-4 justify-center text-muted">

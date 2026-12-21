@@ -1,4 +1,4 @@
-// The text of the pills tinted with the accent (Relaunch, Scheduled), with no Electron and no
+// The text of the pills tinted with the accent (Greeting, Scheduled), with no Electron and no
 // window: that it can be read on every background such a pill can sit on, in both themes.
 
 import { readFileSync } from 'node:fs';

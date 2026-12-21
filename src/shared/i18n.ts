@@ -220,7 +220,7 @@ const en = {
     'It tries again for about 15 minutes, then a notification says why. If you are signed out, it comes at once.',
   'settings.factAsleep': 'Computer asleep',
   'settings.factAsleepText': 'It goes out when the computer wakes.',
-  'settings.factAsleepWake': 'The experimental “Wake the Mac” option can wake it on time.',
+  'settings.factAsleepWake': 'The “Wake the Mac” option can wake it on time.',
   'settings.factAsleepWakeLink': 'See “Wake the Mac”',
   'settings.factClosed': 'Cénacle closed',
   'settings.factClosedText':
@@ -316,7 +316,7 @@ const en = {
     'Goes to the account used just before; a second press comes back. With Shift added, to the one used the longest ago.',
   'settings.switcherOrderListHint':
     'Goes through the accounts as in the sidebar, or in the grid from left to right and top to bottom.',
-  'settings.wake': 'Wake the Mac (experimental)',
+  'settings.wake': 'Wake the Mac',
   'settings.wakeLabel': 'Wake the Mac from sleep at the end of a usage window',
   'settings.wakeHint':
     'So that a scheduled message or a greeting goes out even while the Mac sleeps. The first time, macOS asks for your administrator password to allow it; nothing else is asked afterwards.',
@@ -708,8 +708,7 @@ const fr: Record<MessageKey, string> = {
     'Nouvelles tentatives pendant environ 15 minutes, puis une notification donne la raison. Si tu es déconnecté, elle arrive tout de suite.',
   'settings.factAsleep': 'Ordinateur en veille',
   'settings.factAsleepText': 'L’envoi part quand l’ordinateur se réveille.',
-  'settings.factAsleepWake':
-    'L’option expérimentale «\u00a0Réveil du Mac\u00a0» peut le réveiller à l’heure.',
+  'settings.factAsleepWake': 'L’option «\u00a0Réveil du Mac\u00a0» peut le réveiller à l’heure.',
   'settings.factAsleepWakeLink': 'Voir «\u00a0Réveil du Mac\u00a0»',
   'settings.factClosed': 'Cénacle fermé',
   'settings.factClosedText':
@@ -805,7 +804,7 @@ const fr: Record<MessageKey, string> = {
     'Va au compte utilisé juste avant ; un second appui revient au point de départ. Avec Maj ajouté, va à celui utilisé le plus anciennement.',
   'settings.switcherOrderListHint':
     'Parcourt les comptes comme dans la barre latérale, ou dans la grille de gauche à droite et de haut en bas.',
-  'settings.wake': 'Réveil du Mac (expérimental)',
+  'settings.wake': 'Réveil du Mac',
   'settings.wakeLabel': 'Réveiller le Mac de veille à la fin d’une fenêtre d’utilisation',
   'settings.wakeHint':
     'Pour qu’un message programmé ou un bonjour parte même quand le Mac dort. La première fois, macOS demande ton mot de passe administrateur pour l’autoriser ; plus rien ensuite.',

@@ -7,7 +7,15 @@ import { api } from '../use-multi';
 import { useNow } from '../use-now';
 import { useRecentChange } from '../use-recent-change';
 import { IconButton } from './IconButton';
-import { CloseIcon, GripIcon, RelaunchIcon, ReloadIcon, ScheduleIcon, SidebarIcon } from './icons';
+import {
+  CloseIcon,
+  GripIcon,
+  RelaunchIcon,
+  ReloadIcon,
+  ResumeIcon,
+  ScheduleIcon,
+  SidebarIcon,
+} from './icons';
 import {
   QuotaBar,
   QuotaPill,
@@ -162,6 +170,16 @@ export function CellHeaders({
                 <ResumeMark
                   accountId={acc.id}
                   withText={!(acc.id in state.scheduled) && r.width >= NARROW_CELL}
+                />
+              )}
+              {/* Turned off (refused, or cancelled): it can be turned on again until the limit is lifted. */}
+              {state.resumes[acc.id] === 'paused' && (
+                <IconButton
+                  label={t('resume.turnOn')}
+                  glyph={<ResumeIcon />}
+                  pressed={false}
+                  testId="resume-toggle"
+                  onClick={() => void api.acceptResume(acc.id, false)}
                 />
               )}
               {state.unread.includes(acc.id) && (

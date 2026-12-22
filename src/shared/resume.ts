@@ -30,15 +30,18 @@ export interface ArmedResume {
   url: string;
 }
 
-/** Where a resume stands, for the interface: offered to the user, or armed. */
-export type ResumeStage = 'proposed' | 'armed';
+/**
+ * Where a resume stands, for the interface: offered to the user, armed, or turned off by the user
+ * (it can be turned on again until the limit is lifted).
+ */
+export type ResumeStage = 'proposed' | 'armed' | 'paused';
 
 export type InterruptionOutcome =
   | { action: 'arm' }
   | { action: 'propose' }
   | {
       action: 'ignore';
-      reason: 'off' | 'no-conversation' | 'already-armed' | 'already-proposed';
+      reason: 'off' | 'no-conversation' | 'already-armed' | 'already-proposed' | 'declined';
     };
 
 /**
@@ -54,10 +57,13 @@ export function onInterruption(input: {
   scheduled: boolean;
   armed: boolean;
   proposed: boolean;
+  /** The user turned the resume of this interruption off: it is not offered again. */
+  paused: boolean;
 }): InterruptionOutcome {
   if (input.mode === 'off') return { action: 'ignore', reason: 'off' };
   if (!input.conversation) return { action: 'ignore', reason: 'no-conversation' };
   if (input.armed) return { action: 'ignore', reason: 'already-armed' };
+  if (input.paused) return { action: 'ignore', reason: 'declined' };
   if (input.mode === 'auto' && !input.scheduled) return { action: 'arm' };
   if (input.proposed) return { action: 'ignore', reason: 'already-proposed' };
   return { action: 'propose' };

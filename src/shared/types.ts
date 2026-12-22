@@ -240,11 +240,14 @@ export interface MultiApi {
   /** Sets what a resume writes; empty gives back the default text. False when it is too long. */
   setResumeText(text: string): Promise<boolean>;
   /**
-   * Accepts the resume offered to an account. With `replaceScheduled`, the message scheduled for it
+   * Accepts the resume offered to an account, or turns on again one that was turned off. With `replaceScheduled`, the message scheduled for it
    * is cancelled (it can be restored) so that the resume goes out instead.
    */
   acceptResume(id: string, replaceScheduled: boolean): Promise<boolean>;
-  /** Drops the resume offered to an account, or cancels the one that is armed. */
+  /**
+   * Turns off the resume offered to an account, or the one that is armed. It can be turned on again
+   * with `acceptResume` until the limit is lifted.
+   */
   dismissResume(id: string): Promise<boolean>;
   /**
    * Turns the wake from sleep on or off. Turning it on the first time asks macOS for an

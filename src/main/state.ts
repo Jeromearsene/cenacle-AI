@@ -4,6 +4,7 @@ import path from 'node:path';
 import { parseGrid, pruneTo } from '../shared/grid';
 import { isLocale } from '../shared/i18n';
 import { isId } from '../shared/id';
+import { parseLayouts } from '../shared/layouts';
 import { activeFilter } from '../shared/provider-view';
 import type { SavedUsage } from '../shared/quota';
 import {
@@ -76,6 +77,7 @@ export function defaultState(): PersistedState {
     accountView: { filter: null, sort: 'manual' },
     providerIcons: {},
     grid: null,
+    layouts: [],
     bounds: null,
     maximized: false,
     fullscreen: false,
@@ -276,6 +278,8 @@ export function parseState(raw: unknown): PersistedState {
     accountView: parseAccountView(raw.accountView, accounts),
     providerIcons: parseProviderIcons(raw.providerIcons, isProviderId),
     grid,
+    // state v1 to v6: no "layouts" field, no layout was saved
+    layouts: parseLayouts(raw.layouts, new Set(accounts.map((a) => a.id))),
     bounds: parseBounds(raw.bounds),
     maximized: raw.maximized === true,
     fullscreen: raw.fullscreen === true,

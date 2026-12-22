@@ -2,6 +2,7 @@
 // Types only: this file must not import anything from Node or Electron.
 import type { Area, Divider, DropZone, GridNode } from './grid';
 import type { Locale } from './i18n';
+import type { SavedLayout } from './layouts';
 import type { ResourceUsage } from './metrics';
 import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
 import type { ArmedResume, ResumeMode, ResumeStage } from './resume';
@@ -79,6 +80,8 @@ export interface PersistedState {
   providerIcons: Record<string, string>;
   /** The grid mode layout; null until it is first shown (then every account is in it). */
   grid: GridNode | null;
+  /** The library of saved grid layouts, in the order the user sees it. */
+  layouts: SavedLayout[];
   bounds: Bounds | null;
   maximized: boolean;
   fullscreen: boolean;

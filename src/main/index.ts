@@ -59,6 +59,7 @@ import {
   translator,
 } from '../shared/i18n';
 import { isId } from '../shared/id';
+import { pruneLayouts } from '../shared/layouts';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
 import { activeFilter, displayOrder, moveGroup } from '../shared/provider-view';
 import { formatTime, parseBanner, type QuotaInfo } from '../shared/quota';
@@ -2153,6 +2154,7 @@ async function removeAccount(id: string): Promise<boolean> {
   await ses.clearCache().catch(() => {});
   state.accounts = state.accounts.filter((a) => a.id !== id);
   if (state.grid) state.grid = removeLeaf(state.grid, id);
+  state.layouts = pruneLayouts(state.layouts, new Set(state.accounts.map((a) => a.id)));
   const first = state.accounts[0];
   if (state.activeId === id && first) state.activeId = first.id;
   refresh();

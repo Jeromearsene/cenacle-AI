@@ -1,5 +1,5 @@
 import { parseState } from '../src/main/state';
-import { type GridNode, leaf, leaves } from '../src/shared/grid';
+import { type GridNode, leaf, leaves, sameGrid } from '../src/shared/grid';
 import {
   addLayout,
   duplicateLayout,
@@ -11,9 +11,22 @@ import {
   renameLayout,
   replaceLayoutGrid,
   type SavedLayout,
-  sameGrid,
 } from '../src/shared/layouts';
-import { addAccount, editState, expect, publicState, readState, test } from './fixtures';
+import type { MultiApi } from '../src/shared/types';
+import {
+  addAccount,
+  answerDialogs,
+  editState,
+  expect,
+  type Launched,
+  type LaunchOptions,
+  openSettings,
+  publicState,
+  readState,
+  test,
+} from './fixtures';
+
+type Launch = (options?: LaunchOptions) => Promise<Launched>;
 
 /** One account on the left half, two stacked on the right. */
 const work: GridNode = {
@@ -129,4 +142,134 @@ test('deleting an account takes it out of the saved layouts', async ({ launch, u
   await expect
     .poll(() => readState(userDataDir).layouts)
     .toEqual([{ id: 'both', name: 'Both', grid: leaf(a) }]);
+});
+
+test.describe('the Layouts page of the settings', () => {
+  const setup = async (launch: Launch) => {
+    const { app, sidebar } = await launch();
+    await addAccount(sidebar, 'ChatGPT');
+    await sidebar.getByRole('radio', { name: 'Grid' }).click();
+    const panel = await openSettings(sidebar, 'layouts');
+    return { app, sidebar, panel };
+  };
+
+  test('saves the grid on screen, then renames, duplicates and deletes it', async ({
+    launch,
+    userDataDir,
+  }) => {
+    const { app, panel } = await setup(launch);
+    await expect(panel.getByText('No layout yet')).toBeVisible();
+
+    await panel.getByRole('button', { name: '+ Save the current grid' }).click();
+    // the new layout waits for its name
+    const name = panel.getByRole('textbox', { name: 'Layout name' });
+    await expect(name).toHaveValue('Layout 1');
+    await name.fill('Work');
+    await name.press('Enter');
+    const cards = panel.getByTestId('layout-card');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first().getByRole('heading', { name: 'Work' })).toBeVisible();
+    await expect(cards.first().getByText('On screen')).toBeVisible();
+    await expect(cards.first().getByRole('listitem')).toHaveCount(2);
+
+    // Esc leaves the name as it was, and the dialog open
+    await panel.getByRole('button', { name: 'Actions for Work' }).click();
+    await panel.getByRole('button', { name: 'Rename' }).click();
+    await name.fill('Nope');
+    await name.press('Escape');
+    await expect(cards.first().getByRole('heading', { name: 'Work' })).toBeVisible();
+
+    await panel.getByRole('button', { name: 'Actions for Work' }).click();
+    await panel.getByRole('button', { name: 'Duplicate' }).click();
+    await expect(cards.getByRole('heading')).toHaveText(['Work', 'Work (copy)']);
+
+    await answerDialogs(app, 0);
+    await panel.getByRole('button', { name: 'Actions for Work (copy)' }).click();
+    await panel.getByRole('button', { name: 'Delete' }).click();
+    await expect(cards).toHaveCount(1);
+    // the state is written a moment after the change
+    await expect(() => {
+      expect(readState(userDataDir).layouts.map((l) => l.name)).toEqual(['Work']);
+    }).toPass();
+  });
+
+  test('shows a saved layout again, and can replace what it holds', async ({
+    launch,
+    userDataDir,
+  }) => {
+    const { sidebar, panel } = await setup(launch);
+    await panel.getByRole('button', { name: '+ Save the current grid' }).click();
+    await panel.getByRole('textbox', { name: 'Layout name' }).press('Enter');
+    await sidebar.keyboard.press('Escape');
+
+    // one account is taken out of the grid, then the layout brings it back
+    await sidebar.evaluate(async () => {
+      const api = (window as unknown as { multi: MultiApi }).multi;
+      const { activeId } = await api.getState();
+      await api.removeFromGrid(activeId);
+      await api.setLayout('single');
+    });
+    const again = await openSettings(sidebar, 'layouts');
+    await expect(again.getByRole('button', { name: '+ Save the current grid' })).toBeDisabled();
+    await again.getByRole('button', { name: 'Show Layout 1' }).click();
+    await expect(again).toBeHidden();
+    await expect
+      .poll(async () => {
+        const state = await publicState(sidebar);
+        return [state.layout, state.rects.length];
+      })
+      .toEqual(['grid', 2]);
+
+    await sidebar.evaluate(async () => {
+      const api = (window as unknown as { multi: MultiApi }).multi;
+      await api.removeFromGrid((await api.getState()).activeId);
+    });
+    const panel3 = await openSettings(sidebar, 'layouts');
+    await expect(panel3.getByText('On screen')).toBeHidden();
+    await panel3.getByRole('button', { name: 'Actions for Layout 1' }).click();
+    await panel3.getByRole('button', { name: 'Replace with the current grid' }).click();
+    await expect(panel3.getByText('On screen')).toBeVisible();
+    await expect(() => {
+      expect(leaves(readState(userDataDir).layouts[0]?.grid ?? null)).toHaveLength(1);
+    }).toPass();
+  });
+
+  test('a layout too big for the window is refused, and says so', async ({
+    launch,
+    userDataDir,
+  }) => {
+    const first = await launch();
+    await addAccount(first.sidebar, 'ChatGPT');
+    const ids = (await publicState(first.sidebar)).accounts.map((a) => a.id);
+    await first.app.close();
+    // ten cells side by side need more room than any test window has
+    editState(userDataDir, (state) => {
+      const many = Array.from({ length: 10 }, (_, i) => ({
+        id: `extra${i}`,
+        name: `Extra ${i}`,
+        color: '#d97757',
+        provider: 'chatgpt',
+      }));
+      state.accounts.push(...many);
+      Object.assign(state, {
+        layouts: [
+          {
+            id: 'wide',
+            name: 'Wide',
+            grid: {
+              type: 'split',
+              axis: 'row',
+              children: [...ids, ...many.map((a) => a.id)].map((id) => leaf(id)),
+              sizes: Array(12).fill(1 / 12),
+            },
+          },
+        ],
+      });
+    });
+    const { sidebar } = await launch();
+    const panel = await openSettings(sidebar, 'layouts');
+    await panel.getByRole('button', { name: 'Show Wide' }).click();
+    await expect(panel.getByRole('alert')).toContainText('too small');
+    expect((await publicState(sidebar)).layout).toBe('single');
+  });
 });

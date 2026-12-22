@@ -164,6 +164,8 @@ export interface PublicState {
   /** The grid tree (grid mode only) and the area its cells are drawn in. */
   grid: GridNode | null;
   area: Area;
+  /** The saved grid layouts (see shared/layouts.ts). */
+  layouts: SavedLayout[];
   /** Width the sidebar takes right now (px): 0 when hidden, the rail's width in `icons` mode. */
   sidebarW: number;
   sidebarMode: SidebarMode;
@@ -280,6 +282,16 @@ export interface MultiApi {
   removeFromGrid(id: string): Promise<void>;
   /** Sets the share of child `index` of the split found at `path`. */
   resizeGrid(path: number[], index: number, size: number): Promise<void>;
+  /** Saves the grid on screen under `name`; its id, or null when nothing was saved. */
+  saveLayout(name: string): Promise<string | null>;
+  /** Shows the grid with a saved layout; false when the window is too small for it. */
+  showLayout(id: string): Promise<boolean>;
+  renameLayout(id: string, name: string): Promise<void>;
+  /** Saves the grid on screen in place of what a layout held. */
+  updateLayout(id: string): Promise<void>;
+  duplicateLayout(id: string, name: string): Promise<void>;
+  /** Deletes a layout, after asking to confirm. */
+  removeLayout(id: string): Promise<void>;
   /** Sets the width of the sidebar (px), clamped to its bounds and kept between launches. */
   resizeSidebar(width: number): Promise<void>;
   /** Resets the sidebar to its default width, with the same glide as `equalizeGrid`. */

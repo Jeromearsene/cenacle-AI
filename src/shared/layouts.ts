@@ -12,8 +12,6 @@ export interface SavedLayout {
 
 export const MAX_LAYOUTS = 20;
 export const MAX_LAYOUT_NAME = 40;
-/** Two shares closer than this are the same share: resizing by hand leaves tiny differences. */
-const SIZE_TOLERANCE = 0.005;
 
 const cleanName = (name: unknown): string =>
   typeof name === 'string' ? name.trim().slice(0, MAX_LAYOUT_NAME).trim() : '';
@@ -45,20 +43,6 @@ export function parseLayouts(raw: unknown, accountIds: ReadonlySet<string>): Sav
     layouts.push({ id, name: label, grid: tree });
   }
   return layouts;
-}
-
-/** Whether two grids show the same accounts, arranged and sized the same way. */
-export function sameGrid(a: GridNode | null, b: GridNode | null): boolean {
-  if (!a || !b) return a === b;
-  if (a.type === 'leaf') return b.type === 'leaf' && a.id === b.id;
-  if (b.type === 'leaf' || a.axis !== b.axis || a.children.length !== b.children.length) {
-    return false;
-  }
-  return a.children.every(
-    (child, i) =>
-      Math.abs((a.sizes[i] as number) - (b.sizes[i] as number)) < SIZE_TOLERANCE &&
-      sameGrid(child, b.children[i] as GridNode)
-  );
 }
 
 /** The library with a new layout at its end; null when the name is empty or the library full. */

@@ -16,6 +16,29 @@ export const isLocale = (v: unknown): v is Locale =>
   typeof v === 'string' && (LOCALES as readonly string[]).includes(v);
 
 const en = {
+  // saved grid layouts
+  'settings.layouts': 'Layouts',
+  'layouts.title': 'Saved layouts',
+  'layouts.hint': 'Grids you saved, to call back when you need them.',
+  'layouts.save': '+ Save the current grid',
+  'layouts.needsGrid': 'Switch to the grid to save its arrangement.',
+  'layouts.full': 'The library is full ({n} layouts).',
+  'layouts.empty': 'No layout yet: arrange the grid, then save it here.',
+  'layouts.defaultName': 'Layout {n}',
+  'layouts.copyName': '{name} (copy)',
+  'layouts.nameLabel': 'Layout name',
+  'layouts.shown': 'On screen',
+  'layouts.show': 'Show',
+  'layouts.showNamed': 'Show {name}',
+  'layouts.actions': 'Actions for {name}',
+  'layouts.rename': 'Rename',
+  'layouts.replace': 'Replace with the current grid',
+  'layouts.duplicate': 'Duplicate',
+  'layouts.delete': 'Delete',
+  'layouts.noRoom': 'This window is too small for this layout: enlarge it and try again.',
+  'layouts.note': 'Resizing or rearranging the grid does not change a saved layout.',
+  'dialog.deleteLayoutTitle': 'Delete the layout “{name}”?',
+  'dialog.deleteLayoutDetail': 'Its accounts and their sessions are kept.',
   // sidebar
   'sidebar.accounts': 'Accounts',
   'sidebar.addAccount': '+ Add account',
@@ -501,6 +524,30 @@ const en = {
 export type MessageKey = keyof typeof en;
 
 const fr: Record<MessageKey, string> = {
+  // dispositions de grille enregistrées
+  'settings.layouts': 'Dispositions',
+  'layouts.title': 'Dispositions enregistrées',
+  'layouts.hint': 'Tes grilles enregistrées, à rappeler quand tu en as besoin.',
+  'layouts.save': '+ Enregistrer la grille actuelle',
+  'layouts.needsGrid': 'Passe en mode grille pour enregistrer son organisation.',
+  'layouts.full': 'La bibliothèque est pleine ({n} dispositions).',
+  'layouts.empty': 'Aucune disposition : organise la grille, puis enregistre-la ici.',
+  'layouts.defaultName': 'Disposition {n}',
+  'layouts.copyName': '{name} (copie)',
+  'layouts.nameLabel': 'Nom de la disposition',
+  'layouts.shown': 'Affichée',
+  'layouts.show': 'Appliquer',
+  'layouts.showNamed': 'Appliquer {name}',
+  'layouts.actions': 'Actions pour {name}',
+  'layouts.rename': 'Renommer',
+  'layouts.replace': 'Remplacer par la grille actuelle',
+  'layouts.duplicate': 'Dupliquer',
+  'layouts.delete': 'Supprimer',
+  'layouts.noRoom': 'La fenêtre est trop petite pour cette disposition : agrandis-la et réessaie.',
+  'layouts.note':
+    'Redimensionner ou réorganiser la grille ne modifie pas une disposition enregistrée.',
+  'dialog.deleteLayoutTitle': 'Supprimer la disposition « {name} » ?',
+  'dialog.deleteLayoutDetail': 'Ses comptes et leurs sessions sont conservés.',
   'sidebar.accounts': 'Comptes',
   'sidebar.addAccount': '+ Ajouter un compte',
   'sidebar.resize': 'Redimensionner la barre latérale',
@@ -659,7 +706,7 @@ const fr: Record<MessageKey, string> = {
   'settings.languageHint': 'Système suit la langue de l’ordinateur.',
   'settings.sidebarHint': 'La place que prend la liste des comptes.',
   'settings.nextMode': 'Mode suivant',
-  'settings.layout': 'Disposition : un seul compte ou la grille',
+  'settings.layout': 'Mise en page : un seul compte ou la grille',
   'settings.layoutHint': 'Un compte à la fois, ou plusieurs côte à côte.',
   'settings.switching': 'Changement de compte',
   'settings.switchingHold':
@@ -792,7 +839,7 @@ const fr: Record<MessageKey, string> = {
   'settings.sidebarHidden': 'Masquée',
   'settings.sidebarShortcut': 'Raccourci pour changer de mode',
   'settings.sidebarShortcutHint': 'Chaque appui passe au mode suivant : complète, icônes, masquée.',
-  'settings.layoutShortcut': 'Raccourci pour changer de disposition',
+  'settings.layoutShortcut': 'Raccourci pour changer de mise en page',
   'settings.layoutShortcutHint': 'Chaque appui bascule entre un seul compte et la grille.',
   'settings.switcherShortcut': 'Raccourci pour changer de compte',
   'settings.switcherShortcutHint':

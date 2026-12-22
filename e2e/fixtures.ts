@@ -397,7 +397,7 @@ export const accountNames = (sidebar: Page): Promise<string[]> =>
   sidebar.locator('#accounts .account .name').allTextContents();
 
 export type SettingsPage =
-  'general' | 'display' | 'accounts' | 'automation' | 'shortcuts' | 'diagnostics';
+  'general' | 'display' | 'layouts' | 'accounts' | 'automation' | 'shortcuts' | 'diagnostics';
 
 /**
  * Opens the settings panel, on the given page or on the one it was left on. Everything is found by

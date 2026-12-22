@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -41,6 +42,7 @@ import {
   equalizeAll,
   equalizeSplit,
   FOCUS_FRAME,
+  type GridNode,
   insetArea,
   isDropZone,
   layoutAllowed,
@@ -59,7 +61,15 @@ import {
   translator,
 } from '../shared/i18n';
 import { isId } from '../shared/id';
-import { pruneLayouts } from '../shared/layouts';
+import {
+  addLayout,
+  duplicateLayout,
+  pruneLayouts,
+  removeLayout,
+  renameLayout,
+  replaceLayoutGrid,
+  type SavedLayout,
+} from '../shared/layouts';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
 import { activeFilter, displayOrder, moveGroup } from '../shared/provider-view';
 import { formatTime, parseBanner, type QuotaInfo } from '../shared/quota';
@@ -1520,6 +1530,7 @@ function publicState(): PublicState {
     rects,
     dividers,
     grid: state.layout === 'grid' ? state.grid : null,
+    layouts: state.layouts,
     // Follows `displaySidebarW`, not `state.sidebarW`, so the content area (and the grid cells
     // drawn in it) glides in lockstep with the sidebar box instead of jumping ahead of it.
     area:
@@ -1720,6 +1731,55 @@ function equalizeGrid(path?: number[]): void {
   if (state.layout !== 'grid') return;
   state.grid = path ? equalizeSplit(state.grid, path) : equalizeAll(state.grid);
   refresh({ animate: true });
+}
+
+/** Takes a change of the library; null (refused by shared/layouts.ts) changes nothing. */
+function setLayouts(next: SavedLayout[] | null): boolean {
+  if (!next) return false;
+  state.layouts = next;
+  refresh({ relayout: false });
+  return true;
+}
+
+const newLayoutId = (): string => randomBytes(4).toString('hex');
+
+/** The grid on screen: the one a layout can be saved from. */
+const shownGrid = (): GridNode | null => (state.layout === 'grid' ? state.grid : null);
+
+function saveLayout(name: unknown): string | null {
+  const id = newLayoutId();
+  return setLayouts(addLayout(state.layouts, id, name, shownGrid())) ? id : null;
+}
+
+/** Shows the grid as a layout saved it, unless a cell would get too small. */
+function showLayout(id: string): boolean {
+  const saved = state.layouts.find((l) => l.id === id);
+  if (!saved || !win || win.isDestroyed()) return false;
+  if (!layoutAllowed(shownGrid(), saved.grid, gridArea(win))) return false;
+  state.layout = 'grid';
+  state.grid = saved.grid;
+  const cells = leaves(saved.grid);
+  if (!cells.includes(state.activeId)) state.activeId = cells[0] ?? state.activeId;
+  refresh({ animate: true });
+  return true;
+}
+
+async function deleteLayout(id: string): Promise<void> {
+  const saved = state.layouts.find((l) => l.id === id);
+  if (!saved) return;
+  const options = {
+    type: 'warning' as const,
+    buttons: [t('dialog.delete'), t('dialog.cancel')],
+    defaultId: 1,
+    cancelId: 1,
+    message: t('dialog.deleteLayoutTitle', { name: saved.name }),
+    detail: t('dialog.deleteLayoutDetail'),
+  };
+  const { response } = win
+    ? await dialog.showMessageBox(win, options)
+    : await dialog.showMessageBox(options);
+  // Read again: the library may have changed while the question was on screen.
+  if (response === 0) setLayouts(removeLayout(state.layouts, id));
 }
 
 function resizeGrid(path: number[], index: number, size: number): void {
@@ -2756,6 +2816,18 @@ handle('grid:resize', (path, index, size) => {
 handle('grid:equalize', (path) => {
   if (path === undefined || isPath(path)) equalizeGrid(path);
 });
+handle('layouts:save', (name) => saveLayout(name));
+handle('layouts:show', (id) => isId(id) && showLayout(id));
+handle('layouts:rename', (id, name) => {
+  if (isId(id)) setLayouts(renameLayout(state.layouts, id, name));
+});
+handle('layouts:update', (id) => {
+  if (isId(id)) setLayouts(replaceLayoutGrid(state.layouts, id, shownGrid()));
+});
+handle('layouts:duplicate', (id, name) => {
+  if (isId(id)) setLayouts(duplicateLayout(state.layouts, id, newLayoutId(), name));
+});
+handle('layouts:remove', (id) => (isId(id) ? deleteLayout(id) : undefined));
 handle('grid:dragging', (active) => setDragging(active === true));
 handle('sidebar:resize', (width) => typeof width === 'number' && resizeSidebar(width));
 handle('sidebar:reset', () => resetSidebar());

@@ -43,6 +43,7 @@ Un forfait gratuit ici, un compte pro là, un compte perso à côté. Cénacle l
 - **Multiplateforme, en français et en anglais** : macOS, Windows et Linux, avec un thème clair, sombre ou système ([⚙ Paramètres](docs/fr/usage.md#langue-et-thème)).
 - **Salutation automatique** : fais démarrer la prochaine fenêtre d'utilisation d'un compte Claude tout seul, dès que le quota se réinitialise, sans attendre ton prochain message ([en savoir plus](docs/fr/usage.md#salutation-automatique)).
 - **Messages programmés** : écris un message maintenant et fais-le envoyer une seule fois, à la fin de la fenêtre d'utilisation ([en savoir plus](docs/fr/usage.md#message-programmé)).
+- **Reprise après une interruption** : quand la limite d'utilisation coupe une réponse, Cénacle propose de continuer dans cette même discussion dès que le quota revient ([en savoir plus](docs/fr/usage.md#reprise-après-une-interruption)).
 - **Réveil du Mac** : fais réveiller un Mac en veille par Cénacle juste avant qu'un message programmé, une reprise ou une salutation soit dû ([en savoir plus](docs/fr/usage.md#réveil-du-mac-macos)).
 - **Trois modes de barre latérale** : complète, icônes seules, ou masquée entièrement, à un raccourci près ([en savoir plus](docs/fr/usage.md#les-bases)).
 - **Réordonner, filtrer et grouper les comptes** : glisse les comptes dans l'ordre que tu veux, ou filtre-les et groupe-les par service dès que tu en utilises plusieurs ([en savoir plus](docs/fr/usage.md#les-bases)).

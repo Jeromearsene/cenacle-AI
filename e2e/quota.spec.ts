@@ -151,16 +151,22 @@ test.describe('next reset deduced from the first message', () => {
     });
   });
 
-  // A real "reached" banner would never let a message through before its own reset: one getting
-  // through anyway is proof the banner no longer holds (misread, or the window already ended
-  // unseen). Rather than leave the account showing a limit it plainly is not under until that
-  // (possibly wrong) time arrives, the message corrects it: the window is treated as over now.
-  test('a message that gets through corrects a "reached" banner instead of being ignored', () => {
+  // The first message while "reached" is always excused: it may be the reply that was already in
+  // flight when the banner appeared, finishing as it normally would (see the e2e test further
+  // down, "the first message after a reset..."). A SECOND one is not excused the same way: at that
+  // point nothing in reality still matches a banner claiming no message can get through, so it is
+  // proof the banner no longer holds (misread, or the window already ended unseen). Rather than
+  // leave the account showing a limit it plainly is not under until that (possibly wrong) time
+  // arrives, the message corrects it: the window is treated as over now.
+  test('a second message while still "reached" corrects it, the first is excused', () => {
     withTracker(({ tracker, advance, now, resets }) => {
       tracker.report('a', limitReached); // claims reached until 18:00 (4 h away)
       advance(1 * HOUR); // well before that claimed reset
+      expect(tracker.messageSent('a')).toBe(false); // excused: the reply already in flight
+      expect(tracker.snapshot().a?.level).toBe('reached');
+      advance(1 * HOUR); // still well before that claimed reset
       const sentAt = now();
-      expect(tracker.messageSent('a')).toBe(true);
+      expect(tracker.messageSent('a')).toBe(true); // a further one: the banner does not hold
       expect(tracker.snapshot()).toEqual({});
       expect(resets).toEqual(['a:reached']);
       expect(tracker.sessions().a).toEqual({ startedAt: sentAt, resetsAt: sentAt + 5 * HOUR });
@@ -168,10 +174,12 @@ test.describe('next reset deduced from the first message', () => {
   });
 
   // A "warning" banner (over 90 % used, not blocked) is not contradicted by a message going
-  // through: it stays until its own reset.
-  test('a message while only a warning stands does not touch it', () => {
+  // through: it stays until its own reset, however many messages go through meanwhile.
+  test('messages while only a warning stands do not touch it', () => {
     withTracker(({ tracker, advance }) => {
       tracker.report('a', 'You have used over 90% of your 5-hour limit · Resets at 18:00');
+      advance(1 * HOUR);
+      expect(tracker.messageSent('a')).toBe(false);
       advance(1 * HOUR);
       expect(tracker.messageSent('a')).toBe(false);
       expect(tracker.snapshot().a?.level).toBe('warning');
@@ -447,11 +455,13 @@ test.describe('next reset deduced from the first message', () => {
     });
   });
 
-  test('a message that corrects a stale "reached" banner tells the window ended now, as an estimate', () => {
+  test('a second message that corrects a stale "reached" banner tells the window ended now, as an estimate', () => {
     withClock(({ create, advance, now, resets, ends }) => {
       const tracker = create();
       tracker.report('a', limitReached); // claims reached until 18:00
-      advance(HOUR); // 15:00: a message gets through well before that
+      advance(HOUR); // 15:00: a first message gets through (excused: already in flight)
+      tracker.messageSent('a');
+      advance(HOUR); // 16:00: a further one, still well before 18:00
       const sentAt = now();
       tracker.messageSent('a');
       // Told as ending now, not at the 18:00 the banner claimed, and not as an exact reset: this

@@ -112,10 +112,17 @@ export function createQuotaTracker({
     weeklies.set(id, { usage, timer });
   };
 
+  // A "reached" entry that has already excused one message: the reply that was already in flight
+  // when the banner appeared is expected to still finish, so the first message after "reached" is
+  // not, on its own, proof of anything (see `messageSent`). Cleared whenever the entry itself is
+  // (a fresh banner reading, same as a first one; a natural reset; a correction).
+  const tolerated = new Set<string>();
+
   const clear = (id: string) => {
     const entry = entries.get(id);
     if (entry) clearTimeout(entry.timer);
     entries.delete(id);
+    tolerated.delete(id);
     return entry?.info;
   };
 
@@ -145,10 +152,11 @@ export function createQuotaTracker({
     onChange();
   };
 
-  // A "reached" entry contradicted by a message that just got through (see `messageSent`): the
-  // banner was misread, or the window had already ended without being seen either way. Ended now,
-  // not at the time it claimed — `exact: false`, since nothing confirms the real end was exactly
-  // `now()`, only that it was no later.
+  // A "reached" entry contradicted by a SECOND message getting through (see `messageSent`; the
+  // first is always excused as the reply already in flight when the banner appeared): the banner
+  // was misread, or the window had already ended without being seen either way. Ended now, not at
+  // the time it claimed — `exact: false`, since nothing confirms the real end was exactly `now()`,
+  // only that it was no later.
   const correctLimit = (id: string) => {
     const previous = clear(id);
     reopenable.add(id);
@@ -208,10 +216,16 @@ export function createQuotaTracker({
       return true;
     },
     messageSent(id) {
-      // A "reached" banner says no message can get through before its reset: one just did, so
-      // that banner no longer holds (misread, or the window ended unseen). Treated as over now,
-      // not silently left standing until a reset that may never come (see `correctLimit`).
-      if (entries.get(id)?.info.level === 'reached') correctLimit(id);
+      // A "reached" banner says no message can get through before its reset. The first one still
+      // getting through is excused: it may be the reply that was already in flight when the banner
+      // appeared, finishing as it normally would. A further one is not excused the same way — at
+      // that point the banner no longer holds (misread, or the window ended unseen), and is
+      // treated as over now rather than silently left standing until a reset that may never come
+      // (see `correctLimit`).
+      if (entries.get(id)?.info.level === 'reached') {
+        if (tolerated.has(id)) correctLimit(id);
+        else tolerated.add(id);
+      }
       // A window is already known otherwise (a warning banner, still true; or an estimate already
       // open): further messages do not move its end.
       if (entries.has(id) || deduced.has(id) || !reopenable.has(id)) return false;

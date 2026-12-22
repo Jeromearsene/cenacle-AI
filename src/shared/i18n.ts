@@ -327,7 +327,7 @@ const en = {
   'settings.wakeRemove': 'Remove the permission',
   'settings.diagnostics': 'Diagnostics',
   'settings.diagnosticsHint':
-    'Keeps the last 7 days of what the app decided about usage windows, scheduled messages and wake-ups, to find out why a message did not go out. It never holds message text.',
+    'Keeps the last 7 days of what the app decided about usage windows, scheduled messages and wake-ups, and of what service pages do about notifications, to find out why a message did not go out or a notification did not show. It never holds message text.',
   'settings.diagnosticsExport': 'Export the journal',
   'settings.diagnosticsSaved': 'Saved to {path} and copied to the clipboard.',
   'settings.diagnosticsCopied': 'Copied to the clipboard (the file could not be saved).',
@@ -815,7 +815,7 @@ const fr: Record<MessageKey, string> = {
   'settings.wakeRemove': 'Retirer l’autorisation',
   'settings.diagnostics': 'Diagnostic',
   'settings.diagnosticsHint':
-    'Garde les 7 derniers jours de ce que l’application a décidé à propos des fenêtres d’utilisation, des messages programmés et des réveils, pour comprendre pourquoi un message n’est pas parti. Il ne contient jamais le texte des messages.',
+    'Garde les 7 derniers jours de ce que l’application a décidé à propos des fenêtres d’utilisation, des messages programmés et des réveils, et de ce que font les pages des services à propos des notifications, pour comprendre pourquoi un message n’est pas parti ou une notification ne s’est pas affichée. Il ne contient jamais le texte des messages.',
   'settings.diagnosticsExport': 'Exporter le journal',
   'settings.diagnosticsSaved': 'Enregistré dans {path} et copié dans le presse-papiers.',
   'settings.diagnosticsCopied':

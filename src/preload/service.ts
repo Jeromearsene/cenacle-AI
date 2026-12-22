@@ -12,6 +12,7 @@ import { ipcRenderer, webFrame } from 'electron';
 const ARG_PREFIX = '--cenacle-notifications=';
 const CLICK_EVENT = 'cenacle:notification-click';
 const SHOWN_EVENT = 'cenacle:notification-shown';
+const PROBE_EVENT = 'cenacle:push-probe';
 
 interface Identity {
   name: string;
@@ -65,9 +66,180 @@ const script = (identity: Identity, clickEvent: string, shownEvent: string) => `
   }
 })();`;
 
+// What the page does about notifications and push, observed and not changed: the diagnostics
+// journal then says whether a service that never notifies asked for it, and by which way. Electron
+// has no push service, so a page that relies on one cannot subscribe (`pushManager.subscribe` is
+// refused with "push service not available"). Nothing is read from a notification or a message:
+// only whether each call worked, and a few plain facts (see src/main/push-probe.ts, which also
+// bounds whatever a page says). Runs in the page's main world, before its own scripts, and what
+// the page gets back is the same value or the same error.
+const probeScript = (probeEvent: string) => `(() => {
+  const KEY = Symbol.for('cenacle.pushProbe');
+  const w = window;
+  if (Object.hasOwn(w, KEY)) return;
+  Object.defineProperty(w, KEY, { value: true, enumerable: false });
+  const last = {};
+  const report = (event, detail) => {
+    try {
+      const text = JSON.stringify({ event, detail });
+      // The same answer again (a page that asks every few seconds) is told once.
+      if (last[event] === text) return;
+      last[event] = text;
+      w.dispatchEvent(new CustomEvent(${JSON.stringify(probeEvent)}, { detail: text }));
+    } catch {}
+  };
+  const why = (error) =>
+    error && typeof error === 'object'
+      ? String(error.name || 'Error') + (error.message ? ': ' + error.message : '')
+      : 'rejected';
+  // Wraps \`holder[name]\`: \`call\` reads the arguments, \`done\` the outcome.
+  const watch = (holder, name, call, done) => {
+    const original = holder && holder[name];
+    if (typeof original !== 'function') return null;
+    holder[name] = function (...args) {
+      let seen = {};
+      try {
+        seen = call(args) || {};
+      } catch {}
+      let result;
+      try {
+        result = original.apply(this, args);
+      } catch (error) {
+        try {
+          done(false, seen, error);
+        } catch {}
+        throw error;
+      }
+      if (!result || typeof result.then !== 'function') return result;
+      return result.then(
+        (value) => {
+          try {
+            done(true, seen, value);
+          } catch {}
+          return value;
+        },
+        (error) => {
+          try {
+            done(false, seen, error);
+          } catch {}
+          throw error;
+        }
+      );
+    };
+    return original;
+  };
+  // The start of the public key that names the service's push server, and its size in bytes.
+  const keyOf = (key) => {
+    if (typeof key === 'string') return { keyStart: key.slice(0, 8), keyBytes: Math.floor((key.length * 3) / 4) };
+    const bytes = ArrayBuffer.isView(key)
+      ? new Uint8Array(key.buffer, key.byteOffset, key.byteLength)
+      : new Uint8Array(key);
+    const start = btoa(String.fromCharCode(...bytes.slice(0, 6))).split('+').join('-').split('/').join('_');
+    return { keyStart: start, keyBytes: bytes.length };
+  };
+  const hostOf = (url) => {
+    try {
+      return new URL(url).hostname;
+    } catch {
+      return undefined;
+    }
+  };
+  const scopeOf = (args) => {
+    try {
+      const options = args[1];
+      const scope = options && options.scope
+        ? new URL(options.scope, location.href)
+        : new URL('.', new URL(String(args[0]), location.href));
+      return scope.pathname === '/' ? 'root' : 'path';
+    } catch {
+      return 'default';
+    }
+  };
+  const outcome = (ok, seen, value, extra) =>
+    ok ? { ok: true, ...seen, ...extra } : { ok: false, ...seen, error: why(value) };
+
+  watch(
+    w.PushManager && w.PushManager.prototype,
+    'subscribe',
+    (args) => {
+      const options = args[0] || {};
+      return {
+        userVisibleOnly: !!options.userVisibleOnly,
+        ...(options.applicationServerKey ? keyOf(options.applicationServerKey) : {}),
+      };
+    },
+    (ok, seen, value) => report('push-subscribe', outcome(ok, seen, value))
+  );
+  const getSubscription = watch(
+    w.PushManager && w.PushManager.prototype,
+    'getSubscription',
+    () => ({}),
+    (ok, seen, value) =>
+      report('push-subscription', outcome(ok, seen, value, { has: !!value, host: value ? hostOf(value.endpoint) : undefined }))
+  );
+  watch(
+    w.PushManager && w.PushManager.prototype,
+    'permissionState',
+    () => ({}),
+    (ok, seen, value) => report('push-permission-state', outcome(ok, seen, value, { state: value }))
+  );
+  watch(
+    w.ServiceWorkerContainer && w.ServiceWorkerContainer.prototype,
+    'register',
+    (args) => ({ scope: scopeOf(args) }),
+    (ok, seen, value) => report('sw-register', outcome(ok, seen, value))
+  );
+  watch(
+    w.Notification,
+    'requestPermission',
+    () => ({}),
+    (ok, seen, value) => report('notification-permission', ok ? { result: value } : { error: why(value) })
+  );
+
+  // What the page could use and what it had set up already, once it has loaded.
+  const snapshot = async () => {
+    const detail = {
+      permission: w.Notification ? w.Notification.permission : 'none',
+      notification: 'Notification' in w,
+      serviceWorker: 'serviceWorker' in navigator,
+      pushManager: 'PushManager' in w,
+    };
+    try {
+      const registrations = await Promise.race([
+        navigator.serviceWorker.getRegistrations(),
+        new Promise((resolve) => setTimeout(resolve, 3000, null)),
+      ]);
+      if (registrations) {
+        detail.registrations = registrations.length;
+        if (getSubscription) {
+          let subscribed = 0;
+          for (const registration of registrations) {
+            if (await getSubscription.call(registration.pushManager)) subscribed++;
+          }
+          detail.subscribed = subscribed;
+        }
+      }
+    } catch {}
+    report('notification-support', detail);
+  };
+  const start = () => void snapshot().catch(() => {});
+  if (document.readyState === 'complete') start();
+  else w.addEventListener('load', start, { once: true });
+})();`;
+
 const install = (identity: Identity) => {
   void webFrame.executeJavaScript(script(identity, CLICK_EVENT, SHOWN_EVENT));
 };
+
+// Installed first, so that the page's own notification wrapper (below) sits on top of it.
+void webFrame.executeJavaScript(probeScript(PROBE_EVENT));
+// What the probe saw goes to the app, which checks it and writes it in the diagnostics journal.
+window.addEventListener(PROBE_EVENT, (event) => {
+  const detail = (event as CustomEvent).detail;
+  if (typeof detail === 'string' && detail.length <= 1000) {
+    ipcRenderer.send('account:web-push-probe', detail);
+  }
+});
 
 let identity = readIdentity();
 install(identity);

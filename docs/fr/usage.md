@@ -127,11 +127,12 @@ Un Mac en veille à la fin d'une fenêtre d'utilisation n'envoie rien avant de s
 
 ### Journal de diagnostic
 
-Un journal de ce que l'app a décidé à propos des fenêtres d'utilisation, des messages programmés, des reprises et des réveils — pas de ce que tu écris — pour comprendre pourquoi un message n'est pas parti. Il garde les **7 derniers jours** (et 5 000 entrées au plus).
+Un journal de ce que l'app a décidé à propos des fenêtres d'utilisation, des messages programmés, des reprises et des réveils, et de ce que font les pages des services à propos des notifications — pas de ce que tu écris — pour comprendre pourquoi un message n'est pas parti ou une notification ne s'est pas affichée. Il garde les **7 derniers jours** (et 5 000 entrées au plus).
 
 - Trouve-le dans **⚙ Paramètres → Diagnostic**.
 - **Exporter le journal** le copie dans le presse-papiers et enregistre `cenacle-diagnostics-<date>.txt` dans ton dossier Téléchargements.
 - Chaque entrée garde une heure, le compte tel qu'affiché (son nom, son service et son id) ou aucun pour l'app elle-même, et ce qui a été décidé — une fenêtre d'utilisation qui se termine, un message retenu ou envoyé, un réveil planifié, etc. — jamais le texte d'un message ni l'adresse d'une conversation. Quand une bannière d'usage n'a pas pu être comprise, l'entrée garde aussi un court extrait de son début (voir [Confidentialité](privacy.md#où-sont-les-données)).
+- Côté notifications, il note si une page demande l'autorisation de notifier, enregistre un service worker ou tente de s'abonner au push web (et comment cela s'est terminé), et quand elle affiche une notification. Cénacle ne fait qu'observer ces appels : rien ne change pour la page, et aucun titre ni texte de notification n'est gardé.
 - Relis un export avant de le coller dans un rapport de bug : il est pensé pour être sûr à partager, mais vérifie-le toi-même d'abord.
 
 ## Langue et thème

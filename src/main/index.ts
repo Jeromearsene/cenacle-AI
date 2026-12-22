@@ -138,6 +138,7 @@ import {
   type Provider,
   providerOf,
 } from './providers';
+import { createProbeLimiter, readProbeReport } from './push-probe';
 import { createQuotaTracker } from './quota';
 import { createResponseProbe, type ResponseProbe } from './response-probe';
 import { captureScript, parseCaptureOutcome } from './search-capture';
@@ -314,8 +315,9 @@ const stateFile = () => path.join(app.getPath('userData'), 'state.json');
 
 // ------------------------------------------------------------------ diagnostics journal
 
-// What was decided about usage windows, scheduled messages and waking the Mac, kept for a week in
-// its own file and exported from the settings (see diagnostics-log.ts). Never the text of a message.
+// What was decided about usage windows, scheduled messages and waking the Mac, and what service
+// pages do about notifications, kept for a week in its own file and exported from the settings (see
+// diagnostics-log.ts). Never the text of a message.
 const journalFile = () => path.join(app.getPath('userData'), 'diagnostics.json');
 let journalTimer: NodeJS.Timeout | null = null;
 
@@ -338,6 +340,10 @@ const journal = createDiagnosticsLog({
     if (!journalTimer) journalTimer = setTimeout(writeJournal, 2000);
   },
 });
+
+// What service pages do about notifications and web push is journaled (see push-probe.ts); a page
+// that loops must not fill the journal, so each account gets a few entries a minute.
+const probeLimiter = createProbeLimiter();
 
 // What a service says of its windows when it refuses a message (see limit-answer.ts), read through
 // the page's debugger. The weekly window is kept (the banner of the page does not give it); the
@@ -2580,9 +2586,23 @@ ipcMain.on('account:notification-shown', (event) => {
   const sender = senderAccount(event);
   if (!sender || !win || win.isDestroyed()) return;
   const seen = win.isFocused() && sender.view.getVisible();
+  if (probeLimiter.allow(sender.id)) {
+    journal.record('notification-shown', who(sender.id), { watched: seen });
+  }
   if (!unread.notify(sender.id, seen) || win.isFocused()) return;
   if (isMac) app.dock?.bounce('informational');
   else win.flashFrame(true);
+});
+
+// What a service page does about notifications and web push (permission asked, service worker
+// registered, push subscription tried), read by the probe of the preload. Journaled to learn how
+// a service wants to reach the user when it has something to say; nothing changes for the page.
+ipcMain.on('account:web-push-probe', (event, raw: unknown) => {
+  const sender = senderAccount(event);
+  if (!sender) return;
+  const report = readProbeReport(raw);
+  if (!report || !probeLimiter.allow(sender.id)) return;
+  journal.record(report.event, who(sender.id), report.detail);
 });
 
 // Click on a service notification: show its account and bring the app to the foreground.

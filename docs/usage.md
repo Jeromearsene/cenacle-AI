@@ -127,11 +127,12 @@ A Mac that sleeps at the end of a usage window sends nothing until it wakes. **�
 
 ### Diagnostics journal
 
-A journal of what the app decided about usage windows, scheduled messages, resumes and wake-ups — not of what you write — so you can find out why a message did not go out. It keeps the last **7 days** (and at most 5,000 entries).
+A journal of what the app decided about usage windows, scheduled messages, resumes and wake-ups, and of what service pages do about notifications — not of what you write — so you can find out why a message did not go out or a notification did not show. It keeps the last **7 days** (and at most 5,000 entries).
 
 - Find it in **⚙ Settings → Diagnostics**.
 - **Export the journal** copies it to the clipboard and saves `cenacle-diagnostics-<date>.txt` in your Downloads folder.
 - Each entry holds a time, the account as shown (its name, service and id) or none for the app itself, and what was decided — a usage window ending, a message held back or sent, a wake being planned, and so on — never a message's text or a conversation's address. When a usage banner could not be understood, the entry also keeps a short fragment of its start (see [Privacy](privacy.md#where-the-data-lives)).
+- About notifications, it notes whether a page asks for the permission to notify, registers a service worker or tries to subscribe to web push (and how that ended), and when it raises a notification. Cénacle only watches these calls: it changes nothing for the page, and keeps no title or text of a notification.
 - Read an export before pasting it in a bug report: it is meant to be safe to share, but check it yourself first.
 
 ## Language and theme

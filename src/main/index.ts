@@ -68,6 +68,7 @@ import {
   MAX_RESUME_TEXT,
   onInterruption,
   type ResumeMode,
+  type ResumeStage,
 } from '../shared/resume';
 import type { SearchResultEvent, SearchTarget } from '../shared/search';
 import {
@@ -395,7 +396,7 @@ function noteMessageSent(id: string, from: 'page' | 'auto'): void {
   });
   if (opened) noteWindow(id, 'message-sent');
   // The user is writing again, in the conversation or another: there is nothing to offer.
-  if (from === 'page' && proposals.delete(id)) {
+  if (from === 'page' && (proposals.delete(id) || paused.delete(id))) {
     journal.record('resume-dropped', who(id), { why: 'user-wrote' });
     proposalsChanged();
   }
@@ -449,7 +450,7 @@ function noteAccounts(why: string): void {
     journal.record('account-status', who(acc.id), {
       why,
       scheduled: acc.id in state.scheduled,
-      resume: acc.id in state.resumes ? 'armed' : proposals.has(acc.id) ? 'proposed' : 'none',
+      resume: resumeStage(acc.id) ?? 'none',
       greeting: acc.autoGreeting === true,
       windowSource: limit ? 'banner' : session ? 'deduced' : 'none',
       windowEndsAt: momentDetail(limit?.resetsAt ?? session?.resetsAt),
@@ -530,7 +531,8 @@ const quota = createQuotaTracker({
       resetsAt: momentDetail(previous.resetsAt),
     });
     notifyQuotaBack(id, previous);
-    if (proposals.delete(id)) proposalsChanged();
+    // The limit is lifted: what was offered or turned off belonged to that window.
+    if (proposals.delete(id) || paused.delete(id)) proposalsChanged();
   },
   // What ended while the computer slept is told when it wakes (see `powerMonitor` below), what
   // ended while the app was closed when the state is put back (`launching`).
@@ -859,6 +861,15 @@ function setScheduledMessage(id: string, text: unknown): boolean {
 // The resumes offered to the user (by account id, with the conversation they are about), until they
 // answer, write something, or the limit is lifted. In memory only: a proposal is for the moment.
 const proposals = new Map<string, string>();
+// The resumes the user turned off, kept so that they can turn them on again until the limit is
+// lifted (a refused offer, or an armed resume that was cancelled). In memory only.
+const paused = new Map<string, string>();
+
+function resumeStage(id: string): ResumeStage | null {
+  if (id in state.resumes) return 'armed';
+  if (proposals.has(id)) return 'proposed';
+  return paused.has(id) ? 'paused' : null;
+}
 
 // The strip that offers a resume takes room: the pages are placed again, then the window is told.
 function proposalsChanged(): void {
@@ -879,6 +890,7 @@ function noteInterruption(acc: Account): void {
     scheduled: acc.id in state.scheduled,
     armed: acc.id in state.resumes,
     proposed: proposals.has(acc.id),
+    paused: paused.has(acc.id),
   });
   journal.record('interruption', who(acc.id), {
     mode,
@@ -897,6 +909,7 @@ function noteInterruption(acc: Account): void {
 function armResume(id: string, url: string): void {
   state.resumes[id] = { url };
   proposals.delete(id);
+  paused.delete(id);
   applyLayout();
   journal.record('resume-armed', who(id), { text: state.resumeText ? 'custom' : 'default' });
   noteWindow(id, 'resume');
@@ -907,23 +920,34 @@ function armResume(id: string, url: string): void {
 
 function acceptResume(id: string, replaceScheduled: boolean): boolean {
   const acc = findAccount(id);
-  const url = proposals.get(id);
+  // Offered, or turned off by the user who changed their mind.
+  const url = proposals.get(id) ?? paused.get(id);
   if (!acc || url === undefined) return false;
   if (replaceScheduled) cancelScheduledMessage(id);
   armResume(id, url);
   return true;
 }
 
-// Drops the resume offered to an account, or cancels the one that is armed.
+// Turns off the resume offered to an account, or the one that is armed. It is not forgotten: the
+// header keeps a button to turn it on again, until the limit is lifted or the user writes.
 function dismissResume(id: string): boolean {
   if (!findAccount(id)) return false;
-  if (proposals.delete(id)) {
-    journal.record('resume-dropped', who(id), { why: 'dismissed' });
+  const offered = proposals.get(id);
+  if (offered !== undefined) {
+    proposals.delete(id);
+    paused.set(id, offered);
+    journal.record('resume-paused', who(id), { why: 'declined' });
     proposalsChanged();
     return true;
   }
-  if (!(id in state.resumes)) return false;
-  dropResume(id, 'cancelled');
+  const armed = state.resumes[id];
+  if (!armed) return false;
+  delete state.resumes[id];
+  paused.set(id, armed.url);
+  journal.record('resume-paused', who(id), { why: 'cancelled' });
+  scheduleSave();
+  updateWake();
+  notify();
   return true;
 }
 
@@ -1547,6 +1571,7 @@ function publicState(): PublicState {
       ])
     ),
     resumes: {
+      ...Object.fromEntries([...paused.keys()].map((id) => [id, 'paused' as const])),
       ...Object.fromEntries([...proposals.keys()].map((id) => [id, 'proposed' as const])),
       ...Object.fromEntries(Object.keys(state.resumes).map((id) => [id, 'armed' as const])),
     },
@@ -2145,6 +2170,7 @@ async function removeAccount(id: string): Promise<boolean> {
   delete state.scheduled[id];
   delete state.resumes[id];
   proposals.delete(id);
+  paused.delete(id);
   cancelledSchedules.delete(id);
   requestLogs.delete(id);
   unread.forget(id);

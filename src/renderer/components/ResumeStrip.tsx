@@ -67,7 +67,8 @@ export function ResumeStrip({
 
 /**
  * The mark of an account whose conversation will be resumed when the usage window ends: a full pill
- * (it is sent once), pressed to cancel.
+ * (it is sent once), pressed to turn it off. Turned off, the header keeps a button to turn it on
+ * again (see CellHeaders).
  */
 export function ResumeMark({ accountId, withText }: { accountId: string; withText: boolean }) {
   const t = useT();
@@ -75,6 +76,7 @@ export function ResumeMark({ accountId, withText }: { accountId: string; withTex
     <button
       type="button"
       aria-label={t('resume.badgeOpen')}
+      aria-pressed="true"
       title={t('resume.badgeTitle')}
       data-testid="resume-badge"
       class="inline-flex flex-none cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-accent/10 px-1.5 text-[11px] font-medium text-accent-ink hover:bg-accent/20 [-webkit-app-region:no-drag] focus-visible:outline-2 focus-visible:outline-accent"

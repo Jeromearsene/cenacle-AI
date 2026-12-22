@@ -1883,12 +1883,22 @@ function stopDragging(): void {
   if (dragging) setDragging(false);
 }
 
+/** Hides every service view and asks the window to repaint. Chromium can treat the strip a native
+ * view used to own (a cell's edge, the gutter between two cells) as already correctly drawn and
+ * skip it on the next paint, so without this a sliver of a now-hidden view can keep showing on top
+ * of whatever HTML is meant to cover it next (the Settings dialog, the search panel, a drag) — a
+ * native view is stacked above this page and no CSS z-index reaches it either way. */
+function hideAllViews(): void {
+  for (const view of views.values()) view.setVisible(false);
+  win?.webContents.invalidate();
+}
+
 function setDragging(active: boolean): void {
   if (dragging === active) return;
   dragging = active;
   if (active) {
     stopTween();
-    for (const view of views.values()) view.setVisible(false);
+    hideAllViews();
   } else {
     applyLayout();
   }
@@ -1900,7 +1910,7 @@ function setSettingsOpen(open: boolean): void {
   settingsOpen = open;
   if (open) {
     stopTween();
-    for (const view of views.values()) view.setVisible(false);
+    hideAllViews();
   } else {
     applyLayout();
   }
@@ -1912,7 +1922,7 @@ function setSearchOpen(open: boolean): void {
   searchOpen = open;
   if (open) {
     stopTween();
-    for (const view of views.values()) view.setVisible(false);
+    hideAllViews();
     // Hiding the account views above does not, on its own, give this window's own webContents
     // back the native keyboard focus: whichever account was active a moment ago (selectAccount,
     // a grid drop…) explicitly took it with its own `.focus()` call, and that stays put until

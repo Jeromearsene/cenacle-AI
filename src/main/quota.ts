@@ -145,6 +145,20 @@ export function createQuotaTracker({
     onChange();
   };
 
+  // A "reached" entry contradicted by a message that just got through (see `messageSent`): the
+  // banner was misread, or the window had already ended without being seen either way. Ended now,
+  // not at the time it claimed — `exact: false`, since nothing confirms the real end was exactly
+  // `now()`, only that it was no later.
+  const correctLimit = (id: string) => {
+    const previous = clear(id);
+    reopenable.add(id);
+    if (previous) {
+      onReset(id, previous);
+      onWindowEnded?.(id, { endedAt: now(), exact: false });
+    }
+    onChange();
+  };
+
   const expireSession = (id: string) => {
     const session = deduced.get(id)?.session;
     clearSession(id);
@@ -194,7 +208,12 @@ export function createQuotaTracker({
       return true;
     },
     messageSent(id) {
-      // A window is already known (exact or deduced): further messages do not move its end.
+      // A "reached" banner says no message can get through before its reset: one just did, so
+      // that banner no longer holds (misread, or the window ended unseen). Treated as over now,
+      // not silently left standing until a reset that may never come (see `correctLimit`).
+      if (entries.get(id)?.info.level === 'reached') correctLimit(id);
+      // A window is already known otherwise (a warning banner, still true; or an estimate already
+      // open): further messages do not move its end.
       if (entries.has(id) || deduced.has(id) || !reopenable.has(id)) return false;
       reopenable.delete(id);
       armSession(id, openSession(now()));

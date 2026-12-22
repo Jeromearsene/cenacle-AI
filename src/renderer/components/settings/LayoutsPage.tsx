@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { leaves, sameGrid } from '../../../shared/grid';
 import { MAX_LAYOUT_NAME, MAX_LAYOUTS, type SavedLayout } from '../../../shared/layouts';
 import { displayOrder } from '../../../shared/provider-view';
+import { formatAccelerator, layoutTarget } from '../../../shared/shortcuts';
 import type { Account, PublicState } from '../../../shared/types';
 import { useT } from '../../i18n';
 import { api } from '../../use-multi';
+import { useShortcutCapture } from '../../use-shortcut-capture';
 import { accountMark, LayoutThumbnail, textOn } from '../LayoutThumbnail';
-import { BUTTON_CLASS, Section } from './parts';
+import { BUTTON_CLASS, LINK_CLASS, Section } from './parts';
 
 const MENU_ITEM_CLASS =
   'w-full cursor-pointer rounded-md border-0 bg-transparent px-2.5 py-1.5 text-left text-[12px] text-ink hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent';
@@ -153,6 +155,53 @@ function Members({ layout, accounts }: { layout: SavedLayout; accounts: Account[
   );
 }
 
+/** The shortcut of a layout, which it may not have, and the way to give or take it. */
+function LayoutShortcut({ layout }: { layout: SavedLayout }) {
+  const t = useT();
+  const { recording, problem, toggle, button } = useShortcutCapture(layoutTarget(layout.id));
+  const { name, shortcut } = layout;
+  const named = shortcut ? 'layouts.changeShortcutNamed' : 'layouts.addShortcutNamed';
+  const label = shortcut ? 'settings.shortcutChange' : 'layouts.addShortcut';
+  return (
+    <div class="mt-1.5">
+      <div class="flex flex-wrap items-center gap-2.5">
+        {shortcut && (
+          <kbd
+            data-testid="layout-shortcut"
+            class="rounded-md border border-line bg-panel px-1.5 py-0.5 font-sans text-[12px] font-medium text-ink"
+          >
+            {formatAccelerator(shortcut, api.platform === 'darwin')}
+          </kbd>
+        )}
+        <button
+          ref={button}
+          type="button"
+          aria-label={recording ? undefined : t(named, { name })}
+          class={LINK_CLASS}
+          onClick={() => void toggle()}
+        >
+          {recording ? t('settings.shortcutRecording') : t(label)}
+        </button>
+        {shortcut && !recording && (
+          <button
+            type="button"
+            aria-label={t('layouts.removeShortcutNamed', { name })}
+            class={LINK_CLASS}
+            onClick={() => void api.removeLayoutShortcut(layout.id)}
+          >
+            {t('layouts.removeShortcut')}
+          </button>
+        )}
+      </div>
+      {problem && (
+        <p role="alert" class="m-0 mt-1 text-[12px] text-danger">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The library of saved grid layouts. `onShown`: a layout was applied, the dialog can go. */
 export function LayoutsPage({ state, onShown }: { state: PublicState; onShown: () => void }) {
   const t = useT();
@@ -225,6 +274,7 @@ export function LayoutsPage({ state, onShown }: { state: PublicState; onShown: (
                     </div>
                   )}
                   <Members layout={layout} accounts={accounts} />
+                  <LayoutShortcut layout={layout} />
                 </div>
                 <button
                   type="button"

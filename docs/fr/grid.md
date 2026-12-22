@@ -29,6 +29,7 @@ Quand la grille convient à une tâche, garde-la : **⚙ Paramètres → Disposi
 
 Chaque disposition a une miniature, dessinée avec les couleurs de ses comptes et leur numéro dans la barre latérale (leur initiale après le neuvième). **Appliquer** remet la grille telle qu'enregistrée, et passe en mode Grille au besoin ; la disposition à l'écran est marquée **Affichée**. Le menu **⋯** la renomme, remplace son contenu par la grille actuelle, la duplique ou la supprime.
 
+- Une disposition peut avoir son propre raccourci : **+ Ajouter un raccourci** sous son nom, puis tape la combinaison (une combinaison déjà utilisée par l'application est refusée). Les dispositions enregistrées sont aussi listées dans **Affichage → Dispositions**. Les deux affichent la disposition de n'importe où dans l'app ; si la fenêtre est trop petite, un message le dit.
 - Déplacer ou redimensionner des cases ensuite ne change pas une disposition enregistrée : utilise **Remplacer par la grille actuelle** pour garder le changement.
 - Quand la fenêtre est trop petite pour une disposition (une case passerait sous 320 × 240 px), elle n'est pas appliquée et les Paramètres le disent.
 - Supprimer un compte le retire de toutes les dispositions : ses voisins prennent sa place, et une disposition sans aucun compte est supprimée. Supprimer une disposition conserve les comptes et leurs sessions.

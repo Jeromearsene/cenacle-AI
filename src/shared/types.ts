@@ -7,7 +7,7 @@ import type { ResourceUsage } from './metrics';
 import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
 import type { ArmedResume, ResumeMode, ResumeStage } from './resume';
 import type { SearchResultEvent, SearchTarget } from './search';
-import type { ShortcutTarget } from './shortcuts';
+import type { CaptureTarget, ShortcutTarget } from './shortcuts';
 import type { SidebarMode } from './sidebar';
 import type { SwitcherOrder, SwitcherPanel } from './switcher';
 
@@ -205,7 +205,7 @@ export interface PublicState {
 }
 
 /** The outcome of a shortcut capture (see `MultiApi.captureShortcut`), for the shortcut `target`. */
-export type ShortcutCapture = { target: ShortcutTarget } & (
+export type ShortcutCapture = { target: CaptureTarget } & (
   | { status: 'saved' }
   | { status: 'cancelled' }
   /** Not a usable shortcut (for example a letter alone): keep capturing. */
@@ -291,6 +291,8 @@ export interface MultiApi {
   updateLayout(id: string): Promise<void>;
   duplicateLayout(id: string, name: string): Promise<void>;
   /** Deletes a layout, after asking to confirm. */
+  /** Takes the shortcut of a layout away (it gets one through `captureShortcut`). */
+  removeLayoutShortcut(id: string): Promise<void>;
   removeLayout(id: string): Promise<void>;
   /** Sets the width of the sidebar (px), clamped to its bounds and kept between launches. */
   resizeSidebar(width: number): Promise<void>;
@@ -307,7 +309,7 @@ export interface MultiApi {
    * the menu shortcuts are off (a press must not reload a page or close the window), and the
    * outcome comes back through `onShortcutCapture`.
    */
-  captureShortcut(target: ShortcutTarget, active: boolean): Promise<void>;
+  captureShortcut(target: CaptureTarget, active: boolean): Promise<void>;
   /** Restores the default of the shortcut `target`. */
   resetShortcut(target: ShortcutTarget): Promise<void>;
   /** A key combination was captured: it became the shortcut, or it was refused (and why). */

@@ -3,11 +3,14 @@
 
 import { type GridNode, parseGrid, pruneTo } from './grid';
 import { isId } from './id';
+import { isAccelerator } from './shortcuts';
 
 export interface SavedLayout {
   id: string;
   name: string;
   grid: GridNode;
+  /** Electron accelerator that shows the layout, when the user gave it one. */
+  shortcut?: string;
 }
 
 export const MAX_LAYOUTS = 20;
@@ -27,20 +30,33 @@ export function pruneLayouts(
   });
 }
 
-/** Validates the layouts read from state.json (anything can be in there). */
-export function parseLayouts(raw: unknown, accountIds: ReadonlySet<string>): SavedLayout[] {
+/**
+ * Validates the layouts read from state.json (anything can be in there). A shortcut already in
+ * `taken` (the app's own ones), or given to an earlier layout, is left out.
+ */
+export function parseLayouts(
+  raw: unknown,
+  accountIds: ReadonlySet<string>,
+  taken: ReadonlySet<string> = new Set()
+): SavedLayout[] {
+  const used = new Set(taken);
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const layouts: SavedLayout[] = [];
   for (const entry of raw) {
     if (layouts.length >= MAX_LAYOUTS) break;
     if (typeof entry !== 'object' || entry === null) continue;
-    const { id, name, grid } = entry as Record<string, unknown>;
+    const { id, name, grid, shortcut } = entry as Record<string, unknown>;
     const label = cleanName(name);
     const tree = pruneTo(parseGrid(grid), accountIds);
     if (!isId(id) || seen.has(id) || !label || !tree) continue;
     seen.add(id);
-    layouts.push({ id, name: label, grid: tree });
+    const layout: SavedLayout = { id, name: label, grid: tree };
+    if (isAccelerator(shortcut) && !used.has(shortcut)) {
+      layout.shortcut = shortcut;
+      used.add(shortcut);
+    }
+    layouts.push(layout);
   }
   return layouts;
 }
@@ -88,7 +104,18 @@ export function replaceLayoutGrid(
   return grid ? update(layouts, id, (l) => ({ ...l, grid })) : null;
 }
 
-/** A copy of the layout `id`, right after it, under another id and name. */
+/** Gives the layout `id` a shortcut, or takes it away (null). */
+export function setLayoutShortcut(
+  layouts: SavedLayout[],
+  id: string,
+  shortcut: string | null
+): SavedLayout[] | null {
+  return update(layouts, id, ({ shortcut: _, ...layout }) =>
+    shortcut ? { ...layout, shortcut } : layout
+  );
+}
+
+/** A copy of the layout `id`, right after it, under another id and name, without a shortcut. */
 export function duplicateLayout(
   layouts: SavedLayout[],
   id: string,

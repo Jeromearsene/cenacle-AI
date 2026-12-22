@@ -39,6 +39,18 @@ export function defaultShortcut(target: ShortcutTarget, isMac: boolean): string 
 export const isShortcutTarget = (v: unknown): v is ShortcutTarget =>
   typeof v === 'string' && (SHORTCUT_TARGETS as readonly string[]).includes(v);
 
+/** What a capture is for: one of the three above, or the shortcut of a saved layout. */
+export type CaptureTarget = ShortcutTarget | `saved:${string}`;
+
+export const layoutTarget = (id: string): CaptureTarget => `saved:${id}`;
+
+/** The id of the layout a target is about, or null when it is one of the app's shortcuts. */
+export const targetLayoutId = (target: CaptureTarget): string | null =>
+  target.startsWith('saved:') ? target.slice('saved:'.length) : null;
+
+export const isCaptureTarget = (v: unknown): v is CaptureTarget =>
+  isShortcutTarget(v) || (typeof v === 'string' && /^saved:[\w-]{1,64}$/.test(v));
+
 /** `CmdOrCtrl` is ⌘ on macOS, Ctrl elsewhere; `Ctrl` is the Control key (macOS only). */
 const MODIFIER_ORDER = ['CmdOrCtrl', 'Ctrl', 'Alt', 'Shift'] as const;
 
@@ -169,20 +181,25 @@ export function shortcutsClash(
 
 /**
  * Whether `accelerator` cannot become the shortcut `target`: the menu already uses it (or, for the
- * switcher, its reverse), or another shortcut of `current` does.
+ * switcher, its reverse), another shortcut of `current` does, or a saved layout does.
  */
 export function acceleratorTaken(
-  target: ShortcutTarget,
+  target: CaptureTarget,
   accelerator: string,
   current: Record<ShortcutTarget, string>,
-  isMac: boolean
+  isMac: boolean,
+  layouts: readonly { id: string; shortcut?: string }[] = []
 ): boolean {
+  const mine = isShortcutTarget(target) ? acceleratorsOf(target, accelerator) : [accelerator];
   const reserved = reservedAccelerators(isMac);
-  if (acceleratorsOf(target, accelerator).some((a) => reserved.has(a))) return true;
+  if (mine.some((a) => reserved.has(a))) return true;
+  const layoutId = targetLayoutId(target);
+  if (layouts.some((l) => l.id !== layoutId && l.shortcut && mine.includes(l.shortcut))) {
+    return true;
+  }
   return SHORTCUT_TARGETS.some(
     (other) =>
-      other !== target &&
-      shortcutsClash({ target, accelerator }, { target: other, accelerator: current[other] })
+      other !== target && acceleratorsOf(other, current[other]).some((a) => mine.includes(a))
   );
 }
 

@@ -69,6 +69,7 @@ import {
   renameLayout,
   replaceLayoutGrid,
   type SavedLayout,
+  setLayoutShortcut,
 } from '../shared/layouts';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
 import { activeFilter, displayOrder, moveGroup } from '../shared/provider-view';
@@ -84,12 +85,15 @@ import type { SearchResultEvent, SearchTarget } from '../shared/search';
 import {
   acceleratorFromChord,
   acceleratorTaken,
+  type CaptureTarget,
   defaultShortcut,
   formatAccelerator,
+  isCaptureTarget,
   isShortcutTarget,
   MAX_ACCOUNT_SHORTCUTS,
   reverseAccelerator,
   type ShortcutTarget,
+  targetLayoutId,
 } from '../shared/shortcuts';
 import {
   clampSidebarW,
@@ -274,7 +278,7 @@ let dragging = false;
 let settingsOpen = false;
 // The shortcut the Settings dialog waits for a new key combination for (null when none): every
 // key press is then taken by `captureShortcut` instead of the menu or the page.
-let capturingShortcut: ShortcutTarget | null = null;
+let capturingShortcut: CaptureTarget | null = null;
 // True while the global-search panel is open: hidden the same way, for the same reason, as
 // `settingsOpen` — see `placeViews`.
 let searchOpen = false;
@@ -1764,6 +1768,12 @@ function showLayout(id: string): boolean {
   return true;
 }
 
+/** From the menu or a shortcut there is no page to say that the window is too small: ask it. */
+async function showLayoutFromMenu(id: string): Promise<void> {
+  if (showLayout(id) || !win || win.isDestroyed()) return;
+  await dialog.showMessageBox(win, { type: 'info', message: t('layouts.noRoom') });
+}
+
 async function deleteLayout(id: string): Promise<void> {
   const saved = state.layouts.find((l) => l.id === id);
   if (!saved) return;
@@ -1837,7 +1847,12 @@ const currentShortcuts = (): Record<ShortcutTarget, string> => ({
   switcher: state.switcherShortcut,
 });
 
-function setShortcut(target: ShortcutTarget, accelerator: string): void {
+function setShortcut(target: CaptureTarget, accelerator: string): void {
+  const layoutId = targetLayoutId(target);
+  if (layoutId !== null) {
+    setLayouts(setLayoutShortcut(state.layouts, layoutId, accelerator));
+    return;
+  }
   if (target === 'layout') state.layoutShortcut = accelerator;
   else if (target === 'switcher') state.switcherShortcut = accelerator;
   else state.sidebarShortcut = accelerator;
@@ -1849,7 +1864,7 @@ function sendShortcutCapture(result: ShortcutCapture): void {
   if (win && !win.isDestroyed()) win.webContents.send('shortcut-capture', result);
 }
 
-function setCapturingShortcut(target: ShortcutTarget, active: boolean): void {
+function setCapturingShortcut(target: CaptureTarget, active: boolean): void {
   if (!active) {
     // Another field may have taken over meanwhile: only stop our own capture.
     if (capturingShortcut === target) capturingShortcut = null;
@@ -1866,7 +1881,7 @@ function setCapturingShortcut(target: ShortcutTarget, active: boolean): void {
 function resetShortcut(target: ShortcutTarget): void {
   if (capturingShortcut === target) capturingShortcut = null;
   const accelerator = defaultShortcut(target, isMac);
-  if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac)) {
+  if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac, state.layouts)) {
     sendShortcutCapture({
       target,
       status: 'taken',
@@ -1901,7 +1916,7 @@ function captureShortcut(input: KeyInput): void {
   );
   if (!accelerator) {
     sendShortcutCapture({ target, status: 'invalid' });
-  } else if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac)) {
+  } else if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac, state.layouts)) {
     sendShortcutCapture({
       target,
       status: 'taken',
@@ -2827,6 +2842,9 @@ handle('layouts:update', (id) => {
 handle('layouts:duplicate', (id, name) => {
   if (isId(id)) setLayouts(duplicateLayout(state.layouts, id, newLayoutId(), name));
 });
+handle('layouts:removeShortcut', (id) => {
+  if (isId(id)) setLayouts(setLayoutShortcut(state.layouts, id, null));
+});
 handle('layouts:remove', (id) => (isId(id) ? deleteLayout(id) : undefined));
 handle('grid:dragging', (active) => setDragging(active === true));
 handle('sidebar:resize', (width) => typeof width === 'number' && resizeSidebar(width));
@@ -2838,7 +2856,7 @@ handle('sidebar:setMode', (mode) => setSidebarMode(mode));
 handle('sidebar:cycle', () => cycleSidebarMode());
 handle('switcher:setOrder', (order) => setSwitcherOrder(order));
 handle('settings:captureShortcut', (target, active) => {
-  if (isShortcutTarget(target)) setCapturingShortcut(target, active === true);
+  if (isCaptureTarget(target)) setCapturingShortcut(target, active === true);
 });
 handle('settings:resetShortcut', (target) => {
   if (isShortcutTarget(target)) resetShortcut(target);
@@ -2965,6 +2983,23 @@ function buildMenu(): void {
           click: () => requestOpenSearch(),
         },
         { type: 'separator' },
+        ...(state.layouts.length
+          ? [
+              {
+                id: 'layouts',
+                label: t('menu.layouts'),
+                submenu: state.layouts.map(
+                  (layout): MenuItemConstructorOptions => ({
+                    id: `layout-${layout.id}`,
+                    // "&" would mark the next letter as a mnemonic on Windows and Linux
+                    label: isMac ? layout.name : layout.name.replaceAll('&', '&&'),
+                    accelerator: layout.shortcut,
+                    click: () => void showLayoutFromMenu(layout.id),
+                  })
+                ),
+              },
+            ]
+          : []),
         {
           id: 'toggle-layout',
           label: state.layout === 'grid' ? t('menu.showSingle') : t('menu.showGrid'),

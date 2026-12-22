@@ -1,3 +1,4 @@
+import type { ElectronApplication } from '@playwright/test';
 import { parseState } from '../src/main/state';
 import { type GridNode, leaf, leaves, sameGrid } from '../src/shared/grid';
 import {
@@ -11,7 +12,9 @@ import {
   renameLayout,
   replaceLayoutGrid,
   type SavedLayout,
+  setLayoutShortcut,
 } from '../src/shared/layouts';
+import { acceleratorTaken, type CaptureTarget, layoutTarget } from '../src/shared/shortcuts';
 import type { MultiApi } from '../src/shared/types';
 import {
   addAccount,
@@ -144,6 +147,76 @@ test('deleting an account takes it out of the saved layouts', async ({ launch, u
     .toEqual([{ id: 'both', name: 'Both', grid: leaf(a) }]);
 });
 
+/** A key pressed with ⌘ (macOS) or Ctrl (elsewhere), as the main window receives it. */
+const press = (app: ElectronApplication, code: string, shift = false) =>
+  app.evaluate(
+    ({ BrowserWindow }, { code, shift, mac }) =>
+      BrowserWindow.getAllWindows()[0]?.webContents.emit(
+        'before-input-event',
+        { preventDefault() {} },
+        { type: 'keyDown', isAutoRepeat: false, code, shift, control: !mac, meta: mac }
+      ),
+    { code, shift, mac: process.platform === 'darwin' }
+  );
+
+/** The entries of View → Layouts: their name and shortcut. */
+const layoutMenu = (app: ElectronApplication) =>
+  app.evaluate(({ Menu }) => {
+    const view = Menu.getApplicationMenu()?.items.find((item) => item.label === 'View');
+    const menu = view?.submenu?.items.find((item) => item.id === 'layouts');
+    return menu?.submenu?.items.map((i) => [i.label, i.accelerator ?? null]) ?? [];
+  });
+
+test.describe('the shortcuts of saved layouts', () => {
+  const current = {
+    sidebar: 'CmdOrCtrl+Shift+B',
+    layout: 'CmdOrCtrl+Shift+L',
+    switcher: 'CmdOrCtrl+Tab',
+  };
+  const layouts = [{ id: 'a', shortcut: 'CmdOrCtrl+Alt+1' }, { id: 'b' }];
+
+  test('cannot take one that is in use, and keeps the others from taking theirs', () => {
+    const taken = (target: CaptureTarget, accelerator: string) =>
+      acceleratorTaken(target, accelerator, current, false, layouts);
+    expect(taken(layoutTarget('b'), 'CmdOrCtrl+R')).toBe(true);
+    expect(taken(layoutTarget('b'), 'CmdOrCtrl+Shift+L')).toBe(true);
+    // the switcher also holds its reverse
+    expect(taken(layoutTarget('b'), 'CmdOrCtrl+Shift+Tab')).toBe(true);
+    expect(taken(layoutTarget('b'), 'CmdOrCtrl+Alt+1')).toBe(true);
+    expect(taken('sidebar', 'CmdOrCtrl+Alt+1')).toBe(true);
+    // its own, again
+    expect(taken(layoutTarget('a'), 'CmdOrCtrl+Alt+1')).toBe(false);
+    expect(taken(layoutTarget('b'), 'CmdOrCtrl+Alt+2')).toBe(false);
+  });
+
+  test('loaded from the file, one already given or taken is left out', () => {
+    const accounts = new Set(['a']);
+    const layout = (id: string, shortcut: unknown) => ({ id, name: id, grid: leaf('a'), shortcut });
+    const parsed = parseLayouts(
+      [
+        layout('one', 'CmdOrCtrl+Alt+1'),
+        layout('two', 'CmdOrCtrl+Alt+1'),
+        layout('three', 'CmdOrCtrl+R'),
+        layout('four', 'B'),
+      ],
+      accounts,
+      new Set(['CmdOrCtrl+R'])
+    );
+    expect(parsed.map((l) => l.shortcut)).toEqual([
+      'CmdOrCtrl+Alt+1',
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  test('a copy does not take the shortcut with it', () => {
+    const saved = [{ id: 'one', name: 'One', grid: leaf('a'), shortcut: 'CmdOrCtrl+Alt+1' }];
+    expect(duplicateLayout(saved, 'one', 'two', 'Two')?.[1]).not.toHaveProperty('shortcut');
+    expect(setLayoutShortcut(saved, 'one', null)?.[0]).not.toHaveProperty('shortcut');
+  });
+});
+
 test.describe('the Layouts page of the settings', () => {
   const setup = async (launch: Launch) => {
     const { app, sidebar } = await launch();
@@ -271,5 +344,43 @@ test.describe('the Layouts page of the settings', () => {
     await panel.getByRole('button', { name: 'Show Wide' }).click();
     await expect(panel.getByRole('alert')).toContainText('too small');
     expect((await publicState(sidebar)).layout).toBe('single');
+  });
+
+  test('gives a layout a shortcut, which shows it from the menu', async ({
+    launch,
+    userDataDir,
+  }) => {
+    const { app, sidebar, panel } = await setup(launch);
+    await panel.getByRole('button', { name: '+ Save the current grid' }).click();
+    const field = panel.getByRole('textbox', { name: 'Layout name' });
+    await field.fill('Work');
+    await field.press('Enter');
+
+    const add = panel.getByRole('button', { name: 'Add a shortcut for Work' });
+    await add.click();
+    await expect(panel.getByText('Press the new shortcut')).toBeVisible();
+    // one the app already uses is refused, and it keeps waiting
+    await press(app, 'KeyR');
+    await expect(panel.getByRole('alert')).toContainText('already used');
+    await press(app, 'Digit7', true);
+    await expect(panel.getByTestId('layout-shortcut')).toHaveText(/7$/);
+    await expect(() => {
+      expect(readState(userDataDir).layouts[0]?.shortcut).toBe('CmdOrCtrl+Shift+7');
+    }).toPass();
+    await expect.poll(() => layoutMenu(app)).toEqual([['Work', 'CmdOrCtrl+Shift+7']]);
+
+    // from single mode, the menu entry brings the grid back as saved
+    await sidebar.keyboard.press('Escape');
+    await sidebar.getByRole('radio', { name: 'Single' }).click();
+    await app.evaluate(({ Menu }) => {
+      const view = Menu.getApplicationMenu()?.items.find((item) => item.label === 'View');
+      view?.submenu?.items.find((item) => item.id === 'layouts')?.submenu?.items[0]?.click();
+    });
+    await expect.poll(async () => (await publicState(sidebar)).layout).toBe('grid');
+
+    const again = await openSettings(sidebar, 'layouts');
+    await again.getByRole('button', { name: 'Remove the shortcut of Work' }).click();
+    await expect(again.getByTestId('layout-shortcut')).toBeHidden();
+    await expect.poll(() => layoutMenu(app)).toEqual([['Work', null]]);
   });
 });

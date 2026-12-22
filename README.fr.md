@@ -34,7 +34,7 @@ Un forfait gratuit ici, un compte pro là, un compte perso à côté. Cénacle l
 
 - **Plusieurs comptes, une fenêtre** : Claude, ChatGPT, Gemini et Perplexity, y compris plusieurs comptes du même service.
 - **Sessions isolées** : chaque compte a ses propres cookies et son propre stockage. Tu te connectes une fois, c'est retenu.
-- **Une grille que tu organises** : glisse-dépose les comptes pour former des rangées et des colonnes, échange-les, redimensionne-les. L'organisation est conservée d'un lancement à l'autre, et tu peux en enregistrer plusieurs sous un nom ([en savoir plus](docs/fr/grid.md#dispositions-enregistrées)).
+- **Une grille que tu organises** : glisse-dépose les comptes pour former des rangées et des colonnes, échange-les, redimensionne-les. L'organisation est conservée d'un lancement à l'autre, et tu peux en enregistrer plusieurs sous un nom, chacune avec son raccourci ([en savoir plus](docs/fr/grid.md#dispositions-enregistrées)).
 - **Les limites d'utilisation d'un coup d'œil** : quand Claude annonce que tu approches de ta limite, le compte affiche une pastille, l'heure de retour et un sablier, et tu es notifié quand il est de nouveau utilisable.
 - **Des notifications qu'on distingue** : le nom et la couleur du compte sur chaque notification ; un clic t'amène au bon compte.
 - **Rapide à piloter** : ⌘1…⌘9 pour aller à un compte, Ctrl+Tab pour les parcourir (maintiens-le pour voir les comptes). Les comptes masqués continuent de tourner : une longue réponse n'est pas interrompue.

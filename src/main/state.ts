@@ -261,6 +261,16 @@ function parseBounds(b: unknown): Bounds | null {
   return { x, y, width, height } as Bounds;
 }
 
+/** Every accelerator the menu already holds: the fixed ones and the three the user can change. */
+function appShortcuts(shortcuts: ReturnType<typeof parseShortcuts>): ReadonlySet<string> {
+  return new Set([
+    ...reservedAccelerators(process.platform === 'darwin'),
+    ...acceleratorsOf('sidebar', shortcuts.sidebarShortcut),
+    ...acceleratorsOf('layout', shortcuts.layoutShortcut),
+    ...acceleratorsOf('switcher', shortcuts.switcherShortcut),
+  ]);
+}
+
 /** Validates the content of state.json (v1 to v6); falls back to the default state if unusable. */
 export function parseState(raw: unknown): PersistedState {
   if (!isRecord(raw) || !Array.isArray(raw.accounts)) return defaultState();
@@ -269,6 +279,9 @@ export function parseState(raw: unknown): PersistedState {
   if (!first) return defaultState();
   // Accounts that no longer exist leave the grid; an empty grid (null) is rebuilt when shown.
   const grid = pruneTo(parseGrid(raw.grid), new Set(accounts.map((a) => a.id)));
+  // state v1 to v6: no "layoutShortcut" field either, the layout shortcut was fixed; and no
+  // "switcherShortcut" field, Control+Tab was always the shortcut to the next account
+  const shortcuts = parseShortcuts(raw.sidebarShortcut, raw.layoutShortcut, raw.switcherShortcut);
   return {
     version: 6,
     accounts,
@@ -279,7 +292,8 @@ export function parseState(raw: unknown): PersistedState {
     providerIcons: parseProviderIcons(raw.providerIcons, isProviderId),
     grid,
     // state v1 to v6: no "layouts" field, no layout was saved
-    layouts: parseLayouts(raw.layouts, new Set(accounts.map((a) => a.id))),
+    // A layout cannot take a shortcut the app uses.
+    layouts: parseLayouts(raw.layouts, new Set(accounts.map((a) => a.id)), appShortcuts(shortcuts)),
     bounds: parseBounds(raw.bounds),
     maximized: raw.maximized === true,
     fullscreen: raw.fullscreen === true,
@@ -292,9 +306,7 @@ export function parseState(raw: unknown): PersistedState {
         : SIDEBAR_DEFAULT_W,
     // state v1 to v5: no "sidebarMode" field, the sidebar was always shown in full
     sidebarMode: isSidebarMode(raw.sidebarMode) ? raw.sidebarMode : 'full',
-    // state v1 to v6: no "layoutShortcut" field either, the layout shortcut was fixed; and no
-    // "switcherShortcut" field, Control+Tab was always the shortcut to the next account
-    ...parseShortcuts(raw.sidebarShortcut, raw.layoutShortcut, raw.switcherShortcut),
+    ...shortcuts,
     // state v1 to v6: no "switcherOrder" field, the accounts went round in the order of the list
     switcherOrder: isSwitcherOrder(raw.switcherOrder) ? raw.switcherOrder : DEFAULT_SWITCHER_ORDER,
     // state v1 to v6: no "recent" field, no account was used before the launch

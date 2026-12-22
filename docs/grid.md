@@ -29,6 +29,7 @@ Once the grid suits a task, keep it: **⚙ Settings → Layouts → Save the cur
 
 Each layout has a thumbnail, drawn with the colors of its accounts and their number in the sidebar (their initial after the ninth). **Show** puts the grid back as saved, and switches to Grid mode if needed; the layout on screen is marked **On screen**. The **⋯** menu renames a layout, replaces its content with the current grid, duplicates it or deletes it.
 
+- A layout can have its own shortcut: **+ Add a shortcut** under its name, then press the combination (one the application already uses is refused). The saved layouts are also listed in **View → Layouts**. Both show the layout from anywhere in the app; if the window is too small for it, a message says so.
 - Moving or resizing cells afterwards does not change a saved layout: use **Replace with the current grid** to keep the change.
 - When the window is too small for a layout (a cell would get under 320 × 240 px), it is not applied and Settings says so.
 - Deleting an account takes it out of every layout; its neighbors take its room, and a layout left with no account is removed. Deleting a layout keeps the accounts and their sessions.

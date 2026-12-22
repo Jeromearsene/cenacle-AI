@@ -39,18 +39,19 @@
 
 On macOS ⌘ is the Command key; on Windows and Linux use Ctrl instead.
 
-| Shortcut                  | Action                                |
-| ------------------------- | ------------------------------------- |
-| ⌘1 … ⌘9 / Ctrl+1 … 9      | Go to account n                       |
-| Ctrl+Tab / Ctrl+Shift+Tab | Switch account (changeable)           |
-| ⌘⇧L / Ctrl+Shift+L        | Toggle single / grid (changeable)     |
-| ⌘⇧B / Ctrl+Shift+B        | Cycle the sidebar mode (changeable)   |
-| ⌘⇧F / Ctrl+Shift+F        | Search all spaces                     |
-| ⌘R / Ctrl+R               | Reload the active account             |
-| ⌘+ ⌘- ⌘0 / Ctrl+ + - 0    | Zoom the active account               |
-| ⌘⌥I / Ctrl+Alt+I          | Developer tools of the active account |
-| ⌃⌘F (macOS) / F11         | Full screen                           |
-| ⌘, / Ctrl+,               | Open Settings                         |
+| Shortcut                  | Action                                       |
+| ------------------------- | -------------------------------------------- |
+| ⌘1 … ⌘9 / Ctrl+1 … 9      | Go to account n                              |
+| Ctrl+Tab / Ctrl+Shift+Tab | Switch account (changeable)                  |
+| ⌘⇧L / Ctrl+Shift+L        | Toggle single / grid (changeable)            |
+| ⌘⇧B / Ctrl+Shift+B        | Cycle the sidebar mode (changeable)          |
+| ⌘⇧F / Ctrl+Shift+F        | Search all spaces                            |
+| Yours, per layout         | Show a [saved layout](grid.md#saved-layouts) |
+| ⌘R / Ctrl+R               | Reload the active account                    |
+| ⌘+ ⌘- ⌘0 / Ctrl+ + - 0    | Zoom the active account                      |
+| ⌘⌥I / Ctrl+Alt+I          | Developer tools of the active account        |
+| ⌃⌘F (macOS) / F11         | Full screen                                  |
+| ⌘, / Ctrl+,               | Open Settings                                |
 
 New account: Accounts → New account in the menu, or the sidebar button.
 

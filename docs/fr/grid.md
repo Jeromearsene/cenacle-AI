@@ -25,9 +25,13 @@ _Glisser « Claude 1 » sur le centre de « ChatGPT 1 » propose de les échange
 
 ## Dispositions enregistrées
 
-Quand la grille convient à une tâche, garde-la : **⚙ Paramètres → Dispositions → Enregistrer la grille actuelle**. Une disposition retient les comptes présents dans la grille, leur place et la taille de leurs cases. Tu peux en garder jusqu'à 20, par exemple une pour le travail et une pour comparer des réponses.
+Quand la grille convient à une tâche, garde-la : dans la barre latérale, ouvre le bouton sous **Mise en page**, choisis **Enregistrer la grille…** et donne-lui un nom. Une disposition retient les comptes présents dans la grille, leur place et la taille de leurs cases. Tu peux en garder jusqu'à 20, par exemple une pour le travail et une pour comparer des réponses.
 
-Chaque disposition a une miniature, dessinée avec les couleurs de ses comptes et leur numéro dans la barre latérale (leur initiale après le neuvième). **Appliquer** remet la grille telle qu'enregistrée, et passe en mode Grille au besoin ; la disposition à l'écran est marquée **Affichée**. Le menu **⋯** la renomme, remplace son contenu par la grille actuelle, la duplique ou la supprime.
+Ce bouton porte le nom de la disposition à l'écran, et sa liste affiche n'importe quelle autre en un clic. Quand tu déplaces ou redimensionnes des cases, il indique que la disposition est **modifiée** : **Mettre à jour** y écrit le changement, et la choisir à nouveau (**revenir**) la remet telle qu'enregistrée. Dans le rail d'icônes, la même liste s'ouvre depuis le bouton au-dessus de celui un seul / grille ; barre latérale masquée, passe par le menu Affichage ou les raccourcis.
+
+À l'enregistrement, Cénacle propose un raccourci (**⌘⌥1**, **⌘⌥2**… sous macOS, **Ctrl+Maj+1**… sous Windows et Linux), que tu peux changer ou refuser.
+
+**⚙ Paramètres → Dispositions** (ou **Gérer les dispositions…** dans la liste) les rassemble toutes ; **Enregistrer la grille actuelle** y fonctionne aussi. Chaque disposition a une miniature, dessinée avec les couleurs de ses comptes et leur numéro dans la barre latérale (leur initiale après le neuvième). **Appliquer** remet la grille telle qu'enregistrée, et passe en mode Grille au besoin ; la disposition à l'écran est marquée **Affichée**. Le menu **⋯** la renomme, remplace son contenu par la grille actuelle, la duplique ou la supprime.
 
 - Une disposition peut avoir son propre raccourci : **+ Ajouter un raccourci** sous son nom, puis tape la combinaison (une combinaison déjà utilisée par l'application est refusée). Les dispositions enregistrées sont aussi listées dans **Affichage → Dispositions**. Les deux affichent la disposition de n'importe où dans l'app ; si la fenêtre est trop petite, un message le dit.
 - Déplacer ou redimensionner des cases ensuite ne change pas une disposition enregistrée : utilise **Remplacer par la grille actuelle** pour garder le changement.

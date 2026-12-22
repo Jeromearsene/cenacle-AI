@@ -81,15 +81,18 @@ export function Settings({
   state,
   open,
   onClose,
+  page,
+  onPage,
 }: {
   state: PublicState;
   open: boolean;
   onClose: () => void;
+  /** The page on show. The app holds it: other parts of the window open the dialog on one. */
+  page: SettingsPageId;
+  onPage: (page: SettingsPageId) => void;
 }) {
   const t = useT();
   const dialog = useRef<HTMLDivElement>(null);
-  // Kept while the app runs: the dialog opens again where it was left.
-  const [page, setPage] = useState<SettingsPageId>('general');
   // The shortcut a link of another page leads to.
   const [shortcut, setShortcut] = useState<ShortcutTarget | null>(null);
 
@@ -97,7 +100,7 @@ export function Settings({
     dialog.current?.querySelector<HTMLElement>(`#settings-tab-${id}`)?.focus();
   }, []);
   const navigate: Navigate = (next, target) => {
-    setPage(next);
+    onPage(next);
     setShortcut(target ?? null);
     // The link that was pressed goes away with its page: the focus must stay in the dialog. A
     // shortcut takes it itself (see ShortcutField).

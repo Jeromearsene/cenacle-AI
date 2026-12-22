@@ -56,7 +56,7 @@ export const messages = {
     shotsTabs: 'Cénacle previews',
     shot1t: 'Arrange them in a grid',
     shot1d:
-      'Drag and drop accounts to build rows and columns. The layout is kept between launches.',
+      'Drag and drop accounts to build rows and columns. Save the layouts you use and switch between them.',
     shot1a:
       'Cénacle while an account is dragged: the target cell is highlighted and offers to swap the two',
     shot1v:
@@ -92,7 +92,7 @@ export const messages = {
     f2t: 'Know when a Claude account is back',
     f2: 'When Claude shows a limit, the account gets a pill, its return time and an hourglass bar. A notification tells you.',
     f3t: 'A grid you arrange yourself',
-    f3: 'Drag and drop accounts to build rows and columns, swap them, resize them. The layout is kept.',
+    f3: 'Drag and drop accounts to build rows and columns, swap them, resize them. Save several layouts and call one back with a shortcut.',
     f4t: 'Always on the right account',
     f4: '⌘1 to ⌘9 (Ctrl+1 to 9 elsewhere) to switch accounts, Ctrl+Tab to cycle. Notifications carry the account name and color; a click brings the app back on the right one.',
     ill1: 'Cookies · storage',
@@ -251,7 +251,7 @@ export const messages = {
     shotsTabs: 'Aperçus de Cénacle',
     shot1t: 'Organisez en grille',
     shot1d:
-      'Glissez-déposez les comptes pour former des lignes et des colonnes. La disposition est conservée d’un lancement à l’autre.',
+      'Glissez-déposez les comptes pour former des lignes et des colonnes. Enregistrez vos dispositions et passez de l’une à l’autre.',
     shot1a:
       'Cénacle pendant le glisser-déposer d’un compte : la cellule visée est surlignée et propose d’échanger les deux',
     shot1v:
@@ -287,7 +287,7 @@ export const messages = {
     f2t: 'Sachez quand un compte Claude revient',
     f2: 'Quand Claude indique une limite, le compte affiche une pastille, l’heure de retour et une barre sablier. Une notification vous prévient.',
     f3t: 'Une grille à votre main',
-    f3: 'Glissez-déposez les comptes pour former des lignes et des colonnes, échangez-les, redimensionnez-les. La disposition est conservée.',
+    f3: 'Glissez-déposez les comptes pour former des lignes et des colonnes, échangez-les, redimensionnez-les. Enregistrez plusieurs dispositions et rappelez-les d’un raccourci.',
     f4t: 'Toujours sur le bon compte',
     f4: '⌘1 à ⌘9 (Ctrl+1 à 9 ailleurs) pour changer de compte, Ctrl+Tab pour les parcourir. Les notifications portent le nom et la couleur du compte ; un clic ramène l’app sur le bon.',
     ill1: 'Cookies · stockage',

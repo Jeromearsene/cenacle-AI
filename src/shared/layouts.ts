@@ -1,7 +1,7 @@
 // The library of saved grid layouts: named copies of a grid tree the user can call back.
 // Pure functions only (no Electron, no DOM), like grid.ts. Lists are never mutated.
 
-import { type GridNode, parseGrid, pruneTo } from './grid';
+import { type GridNode, parseGrid, pruneTo, sameGrid } from './grid';
 import { isId } from './id';
 import { isAccelerator } from './shortcuts';
 
@@ -132,4 +132,29 @@ export function duplicateLayout(
 
 export function removeLayout(layouts: SavedLayout[], id: string): SavedLayout[] | null {
   return layouts.some((l) => l.id === id) ? layouts.filter((l) => l.id !== id) : null;
+}
+
+/** The first "Layout n" no layout is called; `format` writes it in the user's language. */
+export function freeLayoutName(layouts: SavedLayout[], format: (n: number) => string): string {
+  const names = new Set(layouts.map((l) => l.name));
+  let n = 1;
+  while (names.has(format(n))) n += 1;
+  return format(n);
+}
+
+/**
+ * Which layout the grid on screen is, if any: the one used last when it still matches, else one
+ * that does, else the one used last, `modified`. `grid` is null when no grid is on screen.
+ */
+export function layoutStatus(
+  layouts: SavedLayout[],
+  currentId: string | null,
+  grid: GridNode | null
+): { layout: SavedLayout; modified: boolean } | null {
+  if (!grid) return null;
+  const current = layouts.find((l) => l.id === currentId);
+  const match =
+    current && sameGrid(grid, current.grid) ? current : layouts.find((l) => sameGrid(grid, l.grid));
+  if (match) return { layout: match, modified: false };
+  return current ? { layout: current, modified: true } : null;
 }

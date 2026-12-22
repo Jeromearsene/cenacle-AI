@@ -25,9 +25,13 @@ _Dragging "Claude 1" onto the center of "ChatGPT 1" offers to swap them. Page co
 
 ## Saved layouts
 
-Once the grid suits a task, keep it: **⚙ Settings → Layouts → Save the current grid**. A layout remembers which accounts are in the grid, where they are and how big their cells are. You can keep up to 20, for example one for work and one for comparing answers.
+Once the grid suits a task, keep it: in the sidebar, open the button under **Layout** and choose **Save the grid…**, then give it a name. A layout remembers which accounts are in the grid, where they are and how big their cells are. You can keep up to 20, for example one for work and one for comparing answers.
 
-Each layout has a thumbnail, drawn with the colors of its accounts and their number in the sidebar (their initial after the ninth). **Show** puts the grid back as saved, and switches to Grid mode if needed; the layout on screen is marked **On screen**. The **⋯** menu renames a layout, replaces its content with the current grid, duplicates it or deletes it.
+That button names the layout on screen, and its list shows any other in one click. When you move or resize cells, it says the layout was **modified**: **Update** writes the change into it, and choosing the layout again (**revert**) puts it back as saved. In the icon rail the same list opens from the button above the single / grid one; with the sidebar hidden, use the View menu or the shortcuts.
+
+While saving, Cénacle suggests a shortcut (**⌘⌥1**, **⌘⌥2**… on macOS, **Ctrl+Shift+1**… on Windows and Linux), which you can change or turn down.
+
+**⚙ Settings → Layouts** (or **Manage layouts…** in the list) holds them all; **Save the current grid** there works too. Each layout has a thumbnail, drawn with the colors of its accounts and their number in the sidebar (their initial after the ninth). **Show** puts the grid back as saved, and switches to Grid mode if needed; the layout on screen is marked **On screen**. The **⋯** menu renames a layout, replaces its content with the current grid, duplicates it or deletes it.
 
 - A layout can have its own shortcut: **+ Add a shortcut** under its name, then press the combination (one the application already uses is refused). The saved layouts are also listed in **View → Layouts**. Both show the layout from anywhere in the app; if the window is too small for it, a message says so.
 - Moving or resizing cells afterwards does not change a saved layout: use **Replace with the current grid** to keep the change.

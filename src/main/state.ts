@@ -78,6 +78,7 @@ export function defaultState(): PersistedState {
     providerIcons: {},
     grid: null,
     layouts: [],
+    currentLayout: null,
     bounds: null,
     maximized: false,
     fullscreen: false,
@@ -282,6 +283,9 @@ export function parseState(raw: unknown): PersistedState {
   // state v1 to v6: no "layoutShortcut" field either, the layout shortcut was fixed; and no
   // "switcherShortcut" field, Control+Tab was always the shortcut to the next account
   const shortcuts = parseShortcuts(raw.sidebarShortcut, raw.layoutShortcut, raw.switcherShortcut);
+  // A layout cannot take a shortcut the app uses.
+  const accountIds = new Set(accounts.map((a) => a.id));
+  const layouts = parseLayouts(raw.layouts, accountIds, appShortcuts(shortcuts));
   return {
     version: 6,
     accounts,
@@ -292,8 +296,8 @@ export function parseState(raw: unknown): PersistedState {
     providerIcons: parseProviderIcons(raw.providerIcons, isProviderId),
     grid,
     // state v1 to v6: no "layouts" field, no layout was saved
-    // A layout cannot take a shortcut the app uses.
-    layouts: parseLayouts(raw.layouts, new Set(accounts.map((a) => a.id)), appShortcuts(shortcuts)),
+    layouts,
+    currentLayout: layouts.find((l) => l.id === raw.currentLayout)?.id ?? null,
     bounds: parseBounds(raw.bounds),
     maximized: raw.maximized === true,
     fullscreen: raw.fullscreen === true,

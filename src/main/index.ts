@@ -88,6 +88,7 @@ import {
   type CaptureTarget,
   defaultShortcut,
   formatAccelerator,
+  isAccelerator,
   isCaptureTarget,
   isShortcutTarget,
   MAX_ACCOUNT_SHORTCUTS,
@@ -1535,6 +1536,7 @@ function publicState(): PublicState {
     dividers,
     grid: state.layout === 'grid' ? state.grid : null,
     layouts: state.layouts,
+    currentLayout: state.currentLayout,
     // Follows `displaySidebarW`, not `state.sidebarW`, so the content area (and the grid cells
     // drawn in it) glides in lockstep with the sidebar box instead of jumping ahead of it.
     area:
@@ -1750,9 +1752,26 @@ const newLayoutId = (): string => randomBytes(4).toString('hex');
 /** The grid on screen: the one a layout can be saved from. */
 const shownGrid = (): GridNode | null => (state.layout === 'grid' ? state.grid : null);
 
-function saveLayout(name: unknown): string | null {
+/** Saves the grid on screen. A `shortcut` that cannot be used is left out. */
+function saveLayout(name: unknown, shortcut: unknown): string | null {
   const id = newLayoutId();
-  return setLayouts(addLayout(state.layouts, id, name, shownGrid())) ? id : null;
+  let next = addLayout(state.layouts, id, name, shownGrid());
+  if (!next) return null;
+  if (
+    isAccelerator(shortcut) &&
+    !acceleratorTaken('draft', shortcut, currentShortcuts(), isMac, state.layouts)
+  ) {
+    next = setLayoutShortcut(next, id, shortcut);
+  }
+  state.currentLayout = id;
+  return setLayouts(next) ? id : null;
+}
+
+/** Writes the grid on screen over a layout. */
+function updateLayout(id: string): void {
+  const next = replaceLayoutGrid(state.layouts, id, shownGrid());
+  if (next) state.currentLayout = id;
+  setLayouts(next);
 }
 
 /** Shows the grid as a layout saved it, unless a cell would get too small. */
@@ -1762,6 +1781,7 @@ function showLayout(id: string): boolean {
   if (!layoutAllowed(shownGrid(), saved.grid, gridArea(win))) return false;
   state.layout = 'grid';
   state.grid = saved.grid;
+  state.currentLayout = id;
   const cells = leaves(saved.grid);
   if (!cells.includes(state.activeId)) state.activeId = cells[0] ?? state.activeId;
   refresh({ animate: true });
@@ -1847,7 +1867,7 @@ const currentShortcuts = (): Record<ShortcutTarget, string> => ({
   switcher: state.switcherShortcut,
 });
 
-function setShortcut(target: CaptureTarget, accelerator: string): void {
+function setShortcut(target: Exclude<CaptureTarget, 'draft'>, accelerator: string): void {
   const layoutId = targetLayoutId(target);
   if (layoutId !== null) {
     setLayouts(setLayoutShortcut(state.layouts, layoutId, accelerator));
@@ -1924,8 +1944,9 @@ function captureShortcut(input: KeyInput): void {
     });
   } else {
     capturingShortcut = null;
-    setShortcut(target, accelerator);
-    sendShortcutCapture({ target, status: 'saved' });
+    // a draft has no layout yet: the combination is only handed back
+    if (target !== 'draft') setShortcut(target, accelerator);
+    sendShortcutCapture({ target, status: 'saved', accelerator });
   }
 }
 
@@ -2831,13 +2852,13 @@ handle('grid:resize', (path, index, size) => {
 handle('grid:equalize', (path) => {
   if (path === undefined || isPath(path)) equalizeGrid(path);
 });
-handle('layouts:save', (name) => saveLayout(name));
+handle('layouts:save', (name, shortcut) => saveLayout(name, shortcut));
 handle('layouts:show', (id) => isId(id) && showLayout(id));
 handle('layouts:rename', (id, name) => {
   if (isId(id)) setLayouts(renameLayout(state.layouts, id, name));
 });
 handle('layouts:update', (id) => {
-  if (isId(id)) setLayouts(replaceLayoutGrid(state.layouts, id, shownGrid()));
+  if (isId(id)) updateLayout(id);
 });
 handle('layouts:duplicate', (id, name) => {
   if (isId(id)) setLayouts(duplicateLayout(state.layouts, id, newLayoutId(), name));

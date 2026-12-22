@@ -1,9 +1,10 @@
-import type { ElectronApplication } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { parseState } from '../src/main/state';
-import { type GridNode, leaf, leaves, sameGrid } from '../src/shared/grid';
+import { type GridNode, gridFromIds, leaf, leaves, sameGrid } from '../src/shared/grid';
 import {
   addLayout,
   duplicateLayout,
+  layoutStatus,
   MAX_LAYOUT_NAME,
   MAX_LAYOUTS,
   parseLayouts,
@@ -382,5 +383,144 @@ test.describe('the Layouts page of the settings', () => {
     await again.getByRole('button', { name: 'Remove the shortcut of Work' }).click();
     await expect(again.getByTestId('layout-shortcut')).toBeHidden();
     await expect.poll(() => layoutMenu(app)).toEqual([['Work', null]]);
+  });
+});
+
+test.describe('the layout switcher of the sidebar', () => {
+  const setup = async (launch: Launch) => {
+    const { app, sidebar } = await launch();
+    await addAccount(sidebar, 'ChatGPT');
+    await sidebar.getByRole('radio', { name: 'Grid' }).click();
+    return { app, sidebar };
+  };
+  const menu = (sidebar: Page) => sidebar.getByTestId('layout-menu');
+  /** Saves the grid on screen from the sidebar, under `name`. */
+  const saveAs = async (sidebar: Page, name: string) => {
+    await sidebar.locator('.layout-switcher').click();
+    await menu(sidebar).getByRole('button', { name: '+ Save the grid…' }).click();
+    const dialog = sidebar.getByRole('dialog', { name: 'Save the layout' });
+    await dialog.getByRole('textbox', { name: 'Layout name' }).fill(name);
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  };
+
+  test('is not there while there is nothing to offer', async ({ launch }) => {
+    const { sidebar } = await launch();
+    await expect(sidebar.locator('.layout-switcher')).toBeHidden();
+  });
+
+  test('saves the grid with a suggested shortcut, which can be turned down', async ({
+    launch,
+    userDataDir,
+  }) => {
+    const { app, sidebar } = await setup(launch);
+    await sidebar.locator('.layout-switcher').click();
+    await menu(sidebar).getByRole('button', { name: '+ Save the grid…' }).click();
+    const dialog = sidebar.getByRole('dialog', { name: 'Save the layout' });
+    await expect(dialog.getByRole('textbox', { name: 'Layout name' })).toHaveValue('Layout 1');
+    const shortcut = dialog.getByTestId('draft-shortcut');
+    await expect(shortcut).toHaveText(process.platform === 'darwin' ? '⌘⌥1' : 'Ctrl+Shift+1');
+
+    // another combination, then none
+    await dialog.getByRole('button', { name: 'Change' }).click();
+    await expect(dialog.getByRole('button', { name: /Press the new shortcut/ })).toBeVisible();
+    await press(app, 'Digit8', true);
+    await expect(shortcut).toHaveText(/8$/);
+    await dialog.getByRole('button', { name: 'None' }).click();
+    await expect(shortcut).toBeHidden();
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await expect(sidebar.locator('.layout-switcher')).toHaveAccessibleName(
+      'Saved layout: Layout 1'
+    );
+    await expect(() => {
+      expect(readState(userDataDir).layouts).toHaveLength(1);
+      expect(readState(userDataDir).layouts[0]).not.toHaveProperty('shortcut');
+    }).toPass();
+
+    // Esc leaves the dialog without saving
+    await sidebar.locator('.layout-switcher').click();
+    await menu(sidebar).getByRole('button', { name: '+ Save the grid…' }).click();
+    await expect(dialog.getByRole('textbox', { name: 'Layout name' })).toBeFocused();
+    await expect(shortcut).toHaveText(process.platform === 'darwin' ? '⌘⌥1' : 'Ctrl+Shift+1');
+    await sidebar.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(sidebar.locator('.layout-switcher')).toBeFocused();
+    expect((await publicState(sidebar)).layouts).toHaveLength(1);
+  });
+
+  test('says when the layout was changed, and writes it back or goes back to it', async ({
+    launch,
+  }) => {
+    const { sidebar } = await setup(launch);
+    await saveAs(sidebar, 'Work');
+    const button = sidebar.locator('.layout-switcher');
+    await expect(button).toHaveAccessibleName('Saved layout: Work');
+
+    const takeOneOut = () =>
+      sidebar.evaluate(async () => {
+        const api = (window as unknown as { multi: MultiApi }).multi;
+        await api.removeFromGrid((await api.getState()).activeId);
+      });
+    await takeOneOut();
+    await expect(button).toHaveAccessibleName('Saved layout: Work · modified');
+
+    // back to it, as saved
+    await button.click();
+    await menu(sidebar)
+      .getByRole('button', { name: /^Work.*revert$/ })
+      .click();
+    await expect(menu(sidebar)).toBeHidden();
+    await expect(button).toHaveAccessibleName('Saved layout: Work');
+    expect((await publicState(sidebar)).rects).toHaveLength(2);
+
+    // or keep the change
+    await takeOneOut();
+    await button.click();
+    await menu(sidebar).getByRole('button', { name: '↻ Update “Work”' }).click();
+    await expect(button).toHaveAccessibleName('Saved layout: Work');
+    expect(leaves((await publicState(sidebar)).layouts[0]?.grid ?? null)).toHaveLength(1);
+  });
+
+  test('leads to the Layouts page of the settings, from the rail too', async ({ launch }) => {
+    const { sidebar } = await setup(launch);
+    await saveAs(sidebar, 'Work');
+    await sidebar.getByRole('radio', { name: 'Single' }).click();
+    const button = sidebar.locator('.layout-switcher');
+    await expect(button).toHaveAccessibleName('Layouts');
+
+    await sidebar.getByRole('button', { name: 'Collapse the sidebar to icons' }).click();
+    await button.click();
+    await menu(sidebar).getByRole('button', { name: 'Work' }).click();
+    await expect.poll(async () => (await publicState(sidebar)).layout).toBe('grid');
+
+    await button.click();
+    await menu(sidebar).getByRole('button', { name: 'Manage layouts…' }).click();
+    await expect(sidebar.getByRole('tab', { name: 'Layouts' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+  });
+});
+
+test.describe('which layout the grid on screen is', () => {
+  const two = gridFromIds(['a', 'b']) as GridNode;
+  const layouts = [
+    { id: 'one', name: 'One', grid: leaf('a') },
+    { id: 'two', name: 'Two', grid: two },
+  ];
+
+  test('the one used last, another that matches, or that one modified', () => {
+    expect(layoutStatus(layouts, 'two', two)).toEqual({ layout: layouts[1], modified: false });
+    expect(layoutStatus(layouts, 'two', leaf('a'))).toEqual({
+      layout: layouts[0],
+      modified: false,
+    });
+    expect(layoutStatus(layouts, 'two', leaf('b'))).toEqual({
+      layout: layouts[1],
+      modified: true,
+    });
+    expect(layoutStatus(layouts, null, leaf('b'))).toBeNull();
+    expect(layoutStatus(layouts, 'two', null)).toBeNull();
   });
 });

@@ -82,6 +82,8 @@ export interface PersistedState {
   grid: GridNode | null;
   /** The library of saved grid layouts, in the order the user sees it. */
   layouts: SavedLayout[];
+  /** The layout saved or shown last: the one a changed grid can be written back to. */
+  currentLayout: string | null;
   bounds: Bounds | null;
   maximized: boolean;
   fullscreen: boolean;
@@ -166,6 +168,8 @@ export interface PublicState {
   area: Area;
   /** The saved grid layouts (see shared/layouts.ts). */
   layouts: SavedLayout[];
+  /** The layout saved or shown last (see `layoutStatus`). */
+  currentLayout: string | null;
   /** Width the sidebar takes right now (px): 0 when hidden, the rail's width in `icons` mode. */
   sidebarW: number;
   sidebarMode: SidebarMode;
@@ -206,7 +210,7 @@ export interface PublicState {
 
 /** The outcome of a shortcut capture (see `MultiApi.captureShortcut`), for the shortcut `target`. */
 export type ShortcutCapture = { target: CaptureTarget } & (
-  | { status: 'saved' }
+  | { status: 'saved'; accelerator: string }
   | { status: 'cancelled' }
   /** Not a usable shortcut (for example a letter alone): keep capturing. */
   | { status: 'invalid' }
@@ -283,7 +287,7 @@ export interface MultiApi {
   /** Sets the share of child `index` of the split found at `path`. */
   resizeGrid(path: number[], index: number, size: number): Promise<void>;
   /** Saves the grid on screen under `name`; its id, or null when nothing was saved. */
-  saveLayout(name: string): Promise<string | null>;
+  saveLayout(name: string, shortcut?: string): Promise<string | null>;
   /** Shows the grid with a saved layout; false when the window is too small for it. */
   showLayout(id: string): Promise<boolean>;
   renameLayout(id: string, name: string): Promise<void>;

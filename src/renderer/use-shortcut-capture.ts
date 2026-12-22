@@ -8,11 +8,13 @@ import { api } from './use-multi';
  * (see `captureShortcut`), so that pressing a combination the menu already uses cannot also run its
  * action. Only one capture waits at a time.
  */
-export function useShortcutCapture(target: CaptureTarget) {
+export function useShortcutCapture(target: CaptureTarget, onSaved?: (accelerator: string) => void) {
   const t = useT();
   const [recording, setRecording] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const saved = useRef(onSaved);
+  saved.current = onSaved;
 
   // The listener is always there; it only reacts to the answers about its own shortcut.
   useEffect(() => {
@@ -23,6 +25,7 @@ export function useShortcutCapture(target: CaptureTarget) {
       } else if (result.status === 'taken') {
         setProblem(t('settings.shortcutTaken', { shortcut: result.shortcut }));
       } else {
+        if (result.status === 'saved') saved.current?.(result.accelerator);
         // saved or cancelled (by Esc, or because another one took over)
         setProblem(null);
         setRecording(false);

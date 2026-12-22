@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { leaves, sameGrid } from '../../../shared/grid';
-import { MAX_LAYOUT_NAME, MAX_LAYOUTS, type SavedLayout } from '../../../shared/layouts';
+import {
+  freeLayoutName,
+  MAX_LAYOUT_NAME,
+  MAX_LAYOUTS,
+  type SavedLayout,
+} from '../../../shared/layouts';
 import { displayOrder } from '../../../shared/provider-view';
 import { formatAccelerator, layoutTarget } from '../../../shared/shortcuts';
 import type { Account, PublicState } from '../../../shared/types';
@@ -214,10 +219,8 @@ export function LayoutsPage({ state, onShown }: { state: PublicState; onShown: (
   const full = state.layouts.length >= MAX_LAYOUTS;
 
   const save = async () => {
-    let n = 1;
-    const names = new Set(state.layouts.map((l) => l.name));
-    while (names.has(t('layouts.defaultName', { n: String(n) }))) n += 1;
-    const id = await api.saveLayout(t('layouts.defaultName', { n: String(n) }));
+    const name = freeLayoutName(state.layouts, (n) => t('layouts.defaultName', { n: String(n) }));
+    const id = await api.saveLayout(name);
     if (id) setRenaming(id);
   };
   const show = async (id: string) => {

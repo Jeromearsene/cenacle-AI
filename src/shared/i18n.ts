@@ -108,9 +108,14 @@ const en = {
   'resume.failedBody':
     'The quota has reset but the conversation could not be resumed ({reason}). Nothing more will be sent for it.',
   'resume.badge': 'Resume',
-  'resume.badgeTitle': 'This conversation will be resumed when the usage window ends',
+  'resume.badgeTitle':
+    'When the usage window ends, the conversation that was cut off is resumed, not the one that is open now',
   'resume.badgeOpen': 'Resume planned: turn off',
-  'resume.turnOn': 'Resume this conversation when the quota comes back',
+  'resume.turnOn': 'Resume the conversation that was cut off when the quota comes back',
+  'resume.proposedBadge': 'Resume offered',
+  'resume.proposedMark': 'A resume is offered: answer in the strip under the header',
+  'resume.mark': 'Resume planned in the conversation that was cut off',
+  'resume.menuText': 'In the conversation that was cut off',
   'resume.stripTitle': 'Cut off by the usage limit',
   'resume.stripText': 'Resume this conversation when the quota comes back?',
   'resume.stripScheduled': 'Your scheduled message is waiting and would go out first.',
@@ -594,9 +599,14 @@ const fr: Record<MessageKey, string> = {
   'resume.failedBody':
     'Le quota est revenu mais la discussion n’a pas pu reprendre ({reason}). Rien d’autre ne sera envoyé pour elle.',
   'resume.badge': 'Reprise',
-  'resume.badgeTitle': 'Cette discussion reprendra à la fin de la fenêtre d’utilisation',
+  'resume.badgeTitle':
+    'À la fin de la fenêtre d’utilisation, la discussion interrompue reprend, pas celle qui est ouverte maintenant',
   'resume.badgeOpen': 'Reprise prévue : désactiver',
-  'resume.turnOn': 'Reprendre cette discussion quand le quota reviendra',
+  'resume.turnOn': 'Reprendre la discussion interrompue quand le quota reviendra',
+  'resume.proposedBadge': 'Reprise proposée',
+  'resume.proposedMark': 'Une reprise est proposée : réponds dans la bande sous l’en-tête',
+  'resume.mark': 'Reprise prévue dans la discussion interrompue',
+  'resume.menuText': 'Dans la discussion interrompue',
   'resume.stripTitle': 'Interrompu par la limite d’utilisation',
   'resume.stripText': 'Reprendre cette discussion quand le quota reviendra ?',
   'resume.stripScheduled': 'Ton message programmé attend et partirait en premier.',

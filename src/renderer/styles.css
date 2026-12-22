@@ -19,6 +19,10 @@
   --palette-light-quota-full: #b5473a;
   --palette-light-quota-ok: #3f7d3a;
   --palette-light-quota-est: #5f5c52;
+  /* A resume that waits for an answer: the strip under the header, its mark, the dot in the
+     sidebar. Blue, apart from the accent (and from the usage tones), so it never reads as an error. */
+  --palette-light-proposal: #3b7fd0;
+  --palette-light-proposal-ink: #1d4e89;
   /* What a cell's header sits on when focused (the tint is mixed into it), the header of the
      other cells, and its text (4.5:1 on that header). */
   --palette-light-cell: #fdfcf9;
@@ -39,6 +43,8 @@
   --palette-dark-quota-full: #ee9686;
   --palette-dark-quota-ok: #8fc48a;
   --palette-dark-quota-est: #b4b0a4;
+  --palette-dark-proposal: #6aa6e8;
+  --palette-dark-proposal-ink: #9cc3f2;
   --palette-dark-cell: #262523;
   --palette-dark-head-idle-ink: #8a867b;
   --palette-dark-head-tint: 12%;
@@ -62,6 +68,8 @@
   --color-quota-full: var(--palette-light-quota-full);
   --color-quota-ok: var(--palette-light-quota-ok);
   --color-quota-est: var(--palette-light-quota-est);
+  --color-proposal: var(--palette-light-proposal);
+  --color-proposal-ink: var(--palette-light-proposal-ink);
   --color-cell: var(--palette-light-cell);
   --color-head-idle: var(--palette-light-panel);
   --color-head-idle-ink: var(--palette-light-head-idle-ink);
@@ -85,6 +93,8 @@
     --color-quota-full: var(--palette-dark-quota-full);
     --color-quota-ok: var(--palette-dark-quota-ok);
     --color-quota-est: var(--palette-dark-quota-est);
+    --color-proposal: var(--palette-dark-proposal);
+    --color-proposal-ink: var(--palette-dark-proposal-ink);
     --color-cell: var(--palette-dark-cell);
     --color-head-idle: var(--palette-dark-bg);
     --color-head-idle-ink: var(--palette-dark-head-idle-ink);
@@ -111,6 +121,8 @@
   --color-quota-full: var(--palette-dark-quota-full);
   --color-quota-ok: var(--palette-dark-quota-ok);
   --color-quota-est: var(--palette-dark-quota-est);
+  --color-proposal: var(--palette-dark-proposal);
+  --color-proposal-ink: var(--palette-dark-proposal-ink);
   --color-cell: var(--palette-dark-cell);
   --color-head-idle: var(--palette-dark-bg);
   --color-head-idle-ink: var(--palette-dark-head-idle-ink);
@@ -131,6 +143,8 @@
   --color-quota-full: var(--palette-light-quota-full);
   --color-quota-ok: var(--palette-light-quota-ok);
   --color-quota-est: var(--palette-light-quota-est);
+  --color-proposal: var(--palette-light-proposal);
+  --color-proposal-ink: var(--palette-light-proposal-ink);
   --color-cell: var(--palette-light-cell);
   --color-head-idle: var(--palette-light-panel);
   --color-head-idle-ink: var(--palette-light-head-idle-ink);

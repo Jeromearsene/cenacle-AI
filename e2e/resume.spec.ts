@@ -261,6 +261,56 @@ test.describe('the resume of a conversation', () => {
     await expect(header(sidebar).getByTestId('resume-badge')).toBeVisible();
     await expect(header(sidebar).getByTestId('scheduled-badge')).toHaveCount(0);
   });
+
+  test('the sidebar holds one mark, the next to go out: the offered resume, then the planned one', async ({
+    launch,
+    service,
+  }) => {
+    const { app, sidebar } = await launch();
+    const [page] = await waitForServices(app, service.url, 1);
+    await evalIn(app, page as number, `history.pushState({}, '', '/chat/abc')`);
+    await interrupt(app, page as number);
+    const row = sidebar.locator('[data-account-id]').first();
+
+    // Offered: a dashed mark in the header, a dot on the icon in the sidebar.
+    await expect(header(sidebar).getByTestId('resume-proposed')).toBeVisible();
+    await expect(row.getByTestId('resume-proposed-mark')).toBeVisible();
+    await sidebar.getByTestId('resume-strip').getByRole('button', { name: 'Resume' }).click();
+    await expect(header(sidebar).getByTestId('resume-proposed')).toHaveCount(0);
+
+    // Planned: the mark of the resume says where it goes, and the greeting mark gives way to it.
+    await expect(row.getByTestId('resume-mark')).toHaveAccessibleName(
+      /conversation that was cut off/
+    );
+    await expect(row.getByTestId('resume-proposed-mark')).toHaveCount(0);
+    await expect(row.getByTestId('relaunch-mark')).toHaveCount(0);
+  });
+
+  test('with a scheduled message the header holds one mark, and the resume is a switch in its menu', async ({
+    launch,
+    service,
+  }) => {
+    const { app, sidebar } = await launch();
+    const [page] = await waitForServices(app, service.url, 1);
+    await evalIn(app, page as number, `history.pushState({}, '', '/chat/abc')`);
+    await interrupt(app, page as number);
+    await sidebar.getByTestId('resume-strip').getByRole('button', { name: 'Resume' }).click();
+    await header(sidebar).getByRole('button', { name: 'Schedule a message' }).click();
+    const dialog = sidebar.getByRole('dialog');
+    await dialog.getByRole('textbox').fill('My message');
+    await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
+
+    await expect(header(sidebar).getByTestId('scheduled-badge')).toBeVisible();
+    await expect(header(sidebar).getByTestId('resume-badge')).toHaveCount(0);
+    await header(sidebar).getByTestId('scheduled-badge').click();
+    const toggle = sidebar.getByTestId('scheduled-menu-resume');
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(toggle).toContainText('In the conversation that was cut off');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  });
 });
 
 test.describe('the settings of the resume', () => {

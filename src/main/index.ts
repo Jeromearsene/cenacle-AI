@@ -2298,6 +2298,24 @@ function reloadAccount(id: string): void {
   if (view && !view.webContents.isDestroyed()) view.webContents.reload();
 }
 
+// state.json could not be read whole: says where the original is, before the user wonders where
+// their accounts went.
+async function tellStateKept(backup: string): Promise<void> {
+  const options = {
+    type: 'warning' as const,
+    buttons: [t('stateUnreadable.ok'), t('stateUnreadable.show')],
+    defaultId: 0,
+    cancelId: 0,
+    message: t('stateUnreadable.title'),
+    detail: t('stateUnreadable.detail', { file: backup }),
+  };
+  const { response } =
+    win && !win.isDestroyed()
+      ? await dialog.showMessageBox(win, options)
+      : await dialog.showMessageBox(options);
+  if (response === 1) shell.showItemInFolder(backup);
+}
+
 // View → Development → Test notifications (see notification-test.ts): raises a system
 // notification and a web notification from the active account's page, then tells what happened to
 // each.
@@ -3284,7 +3302,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(() => {
-    state = readState(stateFile());
+    const { state: saved, backup } = readState(stateFile());
+    state = saved;
     try {
       journal.restore(fs.readFileSync(journalFile(), 'utf8'));
     } catch {
@@ -3295,6 +3314,7 @@ if (!app.requestSingleInstanceLock()) {
       platform: process.platform,
       wakeSupported: WAKE_SUPPORTED,
     });
+    if (backup) journal.record('state-unreadable', undefined, { copy: path.basename(backup) });
     quota.restore(state.usage);
     launching = false;
     noteAccounts('launch');
@@ -3318,6 +3338,8 @@ if (!app.requestSingleInstanceLock()) {
     if (dockIcon) app.dock?.setIcon(nativeImage.createFromPath(resource(dockIcon)));
     buildMenu();
     createWindow();
+    // Once the window is on screen: opened before, the dialog ends up hidden behind it.
+    if (backup) win?.once('show', () => void tellStateKept(backup));
     void discoverProviderIcons();
     checkForUpdates();
   });

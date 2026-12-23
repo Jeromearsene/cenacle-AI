@@ -333,11 +333,40 @@ export function parseState(raw: unknown): PersistedState {
   };
 }
 
-export function readState(file: string): PersistedState {
+export interface ReadState {
+  state: PersistedState;
+  /** Where the original was kept when state.json could not be read whole, else null. */
+  backup: string | null;
+}
+
+/** Whether `state` kept every account of the file: the next save would erase a missing one. */
+const keepsEveryAccount = (raw: unknown): boolean =>
+  isRecord(raw) && Array.isArray(raw.accounts) && raw.accounts.every((a) => parseAccount(a));
+
+/** Copies the file next to itself, or moves it if it cannot be copied; null if neither works. */
+function setAside(file: string, now: Date): string | null {
+  const stamp = now.toISOString().replace(/[:.]/g, '-');
+  const backup = path.join(path.dirname(file), `state.unreadable-${stamp}.json`);
+  for (const keep of [fs.copyFileSync, fs.renameSync]) {
+    try {
+      keep(file, backup);
+      return backup;
+    } catch (err) {
+      console.error('Could not keep a copy of the state:', err);
+    }
+  }
+  return null;
+}
+
+export function readState(file: string, now = new Date()): ReadState {
   try {
-    return parseState(JSON.parse(fs.readFileSync(file, 'utf8')));
-  } catch {
-    return defaultState();
+    const raw: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const state = parseState(raw);
+    return { state, backup: keepsEveryAccount(raw) ? null : setAside(file, now) };
+  } catch (err) {
+    // No file: a first launch, there is nothing to lose.
+    const missing = (err as NodeJS.ErrnoException).code === 'ENOENT';
+    return { state: defaultState(), backup: missing ? null : setAside(file, now) };
   }
 }
 

@@ -153,6 +153,8 @@ export function AccountItem({
             color={account.color}
             hollow={outsideGrid}
           />
+          {/* The icon says which service it is; screen readers get its name. */}
+          <span class="provider-name sr-only">{providerLabel}</span>
 
           {/* biome-ignore lint/a11y/noStaticElementInteractions: mouse shortcut; the keyboard equivalent is the "Rename" button */}
           <span
@@ -204,14 +206,12 @@ export function AccountItem({
             <kbd class="shortcut flex-none rounded-full border border-line bg-bg px-2 font-sans text-[11px] font-medium text-muted">
               {shortcut}
             </kbd>
-          ) : quota ? (
-            <span class="flex-none group-focus-within:hidden group-hover:hidden">
-              <QuotaPill info={quota} now={now} t={t} locale={locale} />
-            </span>
           ) : (
-            <span class="tag flex-none text-[11px] text-muted group-focus-within:hidden group-hover:hidden">
-              {providerLabel}
-            </span>
+            quota && (
+              <span class="flex-none group-focus-within:hidden group-hover:hidden">
+                <QuotaPill info={quota} now={now} t={t} locale={locale} />
+              </span>
+            )
           )}
           <span
             class={`actions gap-0.5 ${shortcut ? 'hidden' : 'hidden group-focus-within:flex group-hover:flex'}`}

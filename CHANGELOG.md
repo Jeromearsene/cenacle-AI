@@ -1,5 +1,46 @@
 # cenacle-ai
 
+## 1.0.0
+
+### Major Changes
+
+- [#269](https://github.com/Jeromearsene/cenacle-AI/pull/269) [`f02db4e`](https://github.com/Jeromearsene/cenacle-AI/commit/f02db4e24dc7d8edb77072d38bb279c2a477d81c) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - First stable release of Cénacle: several AI accounts side by side in one window, each in its own isolated session. Nothing breaks when you upgrade: your accounts, sessions and settings are kept.
+
+### Minor Changes
+
+- [#266](https://github.com/Jeromearsene/cenacle-AI/pull/266) [`10a651b`](https://github.com/Jeromearsene/cenacle-AI/commit/10a651ba3687253f1debdf139657afa014fd2be8) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - See which accounts are in the grid from the sidebar: each one carries a small drawing of the grid with its cell filled in its color. In the icon rail they have a bar in their color, and the others stay dimmed.
+
+- [#261](https://github.com/Jeromearsene/cenacle-AI/pull/261) [`1cff183`](https://github.com/Jeromearsene/cenacle-AI/commit/1cff18328b59f1012a20099da9e55697c74badc2) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Give a saved layout its own shortcut, and reach the layouts from View → Layouts.
+
+- [#261](https://github.com/Jeromearsene/cenacle-AI/pull/261) [`cbc9b80`](https://github.com/Jeromearsene/cenacle-AI/commit/cbc9b8036dfbc923c6ed1ad95115c25e49451703) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - See which saved layout is on screen and switch to another from the sidebar, save the grid there with a name and a shortcut, and update a layout you changed.
+
+- [#264](https://github.com/Jeromearsene/cenacle-AI/pull/264) [`f830a38`](https://github.com/Jeromearsene/cenacle-AI/commit/f830a389a301c7f4376b96b80b28d2eb456a65dd) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Settings → Notifications: choose which notifications are shown, for every account and for each account. The test button moved there from Diagnostics.
+
+- [#261](https://github.com/Jeromearsene/cenacle-AI/pull/261) [`21a012c`](https://github.com/Jeromearsene/cenacle-AI/commit/21a012c648ee34ef10d9ed980821eaca7a0a467e) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Save the grid as named layouts and show them again from Settings → Layouts, with a thumbnail of each. In French, the single / grid choice is now called "Mise en page".
+
+- [#257](https://github.com/Jeromearsene/cenacle-AI/pull/257) [`7a258e8`](https://github.com/Jeromearsene/cenacle-AI/commit/7a258e847cbb07623fe73d2bcc73ddb9d4100c7f) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Fewer controls per session: the header holds one "once" mark (the scheduled message, else the resume, which becomes a switch in the message's menu when both exist) and the greeting as a ringed icon; the sidebar holds a single mark, the next to go out. The proposal of a resume is blue, and the tooltip of a resume says it targets the conversation that was cut off.
+
+- [#262](https://github.com/Jeromearsene/cenacle-AI/pull/262) [`7b10a92`](https://github.com/Jeromearsene/cenacle-AI/commit/7b10a929467ae50a09e7ac13e946a07613065c50) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Settings now opens as a full window page instead of a dialog: the categories have grown too long to fit a centered box without the bottom of each page being cut off by a scrollbar. The back arrow and Escape close it; there is no backdrop to click outside of anymore.
+
+### Patch Changes
+
+- [#254](https://github.com/Jeromearsene/cenacle-AI/pull/254) [`937c9b5`](https://github.com/Jeromearsene/cenacle-AI/commit/937c9b53bd9bdb9681376009da45cd63778a8adb) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Fixed: an account could keep showing "usage limit reached, back at …" for hours after it had
+  actually started answering again, several messages running. The first message after "reached"
+  is still excused, as the reply already in flight when the banner appeared; a further one now
+  corrects the state instead of leaving it standing until its (possibly mistaken) reset time.
+
+- [#268](https://github.com/Jeromearsene/cenacle-AI/pull/268) [`3c4b717`](https://github.com/Jeromearsene/cenacle-AI/commit/3c4b717bca3106e90bea4a411cda2e1c97c3452d) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - If the settings file cannot be read whole, Cénacle now keeps a copy of it before writing a new one and says so at launch, instead of silently starting over and erasing the list of accounts.
+
+- [#265](https://github.com/Jeromearsene/cenacle-AI/pull/265) [`3860b81`](https://github.com/Jeromearsene/cenacle-AI/commit/3860b81cb066b4fccc54eca7c33dc5dd5ae76ced) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - In the collapsed (icon-only) sidebar, the active account is now tinted with its own color, so it can be told apart from the others.
+
+- [#260](https://github.com/Jeromearsene/cenacle-AI/pull/260) [`6960874`](https://github.com/Jeromearsene/cenacle-AI/commit/696087448c67d99e6e45e23cdab2b5e98f209880) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - A thin sliver of a service page could keep showing through the Settings dialog, the search panel or a drag, right at the gutter between two cells, most noticeable in dark mode. Hiding the pages now also asks the window to repaint, so nothing is left over from before they were hidden.
+
+- [#255](https://github.com/Jeromearsene/cenacle-AI/pull/255) [`30d3b76`](https://github.com/Jeromearsene/cenacle-AI/commit/30d3b769d1a2343120bb23871c013144cef48161) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The resume is now a switch like the greeting: turned off, or refused in the strip, it stays in the header as a button to turn it on again until the quota comes back, instead of disappearing.
+
+- [#263](https://github.com/Jeromearsene/cenacle-AI/pull/263) [`d77f67c`](https://github.com/Jeromearsene/cenacle-AI/commit/d77f67ccc5fcb0bfbe5b1f24076680d93c46b501) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The sidebar no longer writes the service's name at the end of each account: the icon already says it, and the account's name gets the room.
+
+- [#250](https://github.com/Jeromearsene/cenacle-AI/pull/250) [`a056e68`](https://github.com/Jeromearsene/cenacle-AI/commit/a056e6837889754ccfb582b8ad02bcef23b8f51d) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The "Wake the Mac" setting and its mention in the usage-window tips no longer say "(experimental)": it has been confirmed working on a real Mac.
+
 ## 0.23.0
 
 ### Minor Changes

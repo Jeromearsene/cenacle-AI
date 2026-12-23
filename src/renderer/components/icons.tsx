@@ -167,6 +167,13 @@ export const CloseIcon = ({ size }: { size?: number }) => (
   </ActionIcon>
 );
 
+/** An arrow pointing left: leave this full-window page for the one behind it. */
+export const BackIcon = ({ size }: { size?: number }) => (
+  <ActionIcon size={size}>
+    <path d="M10.5 3.5L5 8l5.5 4.5" />
+  </ActionIcon>
+);
+
 /** A pencil: rename or edit. */
 export const EditIcon = ({ size }: { size?: number }) => (
   <ActionIcon size={size}>

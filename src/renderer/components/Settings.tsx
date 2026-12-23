@@ -4,11 +4,11 @@ import type { MessageKey } from '../../shared/i18n';
 import type { ShortcutTarget } from '../../shared/shortcuts';
 import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
+import { api } from '../use-multi';
 import { hideServiceViews } from '../views-hidden';
-import { Backdrop } from './Backdrop';
 import { IconButton } from './IconButton';
 import {
-  CloseIcon,
+  BackIcon,
   EqualizeIcon,
   KeyboardIcon,
   PersonIcon,
@@ -167,66 +167,70 @@ export function Settings({
     if (next) navigate(next.id);
   };
 
-  // Full-window backdrop: a big, centered dialog (⌘, is a "stop and configure the app" moment, not
-  // a quick tweak), closer to VS Code's or Discord's preferences than to an anchored popover.
+  const isMac = api.platform === 'darwin';
+  // The header stands where the title bar is: on macOS it takes the height of the bar the window
+  // buttons are centered in (see trafficLightY in main/index.ts).
+  const headerSize = !isMac ? 'py-3.5' : state.sidebarMode === 'full' ? 'h-10' : 'h-8';
+
+  // A full-window page, not a dialog floating over the app: ⌘, is a "stop and configure the app"
+  // moment, and the settings have grown too long to fit a centered box without scrolling past the
+  // fold on every page. No veil is drawn and no cell outline is needed (see Backdrop) because this
+  // covers the window edge to edge; there is no "outside" left to click to dismiss it, only the
+  // back arrow and Escape.
   return (
-    <Backdrop
-      rects={state.rects}
-      testId="settings-backdrop"
-      class="flex items-center justify-center p-6 max-[640px]:p-2"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <div
+      ref={dialog}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-heading"
+      class="fixed inset-0 z-50 flex flex-col bg-bg"
     >
       <div
-        ref={dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-heading"
-        class="flex h-[min(720px,85vh)] w-full max-w-[920px] flex-col overflow-hidden rounded-xl border border-line bg-bg shadow-2xl"
+        class={`flex flex-none items-center gap-3 border-b border-line px-5 [-webkit-app-region:drag] ${headerSize}`}
       >
-        <div class="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <h2 id="settings-heading" class="m-0 text-[15px] font-semibold text-ink">
-            {t('settings.title')}
-          </h2>
-          <IconButton label={t('settings.close')} glyph={<CloseIcon />} onClick={onClose} />
+        {isMac && !state.fullscreen && <span class="w-[50px] flex-none" aria-hidden="true" />}
+        <IconButton label={t('settings.close')} glyph={<BackIcon />} onClick={onClose} />
+        <h2 id="settings-heading" class="m-0 text-[15px] font-semibold text-ink">
+          {t('settings.title')}
+        </h2>
+      </div>
+      <div class="flex min-h-0 flex-1">
+        <div
+          role="tablist"
+          aria-orientation="vertical"
+          aria-label={t('settings.categories')}
+          onKeyDown={onTabKey}
+          class="flex w-56 flex-none flex-col gap-0.5 border-r border-line bg-panel p-2.5 max-[640px]:w-14"
+        >
+          {PAGES.map(({ id, label, icon: Glyph }) => (
+            <button
+              key={id}
+              id={`settings-tab-${id}`}
+              type="button"
+              role="tab"
+              aria-selected={page === id}
+              aria-controls="settings-page-panel"
+              tabIndex={page === id ? 0 : -1}
+              title={t(label)}
+              class="flex h-9 cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left text-muted aria-selected:bg-bg aria-selected:font-semibold aria-selected:text-ink aria-selected:shadow-sm hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+              onClick={() => navigate(id)}
+            >
+              <span aria-hidden="true" class="grid w-[17px] flex-none place-items-center">
+                <Glyph />
+              </span>
+              <span class="truncate max-[640px]:sr-only">{t(label)}</span>
+            </button>
+          ))}
         </div>
-        <div class="flex min-h-0 flex-1">
-          <div
-            role="tablist"
-            aria-orientation="vertical"
-            aria-label={t('settings.categories')}
-            onKeyDown={onTabKey}
-            class="flex w-48 flex-none flex-col gap-0.5 border-r border-line bg-panel p-2.5 max-[640px]:w-14"
-          >
-            {PAGES.map(({ id, label, icon: Glyph }) => (
-              <button
-                key={id}
-                id={`settings-tab-${id}`}
-                type="button"
-                role="tab"
-                aria-selected={page === id}
-                aria-controls="settings-page"
-                tabIndex={page === id ? 0 : -1}
-                title={t(label)}
-                class="flex h-9 cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left text-muted aria-selected:bg-bg aria-selected:font-semibold aria-selected:text-ink aria-selected:shadow-sm hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
-                onClick={() => navigate(id)}
-              >
-                <span aria-hidden="true" class="grid w-[17px] flex-none place-items-center">
-                  <Glyph />
-                </span>
-                <span class="truncate max-[640px]:sr-only">{t(label)}</span>
-              </button>
-            ))}
-          </div>
-          <div
-            // a new element for each page: it starts at its top
-            key={page}
-            id="settings-page"
-            role="tabpanel"
-            aria-labelledby={`settings-tab-${page}`}
-            class="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-7 py-5 max-[640px]:px-4 [&>*]:flex-none"
-          >
+        <div
+          // a new element for each page: it starts at its top
+          key={page}
+          id="settings-page-panel"
+          role="tabpanel"
+          aria-labelledby={`settings-tab-${page}`}
+          class="min-w-0 flex-1 overflow-y-auto px-10 py-7 max-[640px]:px-4"
+        >
+          <div class="mx-auto flex w-full max-w-[760px] flex-col gap-5 [&>*]:flex-none">
             {page === 'general' && <GeneralPage state={state} />}
             {page === 'display' && <DisplayPage state={state} navigate={navigate} />}
             {page === 'layouts' && <LayoutsPage state={state} onShown={onClose} />}
@@ -237,6 +241,6 @@ export function Settings({
           </div>
         </div>
       </div>
-    </Backdrop>
+    </div>
   );
 }

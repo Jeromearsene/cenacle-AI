@@ -163,6 +163,7 @@ export function Sidebar({
               resume={state.resumes[acc.id]}
               relaunch={canRelaunch.has(acc.provider) ? acc.autoGreeting === true : undefined}
               outsideGrid={state.layout === 'grid' && !gridIds.has(acc.id)}
+              gridCells={state.layout === 'grid' && gridIds.has(acc.id) ? state.rects : undefined}
               onDragStart={(e) => onDragStart(acc.id, e)}
               dragging={drag?.id === acc.id || groupDrag?.id === acc.provider}
               dropEdge={dropEdgeOf(acc, listed[i + 1])}

@@ -92,6 +92,7 @@ export function SidebarRail({
               active={acc.id === state.activeId}
               unread={unreadIds.has(acc.id)}
               outsideGrid={state.layout === 'grid' && !gridIds.has(acc.id)}
+              inGrid={state.layout === 'grid' && gridIds.has(acc.id)}
               onDragStart={(e) => onDragStart(acc.id, e)}
               dragging={drag?.id === acc.id}
               dropEdge={
@@ -145,6 +146,8 @@ interface ItemProps {
   unread: boolean;
   /** Grid mode, and this account is not in the grid. */
   outsideGrid: boolean;
+  /** Grid mode, and this account is in the grid: a bar in its color says so. */
+  inGrid: boolean;
   onDragStart: (event: PointerEvent) => void;
   dragging: boolean;
   /** The drag would drop it just before or just after this icon: a line shows it. */
@@ -163,6 +166,7 @@ function RailItem({
   active,
   unread,
   outsideGrid,
+  inGrid,
   onDragStart,
   dragging,
   dropEdge,
@@ -180,6 +184,7 @@ function RailItem({
       : session
         ? sessionTooltip(t, state.locale, account.name, session, now)
         : `${account.name} · ${providerLabel}`,
+    inGrid ? t('account.inGrid') : null,
     outsideGrid ? t('account.notInGrid') : null,
   ]
     .filter(Boolean)
@@ -210,6 +215,13 @@ function RailItem({
           aria-hidden="true"
           data-edge={dropEdge}
           class={`drop-line pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-accent ${dropEdge === 'before' ? '-top-[4px]' : '-bottom-[4px]'}`}
+        />
+      )}
+      {inGrid && (
+        <span
+          aria-hidden="true"
+          class="grid-bar absolute inset-y-2.5 left-0 w-[3px] rounded-full"
+          style={{ backgroundColor: `color-mix(in srgb, ${account.color} 85%, var(--color-ink))` }}
         />
       )}
       {/* The service's icon, with the account's color as a badge on its corner. */}

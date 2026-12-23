@@ -12,7 +12,8 @@ In **Grid** mode every account is a cell with its own header. At first they sit 
   - along the **outer border of the grid**: a new row or column spanning the whole grid.
 - **Readable cells**: a cell is never smaller than 320 × 240 px. A drop that would squeeze a cell is shown as refused ("Not enough room") and does nothing; the same limit stops the resize handles.
 - **Resize**: drag the handle between two cells, or focus it (Tab) and use the arrow keys. Double-click a handle, press **Equalize sizes** in the sidebar, or use View → Equalize cell sizes to share the space equally. Sizes are kept between launches, like the arrangement.
-- **Remove**: ✕ in a cell header takes the account out of the grid. It stays in the sidebar (hollow dot, dimmed, session kept) and only comes back when you drag it onto the grid: clicking it does nothing. The last cell cannot be removed.
+- **Remove**: ✕ in a cell header takes the account out of the grid. It stays in the sidebar (session kept) and only comes back when you drag it onto the grid: clicking it does nothing. The last cell cannot be removed.
+- **Who is on screen**: in the sidebar, each account of the grid carries a small drawing of it with its own cell filled in its color. In the icon rail, where there is no room for it, those accounts have a bar in their color, and the others are dimmed, with a hollow dot.
 - **Reset**: View → Reset the grid puts every account back as at the start.
 - A new account is added to the grid when there is room for it.
 - **Focus**: the cell that has the focus is framed in the color of its account (darker where the color would not stand out from the gaps between cells), with a tinted header, a ribbon of that color along its top edge and a bold name; the headers of the other cells step back. The usage bar, when the account has one, runs along the bottom edge of the header. The frame slides to the next cell when the focus changes. With a single cell there is no frame.

@@ -294,6 +294,35 @@ test('the icon rail selects, adds accounts and shows the numbers while ⌘ / Ctr
   await expect(sidebar.locator('#accounts .shortcut')).toHaveCount(0);
 });
 
+test('the icon rail tints its active account with the color of that account', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch();
+  await switchMode(app);
+  await sidebar.getByRole('button', { name: 'Add an account' }).click();
+  await sidebar.getByRole('menuitem', { name: 'ChatGPT' }).click();
+
+  const items = sidebar.locator('#accounts .account');
+  await expect(items).toHaveCount(2);
+  const bg = (n: number) => items.nth(n).evaluate((el) => getComputedStyle(el).backgroundColor);
+  // Out of the pointer's way: the hover tint would mix with the one under test.
+  const settled = async (active: number) => {
+    await expect(items.nth(active)).toHaveAttribute('aria-current', 'true');
+    await sidebar.mouse.move(0, 0);
+    return [await bg(active), await bg(1 - active)];
+  };
+
+  const [second, firstIdle] = await settled(1);
+  expect(second).not.toBe(firstIdle);
+
+  await items.nth(0).click();
+  const [first, secondIdle] = await settled(0);
+  expect(first).not.toBe(secondIdle);
+  // The two accounts have different colors, so their active tints differ too: a single grey for
+  // every account (what was there before, too faint to see) fails here.
+  expect(first).not.toBe(second);
+});
+
 test('settings: the mode can be picked, and Settings still opens with the sidebar hidden', async ({
   launch,
 }) => {

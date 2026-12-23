@@ -250,6 +250,20 @@
   }
 }
 
+/* The rail's active account (sidebar collapsed to icons, SidebarRail.tsx): with no name to read
+   there, the generic 10% `bg-active` tint sat too close to the hover state and to the provider
+   icon's own light backdrop to tell apart — nothing showed which one was active. It now takes a
+   ring and a tint of its own color instead (the same color as its corner dot), mixed into the panel the way
+   .cell-head.active above mixes into the cell. */
+.rail.active {
+  background-color: color-mix(in srgb, var(--account) 22%, var(--color-panel));
+  box-shadow: inset 0 0 0 2px var(--account);
+}
+
+.rail.active:hover {
+  background-color: color-mix(in srgb, var(--account) 30%, var(--color-panel));
+}
+
 /* A usage window whose end is deduced (the first message after a reset), not read from the page:
    its bar is hatched instead of plain, so it reads as an estimate next to an exact one. */
 .quota-hatch {

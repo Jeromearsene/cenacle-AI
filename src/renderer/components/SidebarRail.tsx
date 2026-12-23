@@ -192,7 +192,8 @@ function RailItem({
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
       data-account-id={account.id}
       title={title}
-      class={`account group relative grid size-11 flex-none cursor-pointer place-items-center rounded-[10px] border-0 bg-transparent p-0 hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${active ? 'active bg-active' : ''} ${outsideGrid ? 'outside opacity-60' : ''} ${dragging ? 'dragging opacity-40' : ''}`}
+      class={`account rail group relative grid size-11 flex-none cursor-pointer place-items-center rounded-[10px] border-0 bg-transparent p-0 hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${active ? 'active' : ''} ${outsideGrid ? 'outside opacity-60' : ''} ${dragging ? 'dragging opacity-40' : ''}`}
+      style={{ '--account': account.color }}
       onPointerDown={(e) => onDragStart(e)}
       onClick={() => void api.selectAccount(account.id)}
       onKeyDown={(e) => {

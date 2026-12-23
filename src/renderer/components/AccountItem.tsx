@@ -1,11 +1,12 @@
 import { formatRemaining, formatTime, type QuotaInfo, type QuotaSession } from '../../shared/quota';
+import type { ResumeStage } from '../../shared/resume';
 import type { Account } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { AccountBadge } from './AccountBadge';
 import { AccountEditor } from './AccountEditor';
 import { IconButton } from './IconButton';
-import { CloseIcon, EditIcon, RelaunchIcon } from './icons';
+import { CloseIcon, EditIcon, RelaunchIcon, ResumeIcon } from './icons';
 import {
   QuotaBar,
   QuotaPill,
@@ -29,6 +30,8 @@ interface Props {
   unread: boolean;
   /** A message waits for the end of the usage window of this account. */
   scheduled?: boolean;
+  /** The resume of its interrupted conversation: offered, planned, or turned off. */
+  resume?: ResumeStage;
   /** Whether the account relaunches its usage window by itself; undefined when it cannot. */
   relaunch?: boolean;
   /** Grid mode, and this account is not in the grid. */
@@ -63,6 +66,7 @@ export function AccountItem({
   active,
   unread,
   scheduled,
+  resume,
   relaunch,
   outsideGrid,
   onDragStart,
@@ -158,8 +162,24 @@ export function AccountItem({
           >
             {account.name}
           </span>
+          {/* One mark, the next thing to go out: a scheduled message, else a resume (a dot while it
+            is only offered), else the greeting. */}
           <ScheduledMark accountId={account.id} scheduled={scheduled === true} />
-          {relaunch && (
+          {scheduled !== true && (resume === 'armed' || resume === 'proposed') && (
+            <span
+              role="img"
+              aria-label={t(resume === 'armed' ? 'resume.mark' : 'resume.proposedMark')}
+              title={t(resume === 'armed' ? 'resume.mark' : 'resume.proposedMark')}
+              data-testid={resume === 'armed' ? 'resume-mark' : 'resume-proposed-mark'}
+              class={`relative grid size-[18px] flex-none place-items-center ${resume === 'proposed' ? 'text-proposal-ink' : 'text-accent-ink'}`}
+            >
+              <ResumeIcon />
+              {resume === 'proposed' && (
+                <span class="absolute top-0 right-0 size-[7px] rounded-full border border-bg bg-proposal" />
+              )}
+            </span>
+          )}
+          {relaunch && scheduled !== true && resume !== 'armed' && resume !== 'proposed' && (
             // The hover buttons below hold the same icon, pressed: the mark gives way to them,
             // unless a shortcut is shown (the buttons are hidden then).
             <span

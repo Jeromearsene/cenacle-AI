@@ -160,6 +160,7 @@ export function Sidebar({
               active={acc.id === state.activeId}
               unread={unreadIds.has(acc.id)}
               scheduled={acc.id in state.scheduled}
+              resume={state.resumes[acc.id]}
               relaunch={canRelaunch.has(acc.provider) ? acc.autoGreeting === true : undefined}
               outsideGrid={state.layout === 'grid' && !gridIds.has(acc.id)}
               onDragStart={(e) => onDragStart(acc.id, e)}

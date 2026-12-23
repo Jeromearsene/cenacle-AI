@@ -123,10 +123,12 @@ test('the page sets the choices for every account, then for one', async ({
   await panel.getByTestId('notifications-test').click();
   await expect.poll(async () => (await shownDialogs(app)).length).toBe(1);
 
-  await expect
-    .poll(() => readState(userDataDir).accounts[0]?.notifications)
-    .toEqual({ kinds: { site: false } });
-  expect(readState(userDataDir).notifications.kinds.greeting).toBe(false);
+  // The state is written a moment after a change: until then the file may not even be there.
+  await expect(() => {
+    const saved = readState(userDataDir);
+    expect(saved.accounts[0]?.notifications).toEqual({ kinds: { site: false } });
+    expect(saved.notifications.kinds.greeting).toBe(false);
+  }).toPass();
 
   // The card of the account says it, and leads back to it.
   await panel.getByRole('tab', { name: 'Accounts' }).click();

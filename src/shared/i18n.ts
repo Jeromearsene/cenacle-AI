@@ -407,6 +407,11 @@ const en = {
     'This account’s session (sign-in, cookies, local data) will be erased from this app. The account itself, at the service, is not affected.',
   'dialog.delete': 'Delete',
   'dialog.cancel': 'Cancel',
+  'stateUnreadable.title': 'Cénacle could not read all of your settings',
+  'stateUnreadable.detail':
+    'A copy of the original file was kept:\n{file}\n\nThe accounts’ sessions are still on this computer.',
+  'stateUnreadable.ok': 'OK',
+  'stateUnreadable.show': 'Show the copy',
 
   // application menu
   'menu.file': 'File',
@@ -945,6 +950,11 @@ const fr: Record<MessageKey, string> = {
     'La session de ce compte (connexion, cookies, données locales) sera effacée de cet outil. Le compte lui-même, chez le service, n’est pas touché.',
   'dialog.delete': 'Supprimer',
   'dialog.cancel': 'Annuler',
+  'stateUnreadable.title': 'Cénacle n’a pas pu lire tous tes réglages',
+  'stateUnreadable.detail':
+    'Une copie du fichier d’origine a été gardée :\n{file}\n\nLes sessions des comptes sont toujours sur cet ordinateur.',
+  'stateUnreadable.ok': 'OK',
+  'stateUnreadable.show': 'Afficher la copie',
 
   'menu.file': 'Fichier',
   'menu.settings': 'Paramètres',

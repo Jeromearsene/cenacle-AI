@@ -99,17 +99,12 @@ test('the panel: defaults, icons, closing, categories, keyboard and the menu ite
     await expect(drawings('Order when switching accounts')).toHaveCount(2);
     await closePanel(panel);
   });
-  await test.step('closes on Escape and on an outside click', async () => {
+  await test.step('closes on Escape', async () => {
     // Opening moves focus into the panel (openSettings waits for it); also a sign the Escape
-    // listener below is now attached.
+    // listener below is now attached. The panel is a full window page now, with no backdrop left
+    // outside it to click: the back arrow and Escape are the only ways out.
     const panel = await openSettings(sidebar);
     await sidebar.keyboard.press('Escape');
-    await expect(panel).toBeHidden();
-
-    await openSettings(sidebar);
-    // The dialog is a full-window overlay now, so "outside" means the backdrop behind it, not some
-    // other part of the sidebar (which the overlay covers).
-    await sidebar.locator('[data-testid="settings-backdrop"]').click({ position: { x: 5, y: 5 } });
     await expect(panel).toBeHidden();
   });
   await test.step('arrow keys move the selection within a group', async () => {

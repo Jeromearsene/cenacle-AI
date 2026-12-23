@@ -593,3 +593,12 @@ test.describe('accounts', () => {
     expect(await accountNames(sidebar)).toEqual(['Work']);
   });
 });
+
+test('the header of Settings leaves room for the window buttons of macOS', async ({ launch }) => {
+  test.skip(process.platform !== 'darwin', 'only macOS draws its window buttons over the page');
+  const { sidebar } = await launch();
+  const panel = await openSettings(sidebar);
+  const back = await panel.getByRole('button', { name: 'Close' }).boundingBox();
+  // the three buttons start at x = 14 and end before x = 70
+  expect(back?.x).toBeGreaterThan(70);
+});

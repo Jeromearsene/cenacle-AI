@@ -4,6 +4,7 @@ import type { MessageKey } from '../../shared/i18n';
 import type { ShortcutTarget } from '../../shared/shortcuts';
 import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
+import { api } from '../use-multi';
 import { hideServiceViews } from '../views-hidden';
 import { IconButton } from './IconButton';
 import {
@@ -166,6 +167,11 @@ export function Settings({
     if (next) navigate(next.id);
   };
 
+  const isMac = api.platform === 'darwin';
+  // The header stands where the title bar is: on macOS it takes the height of the bar the window
+  // buttons are centered in (see trafficLightY in main/index.ts).
+  const headerSize = !isMac ? 'py-3.5' : state.sidebarMode === 'full' ? 'h-10' : 'h-8';
+
   // A full-window page, not a dialog floating over the app: ⌘, is a "stop and configure the app"
   // moment, and the settings have grown too long to fit a centered box without scrolling past the
   // fold on every page. No veil is drawn and no cell outline is needed (see Backdrop) because this
@@ -179,7 +185,10 @@ export function Settings({
       aria-labelledby="settings-heading"
       class="fixed inset-0 z-50 flex flex-col bg-bg"
     >
-      <div class="flex flex-none items-center gap-3 border-b border-line px-5 py-3.5">
+      <div
+        class={`flex flex-none items-center gap-3 border-b border-line px-5 [-webkit-app-region:drag] ${headerSize}`}
+      >
+        {isMac && !state.fullscreen && <span class="w-[50px] flex-none" aria-hidden="true" />}
         <IconButton label={t('settings.close')} glyph={<BackIcon />} onClick={onClose} />
         <h2 id="settings-heading" class="m-0 text-[15px] font-semibold text-ink">
           {t('settings.title')}

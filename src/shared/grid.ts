@@ -288,6 +288,21 @@ export interface Cell extends Area {
   id: string;
 }
 
+/** The cells as shares (0 to 1) of the box they take together, whatever the window size. */
+export function cellShares(cells: Cell[]): Cell[] {
+  const left = Math.min(...cells.map((c) => c.x));
+  const top = Math.min(...cells.map((c) => c.y));
+  const width = Math.max(...cells.map((c) => c.x + c.width)) - left;
+  const height = Math.max(...cells.map((c) => c.y + c.height)) - top;
+  return cells.map((c) => ({
+    id: c.id,
+    x: width > 0 ? (c.x - left) / width : 0,
+    y: height > 0 ? (c.y - top) / height : 0,
+    width: width > 0 ? c.width / width : 1,
+    height: height > 0 ? c.height / height : 1,
+  }));
+}
+
 /** `area` shrunk by `by` px on every side (never below zero). */
 export function insetArea(area: Area, by: number): Area {
   return {

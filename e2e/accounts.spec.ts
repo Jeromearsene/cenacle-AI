@@ -20,6 +20,20 @@ test('adds an account of the chosen service', async ({ launch }) => {
   await expect(sidebar.locator('.cell-head .tag')).toHaveText('ChatGPT');
 });
 
+test('a sidebar row shows the service as an icon, and names it to screen readers', async ({
+  launch,
+}) => {
+  const { sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+
+  const rows = sidebar.locator('#accounts .account');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.locator('.tag')).toHaveCount(0);
+  await expect(rows.locator('.provider-name')).toHaveText(['Claude', 'ChatGPT']);
+  await expect(rows.nth(1).locator('.provider-name')).toHaveClass(/sr-only/);
+  await expect(rows.nth(1)).toHaveAccessibleName(/ChatGPT/);
+});
+
 test('Tab stays inside the open "Add account" menu', async ({ launch }) => {
   const { sidebar } = await launch();
   await sidebar.getByRole('button', { name: '+ Add account' }).click();

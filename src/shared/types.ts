@@ -2,11 +2,12 @@
 // Types only: this file must not import anything from Node or Electron.
 import type { Area, Divider, DropZone, GridNode } from './grid';
 import type { Locale } from './i18n';
+import type { SavedLayout } from './layouts';
 import type { ResourceUsage } from './metrics';
 import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
 import type { ArmedResume, ResumeMode, ResumeStage } from './resume';
 import type { SearchResultEvent, SearchTarget } from './search';
-import type { ShortcutTarget } from './shortcuts';
+import type { CaptureTarget, ShortcutTarget } from './shortcuts';
 import type { SidebarMode } from './sidebar';
 import type { SwitcherOrder, SwitcherPanel } from './switcher';
 
@@ -79,6 +80,10 @@ export interface PersistedState {
   providerIcons: Record<string, string>;
   /** The grid mode layout; null until it is first shown (then every account is in it). */
   grid: GridNode | null;
+  /** The library of saved grid layouts, in the order the user sees it. */
+  layouts: SavedLayout[];
+  /** The layout saved or shown last: the one a changed grid can be written back to. */
+  currentLayout: string | null;
   bounds: Bounds | null;
   maximized: boolean;
   fullscreen: boolean;
@@ -161,6 +166,10 @@ export interface PublicState {
   /** The grid tree (grid mode only) and the area its cells are drawn in. */
   grid: GridNode | null;
   area: Area;
+  /** The saved grid layouts (see shared/layouts.ts). */
+  layouts: SavedLayout[];
+  /** The layout saved or shown last (see `layoutStatus`). */
+  currentLayout: string | null;
   /** Width the sidebar takes right now (px): 0 when hidden, the rail's width in `icons` mode. */
   sidebarW: number;
   sidebarMode: SidebarMode;
@@ -200,8 +209,8 @@ export interface PublicState {
 }
 
 /** The outcome of a shortcut capture (see `MultiApi.captureShortcut`), for the shortcut `target`. */
-export type ShortcutCapture = { target: ShortcutTarget } & (
-  | { status: 'saved' }
+export type ShortcutCapture = { target: CaptureTarget } & (
+  | { status: 'saved'; accelerator: string }
   | { status: 'cancelled' }
   /** Not a usable shortcut (for example a letter alone): keep capturing. */
   | { status: 'invalid' }
@@ -280,6 +289,18 @@ export interface MultiApi {
   removeFromGrid(id: string): Promise<void>;
   /** Sets the share of child `index` of the split found at `path`. */
   resizeGrid(path: number[], index: number, size: number): Promise<void>;
+  /** Saves the grid on screen under `name`; its id, or null when nothing was saved. */
+  saveLayout(name: string, shortcut?: string): Promise<string | null>;
+  /** Shows the grid with a saved layout; false when the window is too small for it. */
+  showLayout(id: string): Promise<boolean>;
+  renameLayout(id: string, name: string): Promise<void>;
+  /** Saves the grid on screen in place of what a layout held. */
+  updateLayout(id: string): Promise<void>;
+  duplicateLayout(id: string, name: string): Promise<void>;
+  /** Deletes a layout, after asking to confirm. */
+  /** Takes the shortcut of a layout away (it gets one through `captureShortcut`). */
+  removeLayoutShortcut(id: string): Promise<void>;
+  removeLayout(id: string): Promise<void>;
   /** Sets the width of the sidebar (px), clamped to its bounds and kept between launches. */
   resizeSidebar(width: number): Promise<void>;
   /** Resets the sidebar to its default width, with the same glide as `equalizeGrid`. */
@@ -295,7 +316,7 @@ export interface MultiApi {
    * the menu shortcuts are off (a press must not reload a page or close the window), and the
    * outcome comes back through `onShortcutCapture`.
    */
-  captureShortcut(target: ShortcutTarget, active: boolean): Promise<void>;
+  captureShortcut(target: CaptureTarget, active: boolean): Promise<void>;
   /** Restores the default of the shortcut `target`. */
   resetShortcut(target: ShortcutTarget): Promise<void>;
   /** A key combination was captured: it became the shortcut, or it was refused (and why). */

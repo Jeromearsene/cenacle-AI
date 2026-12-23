@@ -8,7 +8,7 @@ import { api } from '../../use-multi';
 export const isMac = api.platform === 'darwin';
 
 export type SettingsPageId =
-  'general' | 'display' | 'accounts' | 'automation' | 'shortcuts' | 'diagnostics';
+  'general' | 'display' | 'layouts' | 'accounts' | 'automation' | 'shortcuts' | 'diagnostics';
 
 /** Goes to another page of the settings; `shortcut` also brings that shortcut to the front. */
 export type Navigate = (page: SettingsPageId, shortcut?: ShortcutTarget) => void;

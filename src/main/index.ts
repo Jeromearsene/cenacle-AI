@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -41,6 +42,7 @@ import {
   equalizeAll,
   equalizeSplit,
   FOCUS_FRAME,
+  type GridNode,
   insetArea,
   isDropZone,
   layoutAllowed,
@@ -59,6 +61,16 @@ import {
   translator,
 } from '../shared/i18n';
 import { isId } from '../shared/id';
+import {
+  addLayout,
+  duplicateLayout,
+  pruneLayouts,
+  removeLayout,
+  renameLayout,
+  replaceLayoutGrid,
+  type SavedLayout,
+  setLayoutShortcut,
+} from '../shared/layouts';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
 import { activeFilter, displayOrder, moveGroup } from '../shared/provider-view';
 import { formatTime, parseBanner, type QuotaInfo } from '../shared/quota';
@@ -74,12 +86,16 @@ import type { SearchResultEvent, SearchTarget } from '../shared/search';
 import {
   acceleratorFromChord,
   acceleratorTaken,
+  type CaptureTarget,
   defaultShortcut,
   formatAccelerator,
+  isAccelerator,
+  isCaptureTarget,
   isShortcutTarget,
   MAX_ACCOUNT_SHORTCUTS,
   reverseAccelerator,
   type ShortcutTarget,
+  targetLayoutId,
 } from '../shared/shortcuts';
 import {
   clampSidebarW,
@@ -264,7 +280,7 @@ let dragging = false;
 let settingsOpen = false;
 // The shortcut the Settings dialog waits for a new key combination for (null when none): every
 // key press is then taken by `captureShortcut` instead of the menu or the page.
-let capturingShortcut: ShortcutTarget | null = null;
+let capturingShortcut: CaptureTarget | null = null;
 // True while the global-search panel is open: hidden the same way, for the same reason, as
 // `settingsOpen` — see `placeViews`.
 let searchOpen = false;
@@ -1543,6 +1559,8 @@ function publicState(): PublicState {
     rects,
     dividers,
     grid: state.layout === 'grid' ? state.grid : null,
+    layouts: state.layouts,
+    currentLayout: state.currentLayout,
     // Follows `displaySidebarW`, not `state.sidebarW`, so the content area (and the grid cells
     // drawn in it) glides in lockstep with the sidebar box instead of jumping ahead of it.
     area:
@@ -1746,6 +1764,79 @@ function equalizeGrid(path?: number[]): void {
   refresh({ animate: true });
 }
 
+/** Takes a change of the library; null (refused by shared/layouts.ts) changes nothing. */
+function setLayouts(next: SavedLayout[] | null): boolean {
+  if (!next) return false;
+  state.layouts = next;
+  refresh({ relayout: false });
+  return true;
+}
+
+const newLayoutId = (): string => randomBytes(4).toString('hex');
+
+/** The grid on screen: the one a layout can be saved from. */
+const shownGrid = (): GridNode | null => (state.layout === 'grid' ? state.grid : null);
+
+/** Saves the grid on screen. A `shortcut` that cannot be used is left out. */
+function saveLayout(name: unknown, shortcut: unknown): string | null {
+  const id = newLayoutId();
+  let next = addLayout(state.layouts, id, name, shownGrid());
+  if (!next) return null;
+  if (
+    isAccelerator(shortcut) &&
+    !acceleratorTaken('draft', shortcut, currentShortcuts(), isMac, state.layouts)
+  ) {
+    next = setLayoutShortcut(next, id, shortcut);
+  }
+  state.currentLayout = id;
+  return setLayouts(next) ? id : null;
+}
+
+/** Writes the grid on screen over a layout. */
+function updateLayout(id: string): void {
+  const next = replaceLayoutGrid(state.layouts, id, shownGrid());
+  if (next) state.currentLayout = id;
+  setLayouts(next);
+}
+
+/** Shows the grid as a layout saved it, unless a cell would get too small. */
+function showLayout(id: string): boolean {
+  const saved = state.layouts.find((l) => l.id === id);
+  if (!saved || !win || win.isDestroyed()) return false;
+  if (!layoutAllowed(shownGrid(), saved.grid, gridArea(win))) return false;
+  state.layout = 'grid';
+  state.grid = saved.grid;
+  state.currentLayout = id;
+  const cells = leaves(saved.grid);
+  if (!cells.includes(state.activeId)) state.activeId = cells[0] ?? state.activeId;
+  refresh({ animate: true });
+  return true;
+}
+
+/** From the menu or a shortcut there is no page to say that the window is too small: ask it. */
+async function showLayoutFromMenu(id: string): Promise<void> {
+  if (showLayout(id) || !win || win.isDestroyed()) return;
+  await dialog.showMessageBox(win, { type: 'info', message: t('layouts.noRoom') });
+}
+
+async function deleteLayout(id: string): Promise<void> {
+  const saved = state.layouts.find((l) => l.id === id);
+  if (!saved) return;
+  const options = {
+    type: 'warning' as const,
+    buttons: [t('dialog.delete'), t('dialog.cancel')],
+    defaultId: 1,
+    cancelId: 1,
+    message: t('dialog.deleteLayoutTitle', { name: saved.name }),
+    detail: t('dialog.deleteLayoutDetail'),
+  };
+  const { response } = win
+    ? await dialog.showMessageBox(win, options)
+    : await dialog.showMessageBox(options);
+  // Read again: the library may have changed while the question was on screen.
+  if (response === 0) setLayouts(removeLayout(state.layouts, id));
+}
+
 function resizeGrid(path: number[], index: number, size: number): void {
   if (state.layout !== 'grid' || !win || win.isDestroyed()) return;
   state.grid = resizeSplit(state.grid, gridArea(win), path, index, size);
@@ -1801,7 +1892,12 @@ const currentShortcuts = (): Record<ShortcutTarget, string> => ({
   switcher: state.switcherShortcut,
 });
 
-function setShortcut(target: ShortcutTarget, accelerator: string): void {
+function setShortcut(target: Exclude<CaptureTarget, 'draft'>, accelerator: string): void {
+  const layoutId = targetLayoutId(target);
+  if (layoutId !== null) {
+    setLayouts(setLayoutShortcut(state.layouts, layoutId, accelerator));
+    return;
+  }
   if (target === 'layout') state.layoutShortcut = accelerator;
   else if (target === 'switcher') state.switcherShortcut = accelerator;
   else state.sidebarShortcut = accelerator;
@@ -1813,7 +1909,7 @@ function sendShortcutCapture(result: ShortcutCapture): void {
   if (win && !win.isDestroyed()) win.webContents.send('shortcut-capture', result);
 }
 
-function setCapturingShortcut(target: ShortcutTarget, active: boolean): void {
+function setCapturingShortcut(target: CaptureTarget, active: boolean): void {
   if (!active) {
     // Another field may have taken over meanwhile: only stop our own capture.
     if (capturingShortcut === target) capturingShortcut = null;
@@ -1830,7 +1926,7 @@ function setCapturingShortcut(target: ShortcutTarget, active: boolean): void {
 function resetShortcut(target: ShortcutTarget): void {
   if (capturingShortcut === target) capturingShortcut = null;
   const accelerator = defaultShortcut(target, isMac);
-  if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac)) {
+  if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac, state.layouts)) {
     sendShortcutCapture({
       target,
       status: 'taken',
@@ -1865,7 +1961,7 @@ function captureShortcut(input: KeyInput): void {
   );
   if (!accelerator) {
     sendShortcutCapture({ target, status: 'invalid' });
-  } else if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac)) {
+  } else if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac, state.layouts)) {
     sendShortcutCapture({
       target,
       status: 'taken',
@@ -1873,8 +1969,9 @@ function captureShortcut(input: KeyInput): void {
     });
   } else {
     capturingShortcut = null;
-    setShortcut(target, accelerator);
-    sendShortcutCapture({ target, status: 'saved' });
+    // a draft has no layout yet: the combination is only handed back
+    if (target !== 'draft') setShortcut(target, accelerator);
+    sendShortcutCapture({ target, status: 'saved', accelerator });
   }
 }
 
@@ -2189,6 +2286,7 @@ async function removeAccount(id: string): Promise<boolean> {
   await ses.clearCache().catch(() => {});
   state.accounts = state.accounts.filter((a) => a.id !== id);
   if (state.grid) state.grid = removeLeaf(state.grid, id);
+  state.layouts = pruneLayouts(state.layouts, new Set(state.accounts.map((a) => a.id)));
   const first = state.accounts[0];
   if (state.activeId === id && first) state.activeId = first.id;
   refresh();
@@ -2790,6 +2888,21 @@ handle('grid:resize', (path, index, size) => {
 handle('grid:equalize', (path) => {
   if (path === undefined || isPath(path)) equalizeGrid(path);
 });
+handle('layouts:save', (name, shortcut) => saveLayout(name, shortcut));
+handle('layouts:show', (id) => isId(id) && showLayout(id));
+handle('layouts:rename', (id, name) => {
+  if (isId(id)) setLayouts(renameLayout(state.layouts, id, name));
+});
+handle('layouts:update', (id) => {
+  if (isId(id)) updateLayout(id);
+});
+handle('layouts:duplicate', (id, name) => {
+  if (isId(id)) setLayouts(duplicateLayout(state.layouts, id, newLayoutId(), name));
+});
+handle('layouts:removeShortcut', (id) => {
+  if (isId(id)) setLayouts(setLayoutShortcut(state.layouts, id, null));
+});
+handle('layouts:remove', (id) => (isId(id) ? deleteLayout(id) : undefined));
 handle('grid:dragging', (active) => setDragging(active === true));
 handle('sidebar:resize', (width) => typeof width === 'number' && resizeSidebar(width));
 handle('sidebar:reset', () => resetSidebar());
@@ -2800,7 +2913,7 @@ handle('sidebar:setMode', (mode) => setSidebarMode(mode));
 handle('sidebar:cycle', () => cycleSidebarMode());
 handle('switcher:setOrder', (order) => setSwitcherOrder(order));
 handle('settings:captureShortcut', (target, active) => {
-  if (isShortcutTarget(target)) setCapturingShortcut(target, active === true);
+  if (isCaptureTarget(target)) setCapturingShortcut(target, active === true);
 });
 handle('settings:resetShortcut', (target) => {
   if (isShortcutTarget(target)) resetShortcut(target);
@@ -2927,6 +3040,23 @@ function buildMenu(): void {
           click: () => requestOpenSearch(),
         },
         { type: 'separator' },
+        ...(state.layouts.length
+          ? [
+              {
+                id: 'layouts',
+                label: t('menu.layouts'),
+                submenu: state.layouts.map(
+                  (layout): MenuItemConstructorOptions => ({
+                    id: `layout-${layout.id}`,
+                    // "&" would mark the next letter as a mnemonic on Windows and Linux
+                    label: isMac ? layout.name : layout.name.replaceAll('&', '&&'),
+                    accelerator: layout.shortcut,
+                    click: () => void showLayoutFromMenu(layout.id),
+                  })
+                ),
+              },
+            ]
+          : []),
         {
           id: 'toggle-layout',
           label: state.layout === 'grid' ? t('menu.showSingle') : t('menu.showGrid'),

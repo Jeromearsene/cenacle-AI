@@ -57,6 +57,23 @@ const MAX_DEPTH = 8;
 
 export const leaf = (id: string): GridLeaf => ({ type: 'leaf', id });
 
+/** Two shares closer than this are the same share: resizing by hand leaves tiny differences. */
+const SIZE_TOLERANCE = 0.005;
+
+/** Whether two grids show the same accounts, arranged and sized the same way. */
+export function sameGrid(a: GridNode | null, b: GridNode | null): boolean {
+  if (!a || !b) return a === b;
+  if (a.type === 'leaf') return b.type === 'leaf' && a.id === b.id;
+  if (b.type === 'leaf' || a.axis !== b.axis || a.children.length !== b.children.length) {
+    return false;
+  }
+  return a.children.every(
+    (child, i) =>
+      Math.abs((a.sizes[i] as number) - (b.sizes[i] as number)) < SIZE_TOLERANCE &&
+      sameGrid(child, b.children[i] as GridNode)
+  );
+}
+
 /** Ids of the accounts in the tree, in reading order. */
 export function leaves(node: GridNode | null): string[] {
   if (!node) return [];

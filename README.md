@@ -34,7 +34,7 @@ A free plan here, a work account there, a personal one on the side. Cénacle put
 
 - **Many accounts, one window**: Claude, ChatGPT, Gemini and Perplexity, including several accounts of the same service.
 - **Isolated sessions**: each account has its own cookies and storage. Sign in once, it is remembered.
-- **A grid you arrange yourself**: drag and drop accounts to build rows and columns, swap them, resize them. The layout is kept between launches.
+- **A grid you arrange yourself**: drag and drop accounts to build rows and columns, swap them, resize them. The layout is kept between launches, and you can save several under a name, each with its own shortcut and one click away in the sidebar ([more](docs/grid.md#saved-layouts)).
 - **Usage limits at a glance**: when Claude says you are close to your limit, the account shows a pill, the time it comes back and an hourglass, and you get a notification when it is usable again.
 - **Notifications you can tell apart**: the account's name and color on every notification; a click brings you to the right account.
 - **Fast to drive**: ⌘1…⌘9 to jump to an account, Ctrl+Tab to cycle (hold it to see the accounts). Hidden accounts keep running, so a long answer is not interrupted.

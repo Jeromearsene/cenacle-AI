@@ -39,6 +39,21 @@ export function defaultShortcut(target: ShortcutTarget, isMac: boolean): string 
 export const isShortcutTarget = (v: unknown): v is ShortcutTarget =>
   typeof v === 'string' && (SHORTCUT_TARGETS as readonly string[]).includes(v);
 
+/**
+ * What a capture is for: one of the three above, the shortcut of a saved layout, or (`draft`) that
+ * of a layout about to be saved, which is only checked and handed back.
+ */
+export type CaptureTarget = ShortcutTarget | `saved:${string}` | 'draft';
+
+export const layoutTarget = (id: string): CaptureTarget => `saved:${id}`;
+
+/** The id of the layout a target is about, or null when it is one of the app's shortcuts. */
+export const targetLayoutId = (target: CaptureTarget): string | null =>
+  target.startsWith('saved:') ? target.slice('saved:'.length) : null;
+
+export const isCaptureTarget = (v: unknown): v is CaptureTarget =>
+  isShortcutTarget(v) || v === 'draft' || (typeof v === 'string' && /^saved:[\w-]{1,64}$/.test(v));
+
 /** `CmdOrCtrl` is ⌘ on macOS, Ctrl elsewhere; `Ctrl` is the Control key (macOS only). */
 const MODIFIER_ORDER = ['CmdOrCtrl', 'Ctrl', 'Alt', 'Shift'] as const;
 
@@ -169,21 +184,41 @@ export function shortcutsClash(
 
 /**
  * Whether `accelerator` cannot become the shortcut `target`: the menu already uses it (or, for the
- * switcher, its reverse), or another shortcut of `current` does.
+ * switcher, its reverse), another shortcut of `current` does, or a saved layout does.
  */
 export function acceleratorTaken(
-  target: ShortcutTarget,
+  target: CaptureTarget,
   accelerator: string,
   current: Record<ShortcutTarget, string>,
-  isMac: boolean
+  isMac: boolean,
+  layouts: readonly { id: string; shortcut?: string }[] = []
 ): boolean {
+  const mine = isShortcutTarget(target) ? acceleratorsOf(target, accelerator) : [accelerator];
   const reserved = reservedAccelerators(isMac);
-  if (acceleratorsOf(target, accelerator).some((a) => reserved.has(a))) return true;
+  if (mine.some((a) => reserved.has(a))) return true;
+  const layoutId = targetLayoutId(target);
+  if (layouts.some((l) => l.id !== layoutId && l.shortcut && mine.includes(l.shortcut))) {
+    return true;
+  }
   return SHORTCUT_TARGETS.some(
     (other) =>
-      other !== target &&
-      shortcutsClash({ target, accelerator }, { target: other, accelerator: current[other] })
+      other !== target && acceleratorsOf(other, current[other]).some((a) => mine.includes(a))
   );
+}
+
+/** The first free "⌘⌥n" (macOS) or "Ctrl+Shift+n" for a new layout, or null when all are taken. */
+export function suggestLayoutShortcut(
+  current: Record<ShortcutTarget, string>,
+  layouts: readonly { id: string; shortcut?: string }[],
+  isMac: boolean
+): string | null {
+  // Ctrl+Alt is AltGr on many Windows and Linux keyboards, hence Shift there.
+  const prefix = isMac ? 'CmdOrCtrl+Alt+' : 'CmdOrCtrl+Shift+';
+  for (let n = 1; n <= MAX_ACCOUNT_SHORTCUTS; n += 1) {
+    const accelerator = `${prefix}${n}`;
+    if (!acceleratorTaken('draft', accelerator, current, isMac, layouts)) return accelerator;
+  }
+  return null;
 }
 
 /** The bits of a keyboard event (renderer) or of an Electron `Input` (main) the capture needs. */

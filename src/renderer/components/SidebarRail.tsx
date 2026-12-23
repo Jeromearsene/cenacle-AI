@@ -7,6 +7,7 @@ import { api } from '../use-multi';
 import { useNow } from '../use-now';
 import { AddAccount } from './AddAccount';
 import { GridLayoutIcon, SidebarIcon, SingleLayoutIcon } from './icons';
+import { LayoutSwitcher } from './LayoutSwitcher';
 import { ProviderLogo } from './ProviderLogo';
 import { quotaTooltip, sessionTooltip, toneClasses } from './Quota';
 import { SettingsButton } from './Settings';
@@ -23,6 +24,8 @@ interface Props {
   drag: DragState | null;
   settingsOpen: boolean;
   onToggleSettings: () => void;
+  onSaveLayout: () => void;
+  onManageLayouts: () => void;
 }
 
 /**
@@ -39,6 +42,8 @@ export function SidebarRail({
   drag,
   settingsOpen,
   onToggleSettings,
+  onSaveLayout,
+  onManageLayouts,
 }: Props) {
   const t = useT();
   const gridIds = new Set(state.rects.map((r) => r.id));
@@ -103,6 +108,12 @@ export function SidebarRail({
         </nav>
         <AddAccount providers={state.providers} compact />
         <div class="flex-1" />
+        <LayoutSwitcher
+          state={state}
+          variant="icon"
+          onSave={onSaveLayout}
+          onManage={onManageLayouts}
+        />
         <button
           type="button"
           title={t(nextLayout === 'grid' ? 'layout.grid' : 'layout.single')}

@@ -9,6 +9,7 @@ import { Backdrop } from './Backdrop';
 import { IconButton } from './IconButton';
 import {
   CloseIcon,
+  EqualizeIcon,
   KeyboardIcon,
   PersonIcon,
   PulseIcon,
@@ -21,12 +22,14 @@ import { AutomationPage } from './settings/AutomationPage';
 import { DiagnosticsPage } from './settings/DiagnosticsPage';
 import { DisplayPage } from './settings/DisplayPage';
 import { GeneralPage } from './settings/GeneralPage';
+import { LayoutsPage } from './settings/LayoutsPage';
 import type { Navigate, SettingsPageId } from './settings/parts';
 import { ShortcutsPage } from './settings/ShortcutsPage';
 
 const PAGES: { id: SettingsPageId; label: MessageKey; icon: ComponentType }[] = [
   { id: 'general', label: 'settings.general', icon: SlidersIcon },
   { id: 'display', label: 'settings.display', icon: () => <SidebarIcon size={17} /> },
+  { id: 'layouts', label: 'settings.layouts', icon: EqualizeIcon },
   { id: 'accounts', label: 'settings.accounts', icon: PersonIcon },
   { id: 'automation', label: 'settings.automation', icon: () => <RelaunchIcon size={17} /> },
   { id: 'shortcuts', label: 'settings.shortcuts', icon: KeyboardIcon },
@@ -78,15 +81,18 @@ export function Settings({
   state,
   open,
   onClose,
+  page,
+  onPage,
 }: {
   state: PublicState;
   open: boolean;
   onClose: () => void;
+  /** The page on show. The app holds it: other parts of the window open the dialog on one. */
+  page: SettingsPageId;
+  onPage: (page: SettingsPageId) => void;
 }) {
   const t = useT();
   const dialog = useRef<HTMLDivElement>(null);
-  // Kept while the app runs: the dialog opens again where it was left.
-  const [page, setPage] = useState<SettingsPageId>('general');
   // The shortcut a link of another page leads to.
   const [shortcut, setShortcut] = useState<ShortcutTarget | null>(null);
 
@@ -94,7 +100,7 @@ export function Settings({
     dialog.current?.querySelector<HTMLElement>(`#settings-tab-${id}`)?.focus();
   }, []);
   const navigate: Navigate = (next, target) => {
-    setPage(next);
+    onPage(next);
     setShortcut(target ?? null);
     // The link that was pressed goes away with its page: the focus must stay in the dialog. A
     // shortcut takes it itself (see ShortcutField).
@@ -223,6 +229,7 @@ export function Settings({
           >
             {page === 'general' && <GeneralPage state={state} />}
             {page === 'display' && <DisplayPage state={state} navigate={navigate} />}
+            {page === 'layouts' && <LayoutsPage state={state} onShown={onClose} />}
             {page === 'accounts' && <AccountsPage state={state} navigate={navigate} />}
             {page === 'automation' && <AutomationPage state={state} />}
             {page === 'shortcuts' && <ShortcutsPage state={state} focused={shortcut} />}

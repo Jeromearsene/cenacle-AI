@@ -29,6 +29,7 @@ test('the panel: defaults, icons, closing, categories, keyboard and the menu ite
   const CATEGORIES = [
     'General',
     'Display',
+    'Layouts',
     'Accounts',
     'Automation',
     'Shortcuts',

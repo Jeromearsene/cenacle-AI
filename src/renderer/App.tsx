@@ -8,6 +8,7 @@ import {
 } from '../shared/shortcuts';
 import { CellHeaders } from './components/CellHeaders';
 import { GridOverlay } from './components/GridOverlay';
+import { SaveLayoutDialog } from './components/SaveLayoutDialog';
 import { ScheduleDialog } from './components/ScheduleDialog';
 import { type ScheduledActions, ScheduledActionsContext } from './components/ScheduledBadge';
 import { ScheduledMenu } from './components/ScheduledMenu';
@@ -15,6 +16,7 @@ import { SearchPanel } from './components/SearchPanel';
 import { Settings } from './components/Settings';
 import { Sidebar } from './components/Sidebar';
 import { SidebarRail } from './components/SidebarRail';
+import type { SettingsPageId } from './components/settings/parts';
 import { I18nProvider } from './i18n';
 import { useAppearance } from './use-appearance';
 import { useAccountDrag, useDividerDrag, useDragCursor, useSidebarDrag } from './use-grid-drag';
@@ -63,6 +65,20 @@ export function App() {
   const openSettingsRequest = useOpenSettingsRequest();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  // Kept while the app runs: the dialog opens again where it was left.
+  const [settingsPage, setSettingsPage] = useState<SettingsPageId>('general');
+  const manageLayouts = useCallback(() => {
+    setSettingsPage('layouts');
+    setSettingsOpen(true);
+  }, []);
+  // The dialog that saves the grid on screen, opened from the sidebar.
+  const [savingLayout, setSavingLayout] = useState(false);
+  const saveLayout = useCallback(() => setSavingLayout(true), []);
+  const closeSaveLayout = useCallback(() => {
+    setSavingLayout(false);
+    // back to the button the dialog was opened from
+    document.querySelector<HTMLElement>('.layout-switcher')?.focus();
+  }, []);
   const toggleSettings = useCallback(() => setSettingsOpen((open) => !open), []);
   useEffect(() => {
     if (openSettingsRequest != null) setSettingsOpen(true);
@@ -141,6 +157,8 @@ export function App() {
             drag={drag}
             settingsOpen={settingsOpen}
             onToggleSettings={toggleSettings}
+            onSaveLayout={saveLayout}
+            onManageLayouts={manageLayouts}
             onResizeStart={startSidebarDrag}
             resizing={resizingSidebar}
           />
@@ -155,6 +173,8 @@ export function App() {
             drag={drag}
             settingsOpen={settingsOpen}
             onToggleSettings={toggleSettings}
+            onSaveLayout={saveLayout}
+            onManageLayouts={manageLayouts}
           />
         )}
         <CellHeaders
@@ -171,7 +191,14 @@ export function App() {
           resizing={resizing}
           onDividerDown={startDividerDrag}
         />
-        <Settings state={state} open={settingsOpen} onClose={closeSettings} />
+        <Settings
+          state={state}
+          open={settingsOpen}
+          onClose={closeSettings}
+          page={settingsPage}
+          onPage={setSettingsPage}
+        />
+        {savingLayout && <SaveLayoutDialog state={state} onClose={closeSaveLayout} />}
         <SearchPanel state={state} isMac={isMac} open={searchOpen} onClose={closeSearch} />
         {menu && (
           <ScheduledMenu

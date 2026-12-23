@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect } from 'preact/hooks';
 import type { MessageKey } from '../../shared/i18n';
 import { defaultShortcut, formatAccelerator, type ShortcutTarget } from '../../shared/shortcuts';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
+import { useShortcutCapture } from '../use-shortcut-capture';
 import { BUTTON_CLASS, LINK_CLASS } from './settings/parts';
 
 const isMac = api.platform === 'darwin';
@@ -24,49 +25,11 @@ interface Props {
  */
 export function ShortcutField({ target, accelerator, label, hint, focused = false }: Props) {
   const t = useT();
-  const [recording, setRecording] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
-
-  // The listener is always there; the field only reacts to the answers about its own shortcut.
-  useEffect(() => {
-    const off = api.onShortcutCapture((result) => {
-      if (result.target !== target) return;
-      if (result.status === 'invalid') {
-        setProblem(t('settings.shortcutInvalid'));
-      } else if (result.status === 'taken') {
-        setProblem(t('settings.shortcutTaken', { shortcut: result.shortcut }));
-      } else {
-        // saved or cancelled (by Esc, or because the other field took over)
-        setProblem(null);
-        setRecording(false);
-        // Give the focus back, unless the user already moved on to something else.
-        const active = document.activeElement;
-        if (active === document.body || active === button.current) button.current?.focus();
-      }
-    });
-    return off;
-  }, [t, target]);
+  const { recording, problem, toggle, button } = useShortcutCapture(target);
 
   useEffect(() => {
     if (focused) button.current?.focus();
-  }, [focused]);
-
-  // Closing the dialog while it waits for a combination gives the keys back to the menu.
-  useEffect(() => () => void api.captureShortcut(target, false), [target]);
-
-  const toggle = async () => {
-    setProblem(null);
-    if (recording) {
-      setRecording(false);
-      await api.captureShortcut(target, false);
-      return;
-    }
-    // "Recording" is shown once the main process takes the keys: a combination pressed right
-    // after it appears must not reach the menu.
-    await api.captureShortcut(target, true);
-    setRecording(true);
-  };
+  }, [focused, button]);
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: a <fieldset> brings its own border and layout; a labelled group is all that is needed to tell the fields apart

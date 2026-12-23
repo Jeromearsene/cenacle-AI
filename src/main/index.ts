@@ -72,6 +72,14 @@ import {
   setLayoutShortcut,
 } from '../shared/layouts';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
+import {
+  chooseForAccount,
+  chooseForAll,
+  isNotificationKey,
+  type NotificationKey,
+  type NotificationKind,
+  notificationAllowed,
+} from '../shared/notifications';
 import { activeFilter, displayOrder, moveGroup } from '../shared/provider-view';
 import { formatTime, parseBanner, type QuotaInfo } from '../shared/quota';
 import {
@@ -576,12 +584,41 @@ let launching = true;
 function notifyQuotaBack(id: string, previous: QuotaInfo): void {
   const acc = findAccount(id);
   if (!acc || previous.level !== 'reached') return;
-  notifyAccount(acc, t('quota.notifyTitle'), t('quota.notifyBody'));
+  notifyAccount(acc, 'quota', t('quota.notifyTitle'), t('quota.notifyBody'));
+}
+
+const allows = (acc: Account, kind: NotificationKind): boolean =>
+  notificationAllowed(state.notifications, acc.notifications, kind);
+
+// The service pages hold back their own notifications themselves: each one is told what to do.
+function tellPages(): void {
+  for (const acc of state.accounts) {
+    const view = views.get(acc.id);
+    if (view && !view.webContents.isDestroyed()) {
+      view.webContents.send('account:quiet', !allows(acc, 'site'));
+    }
+  }
+}
+
+function setNotification(id: string | null, key: NotificationKey, shown: boolean): boolean {
+  if (id === null) {
+    state.notifications = chooseForAll(state.notifications, key, shown);
+  } else {
+    const acc = findAccount(id);
+    if (!acc) return false;
+    const own = chooseForAccount(state.notifications, acc.notifications, key, shown);
+    if (own) acc.notifications = own;
+    else delete acc.notifications;
+  }
+  tellPages();
+  scheduleSave();
+  notify();
+  return true;
 }
 
 // A system notification about an account: its name and color dot, and a click that goes to it.
-function notifyAccount(acc: Account, title: string, body: string): void {
-  if (!Notification.isSupported()) return;
+function notifyAccount(acc: Account, kind: NotificationKind, title: string, body: string): void {
+  if (!Notification.isSupported() || !allows(acc, kind)) return;
   const id = acc.id;
   const n = new Notification({
     title: `${acc.name} · ${title}`,
@@ -702,6 +739,7 @@ const autoMessage = createAutoMessage({
     const end = quota.sessions()[id]?.resetsAt;
     notifyAccount(
       acc,
+      job.kind,
       t(SENT_TITLES[job.kind]),
       end === undefined
         ? t('autoGreeting.sentBodyUnknown')
@@ -714,7 +752,7 @@ const autoMessage = createAutoMessage({
     const acc = findAccount(id);
     if (acc && job.kind === 'resume') dropResume(id, 'window-open');
     if (!acc || job.kind !== 'scheduled') return;
-    notifyAccount(acc, t('scheduled.skippedTitle'), t('scheduled.skippedBody'));
+    notifyAccount(acc, 'failure', t('scheduled.skippedTitle'), t('scheduled.skippedBody'));
   },
   onGaveUp: (id, job, reason: SendFailure) => {
     const acc = findAccount(id);
@@ -724,6 +762,7 @@ const autoMessage = createAutoMessage({
     if (job.kind === 'resume') dropResume(id, 'gave-up');
     notifyAccount(
       acc,
+      'failure',
       t(job.kind === 'resume' ? 'resume.failedTitle' : 'autoGreeting.failedTitle'),
       job.kind === 'greeting'
         ? t('autoGreeting.failedBody', { reason: why })
@@ -1542,13 +1581,14 @@ function publicState(): PublicState {
     localeOverride: state.localeOverride,
     theme: state.theme,
     palette: PALETTE,
-    providers: Object.values(PROVIDERS).map(({ id, label, autoSend }) => {
+    providers: Object.values(PROVIDERS).map(({ id, label, autoSend, usageBanner }) => {
       const icon = bundledIcons[id] ?? state.providerIcons[id];
       return {
         id,
         label,
         ...(icon ? { icon } : {}),
         ...(autoSend ? { autoSend: true as const } : {}),
+        ...(usageBanner ? { usageBanner: true as const } : {}),
       };
     }),
     accounts: state.accounts,
@@ -1594,6 +1634,7 @@ function publicState(): PublicState {
       ...Object.fromEntries(Object.keys(state.resumes).map((id) => [id, 'armed' as const])),
     },
     resume: { mode: state.resumeMode, text: state.resumeText },
+    notifications: state.notifications,
   };
 }
 
@@ -2733,6 +2774,9 @@ ipcMain.on('account:notification-shown', (event) => {
   if (!sender || !win || win.isDestroyed()) return;
   const seen = win.isFocused() && sender.view.getVisible();
   if (!unread.notify(sender.id, seen) || win.isFocused()) return;
+  // Muted: the account is marked, but the user is not called back.
+  const account = findAccount(sender.id);
+  if (account && !allows(account, 'site')) return;
   if (isMac) app.dock?.bounce('informational');
   else win.flashFrame(true);
 });
@@ -2747,6 +2791,13 @@ ipcMain.on('account:notification-click', (event) => {
     win.focus();
   }
   selectAccount(sender.id);
+});
+
+// A service page that loads asks whether to hold back its notifications (the arguments it was
+// created with would be out of date after a change).
+ipcMain.on('account:is-quiet', (event) => {
+  const acc = accountOfPage(event);
+  event.returnValue = acc ? !allows(acc, 'site') : false;
 });
 
 // The account whose service page (main frame) sent this message, if any.
@@ -2855,6 +2906,11 @@ handle('accounts:setResumeMode', (id, mode) => {
   if (id !== null && !isId(id)) return false;
   if (mode !== null && !isResumeMode(mode)) return false;
   return setResumeMode(id, mode);
+});
+handle('accounts:setNotification', (id, key, shown) => {
+  if (id !== null && !isId(id)) return false;
+  if (!isNotificationKey(key) || typeof shown !== 'boolean') return false;
+  return setNotification(id, key, shown);
 });
 handle('accounts:setResumeText', (text) => typeof text === 'string' && setResumeText(text));
 handle(

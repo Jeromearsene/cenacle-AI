@@ -65,13 +65,18 @@ export function webProbeScript(title: string, body: string, timeoutMs = TIMEOUT_
       resolve({ permission, event, error: error ?? null });
     };
     if (permission === 'unavailable') return finish('unavailable');
+    // the test is asked for: it shows even when this account's notifications are off
+    const cfg = window[Symbol.for('cenacle.notifications')];
     try {
+      if (cfg) cfg.testing = true;
       const n = new Notification(${JSON.stringify(title)}, { body: ${JSON.stringify(body)} });
       n.addEventListener('show', () => finish('show'));
       n.addEventListener('error', () => finish('error'));
       setTimeout(() => finish('timeout'), ${Math.max(0, Math.floor(timeoutMs))});
     } catch (e) {
       finish('throw', String(e));
+    } finally {
+      if (cfg) cfg.testing = false;
     }
   })`;
 }

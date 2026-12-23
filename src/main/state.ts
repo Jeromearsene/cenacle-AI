@@ -5,6 +5,11 @@ import { parseGrid, pruneTo } from '../shared/grid';
 import { isLocale } from '../shared/i18n';
 import { isId } from '../shared/id';
 import { parseLayouts } from '../shared/layouts';
+import {
+  defaultNotifications,
+  parseAccountNotifications,
+  parseNotifications,
+} from '../shared/notifications';
 import { activeFilter } from '../shared/provider-view';
 import type { SavedUsage } from '../shared/quota';
 import {
@@ -98,6 +103,7 @@ export function defaultState(): PersistedState {
     resumeText: '',
     resumes: {},
     wakeMac: false,
+    notifications: defaultNotifications(),
   };
 }
 
@@ -106,6 +112,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 function parseAccount(a: unknown): Account | null {
   if (!isRecord(a)) return null;
   const { id, name, color, provider, lastUrl } = a;
+  const notifications = parseAccountNotifications(a.notifications);
   if (!isId(id) || typeof name !== 'string' || typeof color !== 'string' || !COLOR_RE.test(color)) {
     return null;
   }
@@ -124,6 +131,7 @@ function parseAccount(a: unknown): Account | null {
     ...(isResumeMode(a.resumeMode) ? { resumeMode: a.resumeMode } : {}),
     // state v1 to v6: no "sidePanelClosed" field, the side panel was left as the service opens it
     ...(a.sidePanelClosed === true ? { sidePanelClosed: true as const } : {}),
+    ...(notifications ? { notifications } : {}),
   };
 }
 
@@ -330,6 +338,7 @@ export function parseState(raw: unknown): PersistedState {
     resumes: parseResumes(raw.resumes, accounts),
     // state v1 to v6: no "wakeMac" field, the Mac was never woken
     wakeMac: raw.wakeMac === true,
+    notifications: parseNotifications(raw.notifications),
   };
 }
 

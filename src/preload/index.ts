@@ -21,6 +21,8 @@ const api: MultiApi = {
   cancelScheduledMessage: (id: string) => ipcRenderer.invoke('accounts:cancelScheduled', id),
   setResumeMode: (id: string | null, mode: string | null) =>
     ipcRenderer.invoke('accounts:setResumeMode', id, mode),
+  setNotification: (id, key, shown) =>
+    ipcRenderer.invoke('accounts:setNotification', id, key, shown),
   setResumeText: (text: string) => ipcRenderer.invoke('accounts:setResumeText', text),
   acceptResume: (id: string, replaceScheduled: boolean) =>
     ipcRenderer.invoke('accounts:acceptResume', id, replaceScheduled),

@@ -43,6 +43,13 @@ export const CenacleMark = ({ size = 22 }: { size?: number }) => (
   </svg>
 );
 
+/** A bell: what Cénacle tells the user about. */
+export const BellIcon = () => (
+  <Icon size={17}>
+    <path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13zM8.5 17.5h3" />
+  </Icon>
+);
+
 /** Three full lines: the accounts in their own order. */
 export const ListIcon = () => (
   <Icon size={14}>

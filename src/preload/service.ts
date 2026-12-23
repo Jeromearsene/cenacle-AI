@@ -16,6 +16,8 @@ const SHOWN_EVENT = 'cenacle:notification-shown';
 interface Identity {
   name: string;
   icon: string;
+  /** The page's notifications are not to be shown. */
+  quiet?: boolean;
 }
 
 function readIdentity(): Identity {
@@ -38,6 +40,7 @@ const script = (identity: Identity, clickEvent: string, shownEvent: string) => `
   const cfg = w[KEY];
   cfg.name = ${JSON.stringify(identity.name)};
   cfg.icon = ${JSON.stringify(identity.icon)};
+  cfg.quiet = ${identity.quiet === true};
   if (cfg.installed) return;
   cfg.installed = true;
   const decorate = (title, options) => [
@@ -48,6 +51,12 @@ const script = (identity: Identity, clickEvent: string, shownEvent: string) => `
   if (Native) {
     class Notification extends Native {
       constructor(title, options) {
+        // Held back: the page gets a stand-in that shows nothing. The app is still told, so
+        // the account is marked as having something unseen. "Test notifications" goes through.
+        if (cfg.quiet && !cfg.testing) {
+          w.dispatchEvent(new CustomEvent(${JSON.stringify(shownEvent)}));
+          return Object.assign(new EventTarget(), { title: String(title), close() {} });
+        }
         super(...decorate(title, options));
         w.dispatchEvent(new CustomEvent(${JSON.stringify(shownEvent)}));
         this.addEventListener('click', () => w.dispatchEvent(new CustomEvent(${JSON.stringify(clickEvent)})));
@@ -60,6 +69,7 @@ const script = (identity: Identity, clickEvent: string, shownEvent: string) => `
   if (show) {
     proto.showNotification = function (title, options) {
       w.dispatchEvent(new CustomEvent(${JSON.stringify(shownEvent)}));
+      if (cfg.quiet) return Promise.resolve();
       return show.call(this, ...decorate(title, options));
     };
   }
@@ -70,6 +80,7 @@ const install = (identity: Identity) => {
 };
 
 let identity = readIdentity();
+identity.quiet = ipcRenderer.sendSync('account:is-quiet') === true;
 install(identity);
 
 // The account was renamed.
@@ -83,6 +94,12 @@ ipcRenderer.on('account:renamed', (_event, name: unknown) => {
 ipcRenderer.on('account:recolored', (_event, icon: unknown) => {
   if (typeof icon !== 'string') return;
   identity = { ...identity, icon };
+  install(identity);
+});
+
+// The notification choices changed.
+ipcRenderer.on('account:quiet', (_event, quiet: unknown) => {
+  identity = { ...identity, quiet: quiet === true };
   install(identity);
 });
 

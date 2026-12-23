@@ -8,10 +8,20 @@ import { api } from '../../use-multi';
 export const isMac = api.platform === 'darwin';
 
 export type SettingsPageId =
-  'general' | 'display' | 'layouts' | 'accounts' | 'automation' | 'shortcuts' | 'diagnostics';
+  | 'general'
+  | 'display'
+  | 'layouts'
+  | 'accounts'
+  | 'automation'
+  | 'notifications'
+  | 'shortcuts'
+  | 'diagnostics';
 
-/** Goes to another page of the settings; `shortcut` also brings that shortcut to the front. */
-export type Navigate = (page: SettingsPageId, shortcut?: ShortcutTarget) => void;
+/**
+ * Goes to another page of the settings; `shortcut` also brings that shortcut to the front, and
+ * `account` opens the page on that account.
+ */
+export type Navigate = (page: SettingsPageId, shortcut?: ShortcutTarget, account?: string) => void;
 
 export const BUTTON_CLASS =
   'h-7 cursor-pointer rounded-[7px] border border-line bg-transparent px-2.5 text-[12px] text-ink hover:bg-hover disabled:cursor-default disabled:opacity-60 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent';

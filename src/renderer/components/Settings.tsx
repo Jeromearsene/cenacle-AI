@@ -9,6 +9,7 @@ import { hideServiceViews } from '../views-hidden';
 import { IconButton } from './IconButton';
 import {
   BackIcon,
+  BellIcon,
   EqualizeIcon,
   KeyboardIcon,
   PersonIcon,
@@ -23,6 +24,7 @@ import { DiagnosticsPage } from './settings/DiagnosticsPage';
 import { DisplayPage } from './settings/DisplayPage';
 import { GeneralPage } from './settings/GeneralPage';
 import { LayoutsPage } from './settings/LayoutsPage';
+import { NotificationsPage } from './settings/NotificationsPage';
 import type { Navigate, SettingsPageId } from './settings/parts';
 import { ShortcutsPage } from './settings/ShortcutsPage';
 
@@ -32,6 +34,7 @@ const PAGES: { id: SettingsPageId; label: MessageKey; icon: ComponentType }[] = 
   { id: 'layouts', label: 'settings.layouts', icon: EqualizeIcon },
   { id: 'accounts', label: 'settings.accounts', icon: PersonIcon },
   { id: 'automation', label: 'settings.automation', icon: () => <RelaunchIcon size={17} /> },
+  { id: 'notifications', label: 'settings.notifications', icon: BellIcon },
   { id: 'shortcuts', label: 'settings.shortcuts', icon: KeyboardIcon },
   { id: 'diagnostics', label: 'settings.diagnostics', icon: PulseIcon },
 ];
@@ -96,11 +99,15 @@ export function Settings({
   // The shortcut a link of another page leads to.
   const [shortcut, setShortcut] = useState<ShortcutTarget | null>(null);
 
+  // The account a link of another page leads to.
+  const [account, setAccount] = useState<string | undefined>(undefined);
+
   const focusTab = useCallback((id: SettingsPageId) => {
     dialog.current?.querySelector<HTMLElement>(`#settings-tab-${id}`)?.focus();
   }, []);
-  const navigate: Navigate = (next, target) => {
+  const navigate: Navigate = (next, target, accountId) => {
     onPage(next);
+    setAccount(accountId);
     setShortcut(target ?? null);
     // The link that was pressed goes away with its page: the focus must stay in the dialog. A
     // shortcut takes it itself (see ShortcutField).
@@ -118,7 +125,10 @@ export function Settings({
   useEffect(() => {
     if (!open) return;
     focusTab(opened.current);
-    return () => setShortcut(null);
+    return () => {
+      setShortcut(null);
+      setAccount(undefined);
+    };
   }, [open, focusTab]);
 
   useEffect(() => {
@@ -236,6 +246,7 @@ export function Settings({
             {page === 'layouts' && <LayoutsPage state={state} onShown={onClose} />}
             {page === 'accounts' && <AccountsPage state={state} navigate={navigate} />}
             {page === 'automation' && <AutomationPage state={state} />}
+            {page === 'notifications' && <NotificationsPage state={state} initial={account} />}
             {page === 'shortcuts' && <ShortcutsPage state={state} focused={shortcut} />}
             {page === 'diagnostics' && <DiagnosticsPage />}
           </div>

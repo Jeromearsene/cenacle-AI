@@ -1,9 +1,10 @@
 import { useRef } from 'preact/hooks';
-import type { PublicState } from '../../../shared/types';
+import type { Account, PublicState } from '../../../shared/types';
 import { useT } from '../../i18n';
 import { api } from '../../use-multi';
 import { AccountBadge } from '../AccountBadge';
 import { ColorSwatches } from '../ColorSwatches';
+import { accountKinds, KIND_TITLES } from './NotificationsPage';
 import { LINK_CLASS, type Navigate } from './parts';
 import { RelaunchSwitch, relaunchable } from './RelaunchSwitch';
 
@@ -64,12 +65,54 @@ export function AccountsPage({ state, navigate }: { state: PublicState; navigate
                     </p>
                   )}
                 </div>
+                <NotificationSummary state={state} account={acc} navigate={navigate} />
               </div>
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+/** What this account's notifications do, and the way to where it is chosen. */
+function NotificationSummary({
+  state,
+  account,
+  navigate,
+}: {
+  state: PublicState;
+  account: Account;
+  navigate: Navigate;
+}) {
+  const t = useT();
+  const own = account.notifications;
+  const list = accountKinds(state, account)
+    .filter((kind) => own?.kinds?.[kind] !== undefined)
+    .map((kind) => t(KIND_TITLES[kind]))
+    .join(', ');
+  const summary = !own
+    ? t('settings.notifLikeOthers')
+    : own.muted
+      ? t('settings.notifAccountOff')
+      : t('settings.notifOwnList', { list });
+  return (
+    <div class="mt-2.5 flex items-center gap-2.5 border-t border-line pt-2">
+      <span class="min-w-0 flex-1">
+        <span class="block font-medium text-ink">{t('settings.notifications')}</span>
+        <span class="block text-[11px] text-muted" data-testid={`notif-summary-${account.id}`}>
+          {summary}
+        </span>
+      </span>
+      <button
+        type="button"
+        class={LINK_CLASS}
+        aria-label={t('settings.notifEditOf', { name: account.name })}
+        onClick={() => navigate('notifications', undefined, account.id)}
+      >
+        {t(own ? 'settings.notifChange' : 'settings.notifCustomize')}
+      </button>
+    </div>
   );
 }
 

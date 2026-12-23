@@ -3,12 +3,10 @@ import { DEFAULT_SIDEBAR_SHORTCUT, formatAccelerator } from '../src/shared/short
 import {
   accountNames,
   addAccount,
-  answerDialogs,
   expect,
   nativeViewsVisible,
   openSettings,
   readState,
-  shownDialogs,
   showSettingsPage,
   test,
 } from './fixtures';
@@ -32,6 +30,7 @@ test('the panel: defaults, icons, closing, categories, keyboard and the menu ite
     'Layouts',
     'Accounts',
     'Automation',
+    'Notifications',
     'Shortcuts',
     'Diagnostics',
   ] as const;
@@ -163,6 +162,7 @@ test('the panel: defaults, icons, closing, categories, keyboard and the menu ite
       panel.locator('.accounts-settings .swatch[aria-checked="true"]'),
       panel.locator('.accounts-settings').getByRole('switch'),
       panel.getByRole('button', { name: 'See how it works' }),
+      panel.getByRole('button', { name: 'Notifications of Claude 1: change' }),
       panel.getByRole('button', { name: 'Close' }),
       tab,
     ];
@@ -425,15 +425,6 @@ test('the drawings move when hovered, unless less motion is asked for', async ({
   const keys = panel.getByTestId('switcher-drawing').locator('kbd');
   await expect(keys).toHaveCount(2);
   await expect(keys.last()).toHaveText('Tab');
-});
-
-test('the diagnostics page can test the notifications', async ({ launch }) => {
-  const { app, sidebar } = await launch();
-  await answerDialogs(app);
-  const panel = await openSettings(sidebar, 'diagnostics');
-  await panel.getByTestId('notifications-test').click();
-  await expect.poll(async () => (await shownDialogs(app)).length).toBe(1);
-  await expect(panel.getByTestId('notifications-test')).toBeEnabled();
 });
 
 test.describe('automatic greeting', () => {

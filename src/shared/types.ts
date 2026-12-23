@@ -4,6 +4,7 @@ import type { Area, Divider, DropZone, GridNode } from './grid';
 import type { Locale } from './i18n';
 import type { SavedLayout } from './layouts';
 import type { ResourceUsage } from './metrics';
+import type { AccountNotifications, NotificationKey, NotificationSettings } from './notifications';
 import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
 import type { ArmedResume, ResumeMode, ResumeStage } from './resume';
 import type { SearchResultEvent, SearchTarget } from './search';
@@ -48,6 +49,8 @@ export interface Account {
   autoGreeting?: boolean;
   /** What this account does when the limit interrupts an answer; absent: the global choice. */
   resumeMode?: ResumeMode;
+  /** Where this account departs from the common notification choice. */
+  notifications?: AccountNotifications;
 }
 
 /** `manual`: the order of the accounts as they are (shortcuts follow it). `provider`: grouped by service. */
@@ -118,6 +121,8 @@ export interface PersistedState {
   resumes: Record<string, ArmedResume>;
   /** Wake the Mac from sleep for the end of a usage window (see main/wake.ts). */
   wakeMac: boolean;
+  /** Which notifications are shown, for every account (see shared/notifications.ts). */
+  notifications: NotificationSettings;
 }
 
 /** Position of a cell (header + service view below it), in window pixels. */
@@ -141,6 +146,8 @@ export interface ProviderInfo {
   icon?: string;
   /** Accounts of this service can say hello by themselves (see `Account.autoGreeting`). */
   autoSend?: true;
+  /** The usage limit of this service's accounts is followed. */
+  usageBanner?: true;
 }
 
 /** What the interface receives from the main process. */
@@ -190,6 +197,8 @@ export interface PublicState {
    * account id. An account in `quotas` has the exact time from the page: that one wins.
    */
   sessions: Record<string, QuotaSession>;
+  /** Which notifications are shown, for every account. */
+  notifications: NotificationSettings;
   /** Accounts with a message waiting for the end of their usage window, by account id. */
   scheduled: Record<string, { text: string; newChat: boolean }>;
   /** Accounts interrupted by the limit: a resume offered to the user, or armed; by account id. */
@@ -246,6 +255,11 @@ export interface MultiApi {
    * does unless it says otherwise (`id` null). A null `mode` gives an account back the global one.
    */
   setResumeMode(id: string | null, mode: ResumeMode | null): Promise<boolean>;
+  /**
+   * Shows or hides one kind of notification (`all`: every kind), for every account (`id` null)
+   * or for one. An account set as the others follows them again.
+   */
+  setNotification(id: string | null, key: NotificationKey, shown: boolean): Promise<boolean>;
   /** Sets what a resume writes; empty gives back the default text. False when it is too long. */
   setResumeText(text: string): Promise<boolean>;
   /**

@@ -56,12 +56,20 @@ jobs:
       - name: Install dependencies
         run: yarn install --immutable
 
-      # The same tools as the release workflow (see scripts/screenshots/fonts.conf).
+      # The same tools as the release workflow (see scripts/screenshots/fonts.conf). Cached: a
+      # plain `apt-get install` here pulls ffmpeg and its dependencies (tens of MB) from the
+      # shared Ubuntu mirror on every run, which can take several minutes when the mirror is slow;
+      # restoring them from the GitHub Actions cache instead keeps this to a few seconds once the
+      # cache is warm.
       - name: Install the capture tools
+        uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: fonts-inter ffmpeg webp
+          version: "1.0"
+
+      - name: Configure the capture font
         shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y fonts-inter ffmpeg webp
           mkdir -p ~/.config/fontconfig
           cp scripts/screenshots/fonts.conf ~/.config/fontconfig/fonts.conf
 

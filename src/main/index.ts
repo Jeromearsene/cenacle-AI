@@ -126,7 +126,7 @@ import {
   type ShortcutCapture,
   type WakeOutcome,
 } from '../shared/types';
-import { dotDataUrl, identityArgument } from './account-notifications';
+import { dotDataUrl, type NotificationIdentity } from './account-notifications';
 import { dockIconFile, windowIconFile } from './app-icon';
 import { type AutoMessageTrace, createAutoMessage } from './auto-message';
 import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
@@ -1327,7 +1327,6 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
       nodeIntegration: false,
       // Exposes nothing to the page: only dresses up its notifications (account name + color dot).
       preload: path.join(__dirname, '../preload/service.js'),
-      additionalArguments: [identityArgument({ name: acc.name, icon: dotDataUrl(acc.color) })],
     },
   });
   const wc = view.webContents;
@@ -2806,6 +2805,15 @@ function accountOfPage(event: IpcMainEvent | IpcMainInvokeEvent): Account | unde
   if (!entry || event.senderFrame !== event.sender.mainFrame) return undefined;
   return findAccount(entry[0]);
 }
+
+// The name and color dot the page's notifications carry, asked by its preload at each load.
+ipcMain.on('account:identity', (event) => {
+  const acc = accountOfPage(event);
+  const identity: NotificationIdentity | null = acc
+    ? { name: acc.name, icon: dotDataUrl(acc.color) }
+    : null;
+  event.returnValue = identity;
+});
 
 // The usage banner read in a service page. Only the main frame of a service that has such a
 // banner is listened to, and the text is bounded: it is parsed, never displayed or stored.

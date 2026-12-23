@@ -58,13 +58,8 @@ export function dotPng(color: string, size = 128): Buffer {
 export const dotDataUrl = (color: string): string =>
   `data:image/png;base64,${dotPng(color).toString('base64')}`;
 
-/** What the preload of a service page receives (as a command-line argument). */
+/** What the preload of a service page is told, each time a page loads. */
 export interface NotificationIdentity {
   name: string;
   icon: string;
 }
-
-export const ARG_PREFIX = '--cenacle-notifications=';
-
-export const identityArgument = (identity: NotificationIdentity): string =>
-  ARG_PREFIX + Buffer.from(JSON.stringify(identity)).toString('base64');

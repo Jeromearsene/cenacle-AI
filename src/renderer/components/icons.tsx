@@ -238,6 +238,14 @@ export const SingleLayoutIcon = () => (
   </Icon>
 );
 
+/** A gear: the button that opens the settings. */
+export const GearIcon = ({ size = 20 }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M8.3 4.4 L8.6 2.1 L11.4 2.1 L11.7 4.4 L12.8 4.8 L14.6 3.4 L16.6 5.4 L15.2 7.2 L15.6 8.3 L17.9 8.6 L17.9 11.4 L15.6 11.7 L15.2 12.8 L16.6 14.6 L14.6 16.6 L12.8 15.2 L11.7 15.6 L11.4 17.9 L8.6 17.9 L8.3 15.6 L7.2 15.2 L5.4 16.6 L3.4 14.6 L4.8 12.8 L4.4 11.7 L2.1 11.4 L2.1 8.6 L4.4 8.3 L4.8 7.2 L3.4 5.4 L5.4 3.4 L7.2 4.8z" />
+    <circle cx="10" cy="10" r="2.6" />
+  </Icon>
+);
+
 /** Three sliders: the general settings. */
 export const SlidersIcon = () => (
   <Icon size={17}>

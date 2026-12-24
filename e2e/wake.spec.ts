@@ -18,7 +18,7 @@ import {
   wholeSecond,
 } from '../src/main/wake';
 import { openSession } from '../src/shared/quota';
-import { editState, expect, openSettings, readState, test } from './fixtures';
+import { editState, expect, openSettings, readState, showAutomationTab, test } from './fixtures';
 
 const at = (h: number, m: number, s = 0) => new Date(2026, 11, 2, h, m, s).getTime();
 
@@ -239,7 +239,9 @@ test.describe('in the app', () => {
     test.skip(process.platform === 'darwin', 'a Mac has it');
     const { sidebar } = await launch();
     const panel = await openSettings(sidebar, 'automation');
-    await expect(panel.getByRole('switch', { name: /Wake the Mac/ })).toHaveCount(0);
+    await expect(panel.getByRole('tab', { name: 'Wake the Mac' })).toHaveCount(0);
+    await showAutomationTab(panel, 'greeting');
+    await panel.getByRole('button', { name: 'How it works, and good to know' }).click();
     await expect(panel.getByRole('button', { name: 'See “Wake the Mac”' })).toHaveCount(0);
   });
 
@@ -262,7 +264,10 @@ test.describe('in the app', () => {
     const { app, sidebar } = await launch({ env: { CENACLE_TEST_WAKE_LOG: log } });
     const panel = await openSettings(sidebar, 'automation');
     const wake = panel.getByTestId('wake-mac');
+    await showAutomationTab(panel, 'wake');
     await expect(wake).toHaveAttribute('aria-checked', 'false');
+    await showAutomationTab(panel, 'greeting');
+    await panel.getByRole('button', { name: 'How it works, and good to know' }).click();
     // the note on a sleeping computer leads to this setting
     await panel.getByRole('button', { name: 'See “Wake the Mac”' }).click();
     await expect(wake).toBeFocused();
@@ -304,6 +309,7 @@ test.describe('in the app', () => {
 
     const { app, sidebar } = await launch({ env: { CENACLE_TEST_WAKE_LOG: log } });
     const panel = await openSettings(sidebar, 'automation');
+    await showAutomationTab(panel, 'wake');
     await panel.getByTestId('wake-mac').click();
     await expect(panel.getByTestId('wake-mac')).toHaveAttribute('aria-checked', 'true');
     await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -325,6 +331,7 @@ test.describe('in the app', () => {
 
     const { app, sidebar } = await launch({ env: { CENACLE_TEST_WAKE_LOG: log } });
     const panel = await openSettings(sidebar, 'automation');
+    await showAutomationTab(panel, 'wake');
     await panel.getByTestId('wake-mac').click();
     await expect
       .poll(() => readLog(log))
@@ -353,6 +360,7 @@ test.describe('in the app', () => {
 
     const { app, sidebar } = await launch({ env: { CENACLE_TEST_WAKE_LOG: log } });
     const panel = await openSettings(sidebar, 'automation');
+    await showAutomationTab(panel, 'wake');
     await panel.getByTestId('wake-mac').click();
     await expect.poll(() => readLog(log)).toContain(`schedule wake ${expected} Cenacle`);
 

@@ -4,7 +4,7 @@ import { useT } from '../../i18n';
 import { api } from '../../use-multi';
 import { AccountBadge } from '../AccountBadge';
 import { SegmentedControl } from '../SegmentedControl';
-import { Section, Subtitle } from './parts';
+import { Subtitle } from './parts';
 import { relaunchable } from './RelaunchSwitch';
 
 const MODES: readonly ResumeMode[] = ['off', 'propose', 'auto'];
@@ -24,7 +24,8 @@ export function ResumeSection({ state }: { state: PublicState }) {
   const mode = state.resume.mode;
   const label = (m: ResumeMode) => t(`resume.mode.${m}`);
   return (
-    <Section title={t('settings.resumeTitle')} hint={t('settings.resumeIntro')}>
+    <div>
+      <p class="mt-0 mb-2.5 text-muted">{t('settings.resumeIntro')}</p>
       {accounts.length === 0 ? (
         <p class="m-0 text-muted">{t('settings.resumeNoAccount', { services })}</p>
       ) : (
@@ -96,6 +97,6 @@ export function ResumeSection({ state }: { state: PublicState }) {
           <p class="mt-2 mb-0 text-[11px] text-muted">{t('settings.resumeNote')}</p>
         </>
       )}
-    </Section>
+    </div>
   );
 }

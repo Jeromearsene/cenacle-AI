@@ -54,7 +54,7 @@ export function AccountsPage({ state, navigate }: { state: PublicState; navigate
                       <button
                         type="button"
                         class={LINK_CLASS}
-                        onClick={() => navigate('automation')}
+                        onClick={() => navigate('automation', undefined, undefined, 'greeting')}
                       >
                         {t('settings.relaunchHow')}
                       </button>

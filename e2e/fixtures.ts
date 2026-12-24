@@ -415,7 +415,10 @@ export async function openSettings(sidebar: Page, page?: SettingsPage) {
   await sidebar.locator('#settings > button').click();
   const panel = sidebar.locator('[role="dialog"]');
   // Opening moves focus to the selected category; also a sign the Escape listener is attached.
-  await expect(panel.locator('[role="tab"][aria-selected="true"]')).toBeFocused();
+  // (the categories only: the Automation page has tabs of its own)
+  await expect(
+    panel.locator('[aria-orientation="vertical"] [role="tab"][aria-selected="true"]')
+  ).toBeFocused();
   if (page) await showSettingsPage(panel, page);
   return panel;
 }
@@ -424,6 +427,15 @@ export async function openSettings(sidebar: Page, page?: SettingsPage) {
 export async function showSettingsPage(panel: Locator, page: SettingsPage): Promise<void> {
   await panel.locator(`#settings-tab-${page}`).click();
   await expect(panel.locator(`#settings-tab-${page}`)).toHaveAttribute('aria-selected', 'true');
+}
+
+/** Shows one subject of the Automation page. */
+export async function showAutomationTab(
+  panel: Locator,
+  tab: 'resume' | 'greeting' | 'wake'
+): Promise<void> {
+  await panel.locator(`#automation-tab-${tab}`).click();
+  await expect(panel.locator(`#automation-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
 }
 
 /** The state the main process gives to the interface. */

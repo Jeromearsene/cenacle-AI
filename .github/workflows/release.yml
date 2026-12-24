@@ -9,7 +9,9 @@ name: Release
 #   builds the installers of that release again and attaches them: for a release whose
 #   installers are missing or failed to upload.
 # - once the installers are attached, a pull request points the Homebrew cask (Casks/cenacle.rb)
-#   at the new release: merging it is what makes `brew upgrade` offer the new version.
+#   at the new release; it merges itself once its own checks (the "Homebrew cask" and "CI"
+#   workflows) pass, which is what makes `brew upgrade` offer the new version. A failure leaves
+#   it open for a manual look instead.
 # - each time the "Version packages" pull request is opened or updated, the screenshots of the
 #   docs and the website are retaken from main and pushed to it when they changed: they are
 #   released together with the version they show. If that pull request is merged before they
@@ -264,7 +266,9 @@ jobs:
     # Only when every installer is attached: `build` is skipped or failed otherwise.
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Generous: on top of the job's own steps, it waits for the pull request's own CI and
+    # Homebrew cask checks, the slower of which (cask.yml) has its own 20-minute timeout.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with:
@@ -316,7 +320,24 @@ jobs:
           if [ "$(gh pr list --head "$branch" --state open --json number --jq length)" = "0" ]; then
             gh pr create --base main --head "$branch" \
               --title "chore: update the Homebrew cask to $version" \
-              --body "Points \`Casks/cenacle.rb\` at release $TAG: new version and SHA-256 of the two macOS disk images, read from the release. Merge it so that \`brew upgrade --cask cenacle\` offers $version."
+              --body "Points \`Casks/cenacle.rb\` at release $TAG: new version and SHA-256 of the two macOS disk images, read from the release. It merges itself once its checks pass; a failure leaves it here for a manual look."
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || needs.version.outputs.tag }}
+      # No branch protection requires these checks (see the comment in ci.yml about a required
+      # check left waiting forever on a pull request that never runs it): a required check on
+      # `main` would apply to every pull request, including ones that never touch Casks/**.
+      # Waiting here instead, scoped to this one pull request, avoids that trap.
+      - name: Wait for its checks, then merge it
+        if: steps.cask.outputs.changed == 'true'
+        shell: bash
+        run: |
+          branch="chore/homebrew-cask-${TAG#v}"
+          if gh pr checks "$branch" --watch --fail-fast; then
+            gh pr merge "$branch" --merge --delete-branch
+          else
+            echo "::warning::The Homebrew cask pull request's checks did not pass: left open for a manual look."
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,5 +1,15 @@
 # cenacle-ai
 
+## 1.1.0
+
+### Minor Changes
+
+- [#281](https://github.com/Jeromearsene/cenacle-AI/pull/281) [`6435492`](https://github.com/Jeromearsene/cenacle-AI/commit/6435492ca3dc1e67145b73c1e7b4d7310b5625cc) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Settings > Automation is split into tabs (Resume, Greeting, Wake the Mac), with the order of sending on one line above them and the explanations folded away until asked for.
+
+### Patch Changes
+
+- [#280](https://github.com/Jeromearsene/cenacle-AI/pull/280) [`0af7fbe`](https://github.com/Jeromearsene/cenacle-AI/commit/0af7fbe5818f16d01dc95829eb533c61814852e3) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Settings > Automation: each account of the resume and relaunch lists now shows the icon of its service.
+
 ## 1.0.1
 
 ### Patch Changes

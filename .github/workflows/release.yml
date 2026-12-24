@@ -131,12 +131,17 @@ jobs:
       # Cached: a plain `apt-get install` here pulls imagemagick, ffmpeg and their dependencies
       # (around 100 MB) from the shared Ubuntu mirror on every run, which can take over ten
       # minutes when the mirror is slow; restoring them from the GitHub Actions cache instead
-      # keeps this to a few seconds once the cache is warm.
+      # keeps this to a few seconds once the cache is warm. execute_install_scripts is needed
+      # even on a cache hit: ImageMagick's `magick`/`convert` commands are wired up by
+      # update-alternatives in the package's postinst, which isn't part of `dpkg -L` and so
+      # isn't in the cached file list — without replaying it, the restored package is missing
+      # that entry point and `yarn site:images` fails with "ImageMagick ... was not found".
       - name: Install the capture tools
         uses: awalsh128/cache-apt-pkgs-action@v1
         with:
           packages: fonts-inter imagemagick ffmpeg webp
           version: "1.0"
+          execute_install_scripts: true
 
       - name: Configure the capture font
         shell: bash

@@ -332,4 +332,16 @@ test.describe('the settings of the resume', () => {
     expect(saved.resumeMode).toBe('off');
     expect(saved.resumeText).toBe('Go on please');
   });
+
+  test('the choices of an account hold on one line, in French too', async ({ launch }) => {
+    const { sidebar } = await launch({ lang: 'fr' });
+    await sidebar.locator('#settings-button').click();
+    await sidebar.locator('#settings-tab-automation').click();
+    const choices = sidebar.locator('[data-effective]').first().getByRole('radio');
+    await expect(choices).toHaveCount(4);
+    const tops = await choices.evaluateAll((all) =>
+      all.map((el) => el.getBoundingClientRect().top)
+    );
+    expect(new Set(tops).size).toBe(1);
+  });
 });

@@ -164,7 +164,7 @@ import {
   type Provider,
   providerOf,
 } from './providers';
-import { createProbeLimiter, readProbeReport } from './push-probe';
+import { createProbeLimiter, readProbeReport, watchPushRequests } from './push-probe';
 import { createQuotaTracker } from './quota';
 import { createResponseProbe, type ResponseProbe } from './response-probe';
 import { captureScript, parseCaptureOutcome } from './search-capture';
@@ -1325,6 +1325,13 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
         : undefined
     );
   }
+
+  // What the service asks of its server about notifications (a switch of its settings, a push key):
+  // method, address without identifiers, status, never a header or a body. For the diagnostics
+  // journal only; nothing changes for the page.
+  watchPushRequests(session.fromPartition(partition), new URL(urlOf(acc)).origin, (detail) => {
+    if (probeLimiter.allow(acc.id)) journal.record('notification-request', who(acc.id), detail);
+  });
 
   const view = new WebContentsView({
     webPreferences: {

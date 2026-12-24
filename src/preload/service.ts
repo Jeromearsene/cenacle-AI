@@ -88,9 +88,12 @@ const probeScript = (probeEvent: string) => `(() => {
   const report = (event, detail) => {
     try {
       const text = JSON.stringify({ event, detail });
-      // The same answer again (a page that asks every few seconds) is told once.
-      if (last[event] === text) return;
-      last[event] = text;
+      // The same answer again (a page that asks every few seconds) is told once in a while: a page
+      // that asks again when a switch is flipped must show.
+      const before = last[event];
+      const at = Date.now();
+      if (before && before.text === text && at - before.at < 5000) return;
+      last[event] = { text, at };
       w.dispatchEvent(new CustomEvent(${JSON.stringify(probeEvent)}, { detail: text }));
     } catch {}
   };
@@ -183,11 +186,23 @@ const probeScript = (probeEvent: string) => `(() => {
     (ok, seen, value) =>
       report('push-subscription', outcome(ok, seen, value, { has: !!value, host: value ? hostOf(value.endpoint) : undefined }))
   );
-  watch(
+  const permissionState = watch(
     w.PushManager && w.PushManager.prototype,
     'permissionState',
     () => ({}),
     (ok, seen, value) => report('push-permission-state', outcome(ok, seen, value, { state: value }))
+  );
+  // Only the questions about notifications and push: a page asks about many other things.
+  watch(
+    w.Permissions && w.Permissions.prototype,
+    'query',
+    (args) => {
+      const name = args[0] && args[0].name;
+      return name === 'notifications' || name === 'push' ? { name } : {};
+    },
+    (ok, seen, value) => {
+      if (seen.name) report('permissions-query', outcome(ok, seen, value, { state: value && value.state }));
+    }
   );
   watch(
     w.ServiceWorkerContainer && w.ServiceWorkerContainer.prototype,
@@ -202,8 +217,26 @@ const probeScript = (probeEvent: string) => `(() => {
     (ok, seen, value) => report('notification-permission', ok ? { result: value } : { error: why(value) })
   );
 
+  const pathOf = (url) => {
+    try {
+      return new URL(url).pathname;
+    } catch {
+      return undefined;
+    }
+  };
+  // Whether the page believes it is on screen: a hidden page may hold its notifications back.
+  const visibility = () =>
+    report('page-visibility', {
+      state: document.visibilityState === 'visible' ? 'visible' : 'hidden',
+      focus: document.hasFocus(),
+    });
+  document.addEventListener('visibilitychange', visibility);
+  w.addEventListener('focus', visibility);
+  w.addEventListener('blur', visibility);
+
   // What the page could use and what it had set up already, once it has loaded.
   const snapshot = async () => {
+    visibility();
     const detail = {
       permission: w.Notification ? w.Notification.permission : 'none',
       notification: 'Notification' in w,
@@ -217,6 +250,27 @@ const probeScript = (probeEvent: string) => `(() => {
       ]);
       if (registrations) {
         detail.registrations = registrations.length;
+        for (const registration of registrations.slice(0, 3)) {
+          const worker = registration.active || registration.waiting || registration.installing;
+          report('sw-registration', {
+            scope: pathOf(registration.scope) === '/' ? 'root' : 'path',
+            script: worker ? pathOf(worker.scriptURL) : undefined,
+            state: registration.active
+              ? 'active'
+              : registration.waiting
+                ? 'waiting'
+                : registration.installing
+                  ? 'installing'
+                  : 'none',
+          });
+        }
+        if (permissionState && registrations[0]) {
+          try {
+            detail.pushPermission = await permissionState.call(registrations[0].pushManager, {
+              userVisibleOnly: true,
+            });
+          } catch {}
+        }
         if (getSubscription) {
           let subscribed = 0;
           for (const registration of registrations) {

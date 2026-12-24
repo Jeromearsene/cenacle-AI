@@ -216,6 +216,12 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
       res.end();
       return;
     }
+    // A service worker a test can register (it does nothing).
+    if (req.method === 'GET' && pathname === '/probe-sw.js') {
+      res.setHeader('content-type', 'text/javascript; charset=utf-8');
+      res.end("self.addEventListener('fetch', () => {});");
+      return;
+    }
     if (req.method === 'GET' && pathname === '/chat/panel') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(PANEL_PAGE);

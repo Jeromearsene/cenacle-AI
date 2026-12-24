@@ -1,6 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createProbeLimiter, readProbeReport } from '../src/main/push-probe';
+import {
+  type CompletedRequest,
+  createProbeLimiter,
+  maskPath,
+  readProbeReport,
+  readPushRequest,
+  watchPushRequests,
+} from '../src/main/push-probe';
 import { evalIn, expect, test, waitForServices } from './fixtures';
 
 const report = (event: string, detail: unknown) => JSON.stringify({ event, detail });
@@ -99,6 +106,135 @@ test.describe('what a page reports about notifications', () => {
       event: 'sw-register',
       detail: {},
     });
+  });
+
+  test('the visibility, the service workers and the permission questions are read too', () => {
+    expect(readProbeReport(report('page-visibility', { state: 'hidden', focus: false }))).toEqual({
+      event: 'page-visibility',
+      detail: { state: 'hidden', focus: false },
+    });
+    expect(readProbeReport(report('page-visibility', { state: 'my title' }))?.detail).toEqual({});
+    expect(
+      readProbeReport(
+        report('sw-registration', { scope: 'root', script: '/sw.js', state: 'active', extra: 1 })
+      )
+    ).toEqual({
+      event: 'sw-registration',
+      detail: { scope: 'root', script: '/sw.js', state: 'active' },
+    });
+    expect(
+      readProbeReport(
+        report('permissions-query', { ok: true, name: 'notifications', state: 'granted' })
+      )
+    ).toEqual({
+      event: 'permissions-query',
+      detail: { ok: true, name: 'notifications', state: 'granted' },
+    });
+    // The page asks about many other things: only these two are of interest.
+    expect(readProbeReport(report('permissions-query', { name: 'geolocation' }))?.detail).toEqual(
+      {}
+    );
+  });
+});
+
+test.describe('what a page asks of its server about notifications', () => {
+  const origin = 'https://claude.ai';
+  const done = (
+    url: string,
+    method = 'GET',
+    more: Partial<CompletedRequest> = {}
+  ): CompletedRequest => ({
+    url,
+    method,
+    statusCode: 200,
+    resourceType: 'xhr',
+    webContentsId: 3,
+    ...more,
+  });
+  const ORG = '3f2a1c9e-1111-4222-8333-444455556666';
+
+  test('an address keeps its words and loses what could name something', () => {
+    expect(maskPath(`/api/organizations/${ORG}/notification_preferences`)).toBe(
+      '/api/organizations/:id/notification_preferences'
+    );
+    expect(maskPath('/api/users/jerome@example.com/push')).toBe('/api/users/:id/push');
+    expect(maskPath('/api/v1/push/12345')).toBe('/api/v1/push/:id');
+    expect(maskPath('/api/push/AbC123dEf456')).toBe('/api/push/:id');
+    expect(maskPath('/')).toBe('/');
+    expect(maskPath('/a/b/c/d/e/f/g/h/i/j')).toBe('/a/b/c/d/e/f/g/h');
+  });
+
+  test('a change of the notification settings is kept, without its query', () => {
+    const read = readPushRequest(
+      done(`${origin}/api/organizations/${ORG}/notification_preferences?token=secret`, 'PUT'),
+      origin
+    );
+    expect(read).toEqual({
+      method: 'PUT',
+      path: '/api/organizations/:id/notification_preferences',
+      status: 200,
+      from: 'page',
+    });
+    expect(JSON.stringify(read)).not.toContain('secret');
+    expect(JSON.stringify(read)).not.toContain(ORG);
+  });
+
+  test('a request of push is kept whatever its method, a read of the settings is not', () => {
+    expect(readPushRequest(done(`${origin}/api/push/vapid`), origin)?.path).toBe('/api/push/vapid');
+    expect(
+      readPushRequest(done(`${origin}/api/web_push/subscriptions`, 'DELETE'), origin)?.method
+    ).toBe('DELETE');
+    expect(readPushRequest(done(`${origin}/api/account/settings`), origin)).toBeUndefined();
+    expect(readPushRequest(done(`${origin}/api/account/settings`, 'PATCH'), origin)?.path).toBe(
+      '/api/account/settings'
+    );
+    // A message sent to the service, a page of the app: not about notifications.
+    expect(
+      readPushRequest(
+        done(`${origin}/api/organizations/${ORG}/chat_conversations/${ORG}/completion`, 'POST'),
+        origin
+      )
+    ).toBeUndefined();
+    expect(readPushRequest(done(`${origin}/chat/${ORG}`), origin)).toBeUndefined();
+  });
+
+  test('another site, a script, a preflight and what is not an address are left out', () => {
+    expect(readPushRequest(done('https://example.com/api/push/vapid'), origin)).toBeUndefined();
+    expect(
+      readPushRequest(
+        done(`${origin}/static/push-chunk.js`, 'GET', { resourceType: 'script' }),
+        origin
+      )
+    ).toBeUndefined();
+    expect(readPushRequest(done(`${origin}/api/push`, 'OPTIONS'), origin)).toBeUndefined();
+    expect(readPushRequest(done('not an address'), origin)).toBeUndefined();
+  });
+
+  test('a request that no page sent (a service worker) is told apart', () => {
+    const { webContentsId: _page, ...worker } = done(`${origin}/api/push/vapid`);
+    expect(readPushRequest(worker, origin)?.from).toBe('other');
+  });
+
+  test('the observer listens to the service only, and tells a request once in a while', () => {
+    const calls: { urls: string[] }[] = [];
+    let listener: ((details: CompletedRequest) => void) | undefined;
+    const ses = {
+      webRequest: {
+        onCompleted: (filter: { urls: string[] }, fn: (details: CompletedRequest) => void) => {
+          calls.push(filter);
+          listener = fn;
+        },
+      },
+    };
+    const told: unknown[] = [];
+    watchPushRequests(ses as never, origin, (detail) => told.push(detail));
+    expect(calls).toEqual([{ urls: [`${origin}/*`] }]);
+    const push = done(`${origin}/api/push/vapid`);
+    listener?.(push);
+    listener?.(push);
+    listener?.(done(`${origin}/api/push/subscriptions`, 'POST'));
+    listener?.(done(`${origin}/api/bootstrap`));
+    expect(told).toHaveLength(2);
   });
 });
 
@@ -241,5 +377,93 @@ test.describe('notifications and push in the diagnostics journal', () => {
     const raw = fs.readFileSync(path.join(userDataDir, 'diagnostics.json'), 'utf8');
     expect(raw).not.toContain('secret-text');
     expect(raw).not.toContain('send-message');
+  });
+
+  test('a change of settings the page sends to its server is journaled without query or body', async ({
+    launch,
+    service,
+    userDataDir,
+  }) => {
+    const { app } = await launch();
+    const [view] = await waitForServices(app, new URL(service.url).origin, 1);
+    const org = '3f2a1c9e-1111-4222-8333-444455556666';
+    const status = await evalIn<number>(
+      app,
+      view as number,
+      `fetch('/api/organizations/${org}/notification_preferences?token=secret-token', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ push: 'secret-body' }),
+      }).then((response) => response.status)`
+    );
+    expect(status).toBe(200);
+
+    await expect
+      .poll(() => journaled(userDataDir, 'notification-request'), SAVED)
+      .not.toHaveLength(0);
+    const [entry] = journaled(userDataDir, 'notification-request');
+    expect(entry?.account).toMatch(/\(claude\) #/);
+    expect(entry?.detail).toEqual({
+      method: 'PUT',
+      path: '/api/organizations/:id/notification_preferences',
+      status: 200,
+      from: 'page',
+    });
+    const raw = fs.readFileSync(path.join(userDataDir, 'diagnostics.json'), 'utf8');
+    for (const secret of ['secret-token', 'secret-body', org]) expect(raw).not.toContain(secret);
+  });
+
+  test('whether the page believes it is on screen is journaled at load', async ({
+    launch,
+    userDataDir,
+  }) => {
+    await launch();
+    await expect.poll(() => journaled(userDataDir, 'page-visibility'), SAVED).not.toHaveLength(0);
+    const [entry] = journaled(userDataDir, 'page-visibility');
+    expect(['visible', 'hidden']).toContain(entry?.detail?.state);
+    expect(typeof entry?.detail?.focus).toBe('boolean');
+  });
+
+  test('a question about the permission to notify is journaled, another one is not', async ({
+    launch,
+    service,
+    userDataDir,
+  }) => {
+    const { app } = await launch();
+    const [view] = await waitForServices(app, new URL(service.url).origin, 1);
+    await evalIn(
+      app,
+      view as number,
+      `navigator.permissions.query({ name: 'geolocation' }).then(() => true, () => true)`
+    );
+    const state = await evalIn<string>(
+      app,
+      view as number,
+      `navigator.permissions.query({ name: 'notifications' }).then((status) => status.state)`
+    );
+
+    await expect.poll(() => journaled(userDataDir, 'permissions-query'), SAVED).not.toHaveLength(0);
+    const entries = journaled(userDataDir, 'permissions-query');
+    expect(entries.map((entry) => entry.detail?.name)).toEqual(['notifications']);
+    expect(entries[0]?.detail).toMatchObject({ ok: true, state });
+  });
+
+  test('a service worker the page has registered is journaled once the page reloads', async ({
+    launch,
+    service,
+    userDataDir,
+  }) => {
+    const { app } = await launch();
+    const [view] = await waitForServices(app, new URL(service.url).origin, 1);
+    await evalIn(
+      app,
+      view as number,
+      `navigator.serviceWorker.register('/probe-sw.js').then(() => navigator.serviceWorker.ready).then(() => true)`
+    );
+    await evalIn(app, view as number, `setTimeout(() => location.reload(), 0), true`);
+
+    await expect.poll(() => journaled(userDataDir, 'sw-registration'), SAVED).not.toHaveLength(0);
+    const [entry] = journaled(userDataDir, 'sw-registration');
+    expect(entry?.detail).toEqual({ scope: 'root', script: '/probe-sw.js', state: 'active' });
   });
 });

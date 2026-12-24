@@ -26,7 +26,7 @@ import { DisplayPage } from './settings/DisplayPage';
 import { GeneralPage } from './settings/GeneralPage';
 import { LayoutsPage } from './settings/LayoutsPage';
 import { NotificationsPage } from './settings/NotificationsPage';
-import type { Navigate, SettingsPageId } from './settings/parts';
+import type { AutomationTab, Navigate, SettingsPageId } from './settings/parts';
 import { ShortcutsPage } from './settings/ShortcutsPage';
 
 const PAGES: { id: SettingsPageId; label: MessageKey; icon: ComponentType }[] = [
@@ -113,13 +113,16 @@ export function Settings({
 
   // The account a link of another page leads to.
   const [account, setAccount] = useState<string | undefined>(undefined);
+  // The subject of the Automation page a link of another page leads to.
+  const [subject, setSubject] = useState<AutomationTab | undefined>(undefined);
 
   const focusTab = useCallback((id: SettingsPageId) => {
     dialog.current?.querySelector<HTMLElement>(`#settings-tab-${id}`)?.focus();
   }, []);
-  const navigate: Navigate = (next, target, accountId) => {
+  const navigate: Navigate = (next, target, accountId, tab) => {
     onPage(next);
     setAccount(accountId);
+    setSubject(tab);
     setShortcut(target ?? null);
     // The link that was pressed goes away with its page: the focus must stay in the dialog. A
     // shortcut takes it itself (see ShortcutField).
@@ -140,6 +143,7 @@ export function Settings({
     return () => {
       setShortcut(null);
       setAccount(undefined);
+      setSubject(undefined);
     };
   }, [open, focusTab]);
 
@@ -257,7 +261,7 @@ export function Settings({
             {page === 'display' && <DisplayPage state={state} navigate={navigate} />}
             {page === 'layouts' && <LayoutsPage state={state} onShown={onClose} />}
             {page === 'accounts' && <AccountsPage state={state} navigate={navigate} />}
-            {page === 'automation' && <AutomationPage state={state} />}
+            {page === 'automation' && <AutomationPage state={state} initial={subject} />}
             {page === 'notifications' && <NotificationsPage state={state} initial={account} />}
             {page === 'shortcuts' && <ShortcutsPage state={state} focused={shortcut} />}
             {page === 'diagnostics' && <DiagnosticsPage />}

@@ -1,5 +1,6 @@
 // The pieces the pages of the settings are made of.
 import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
 import type { MessageKey } from '../../../shared/i18n';
 import { formatAccelerator, type ShortcutTarget } from '../../../shared/shortcuts';
 import { useT } from '../../i18n';
@@ -17,11 +18,19 @@ export type SettingsPageId =
   | 'shortcuts'
   | 'diagnostics';
 
+/** The subjects of the Automation page, one tab each. */
+export type AutomationTab = 'resume' | 'greeting' | 'wake';
+
 /**
  * Goes to another page of the settings; `shortcut` also brings that shortcut to the front, and
- * `account` opens the page on that account.
+ * `account` opens the page on that account, `tab` the Automation page on that subject.
  */
-export type Navigate = (page: SettingsPageId, shortcut?: ShortcutTarget, account?: string) => void;
+export type Navigate = (
+  page: SettingsPageId,
+  shortcut?: ShortcutTarget,
+  account?: string,
+  tab?: AutomationTab
+) => void;
 
 export const BUTTON_CLASS =
   'h-7 cursor-pointer rounded-[7px] border border-line bg-transparent px-2.5 text-[12px] text-ink hover:bg-hover disabled:cursor-default disabled:opacity-60 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent';
@@ -102,6 +111,35 @@ export function SwitchTrack({ on }: { on: boolean }) {
         class={`absolute top-0.5 size-3.5 rounded-full bg-white transition-[left] ${on ? 'left-[16px]' : 'left-0.5'}`}
       />
     </span>
+  );
+}
+
+/** What is only read once in a while: closed until asked for. */
+export function Disclosure({
+  title,
+  initiallyOpen = false,
+  children,
+}: {
+  title: ComponentChildren;
+  initiallyOpen?: boolean;
+  children: ComponentChildren;
+}) {
+  const [open, setOpen] = useState(initiallyOpen);
+  return (
+    <div class="rounded-[10px] border border-line">
+      <button
+        type="button"
+        aria-expanded={open}
+        class="flex w-full cursor-pointer items-center gap-3 rounded-[10px] border-0 bg-transparent px-3.5 py-2.5 text-left font-semibold text-ink hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+        onClick={() => setOpen(!open)}
+      >
+        <span class="flex min-w-0 flex-1">{title}</span>
+        <span aria-hidden="true" class={`flex-none text-muted ${open ? 'rotate-180' : ''}`}>
+          ▾
+        </span>
+      </button>
+      {open && <div class="px-3.5 pb-3">{children}</div>}
+    </div>
   );
 }
 

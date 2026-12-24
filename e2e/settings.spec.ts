@@ -7,6 +7,7 @@ import {
   nativeViewsVisible,
   openSettings,
   readState,
+  showAutomationTab,
   showSettingsPage,
   test,
 } from './fixtures';
@@ -443,6 +444,7 @@ test.describe('automatic greeting', () => {
 
     await test.step('is off by default, for the Claude account of the first launch', async () => {
       const panel = await openSettings(sidebar, 'automation');
+      await showAutomationTab(panel, 'greeting');
       await expect(switches(panel)).toHaveCount(1);
       await expect(switches(panel).first()).toHaveAttribute('aria-checked', 'false');
       await closePanel(panel);
@@ -451,6 +453,7 @@ test.describe('automatic greeting', () => {
     await test.step('a service that cannot be written to by itself has no switch', async () => {
       await addAccount(sidebar, 'ChatGPT');
       const panel = await openSettings(sidebar, 'automation');
+      await showAutomationTab(panel, 'greeting');
       await expect(switches(panel)).toHaveCount(1);
 
       // the list of the accounts, with their names and their colors
@@ -471,11 +474,13 @@ test.describe('automatic greeting', () => {
     await test.step('each account of a service that can has its own switch', async () => {
       await addAccount(sidebar, 'Claude');
       const panel = await openSettings(sidebar, 'automation');
+      await showAutomationTab(panel, 'greeting');
       await expect(switches(panel)).toHaveCount(2);
       await expect(switches(panel).first()).toHaveAttribute('aria-checked', 'false');
       await expect(switches(panel).last()).toHaveAttribute('aria-checked', 'false');
-      // both lists of the page show the service of each account
+      // the lists of both tabs show the service of each account
       await expect(switches(panel).locator('.provider-logo img')).toHaveCount(2);
+      await showAutomationTab(panel, 'resume');
       await expect(panel.locator('div:has(> [data-effective]) .provider-logo img')).toHaveCount(2);
     });
   });
@@ -485,6 +490,7 @@ test.describe('automatic greeting', () => {
   }) => {
     const { sidebar } = await launch();
     const panel = await openSettings(sidebar, 'automation');
+    await panel.getByRole('button', { name: /What goes out when the quota comes back/ }).click();
     const how = panel.getByTestId(/^send-how-/);
     await expect(how).toHaveCount(3);
     await expect(how.nth(0)).toContainText('Scheduled message');
@@ -499,6 +505,7 @@ test.describe('automatic greeting', () => {
   }) => {
     const first = await launch();
     const panel = await openSettings(first.sidebar, 'automation');
+    await showAutomationTab(panel, 'greeting');
     const greeting = panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch');
     await greeting.focus();
     await first.sidebar.keyboard.press('Space');
@@ -509,9 +516,9 @@ test.describe('automatic greeting', () => {
     expect(saved.accounts.map((a) => a.autoGreeting)).toEqual([true]);
 
     const second = await launch();
-    const again = (await openSettings(second.sidebar, 'automation'))
-      .getByRole('group', { name: 'Automatic greeting' })
-      .getByRole('switch');
+    const reopened = await openSettings(second.sidebar, 'automation');
+    await showAutomationTab(reopened, 'greeting');
+    const again = reopened.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch');
     await expect(again).toHaveAttribute('aria-checked', 'true');
     await again.click();
     await expect(again).toHaveAttribute('aria-checked', 'false');
@@ -533,6 +540,33 @@ test.describe('automatic greeting', () => {
     await expect(
       panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch')
     ).toHaveAttribute('aria-checked', 'true');
+    // the link came for the explanations: they are open
+    await expect(
+      panel.getByRole('button', { name: 'How it works, and good to know' })
+    ).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('the Automation page has a tab per subject, moved through with the arrows', async ({
+    launch,
+  }) => {
+    const { sidebar } = await launch();
+    const panel = await openSettings(sidebar, 'automation');
+    const tabs = panel.getByRole('tablist', { name: 'Automation' }).getByRole('tab');
+    // the wake is only there on a Mac
+    await expect(tabs).toHaveText(
+      process.platform === 'darwin'
+        ? ['Resume', 'Greeting', 'Wake the Mac']
+        : ['Resume', 'Greeting']
+    );
+    await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+    await tabs.first().focus();
+    await sidebar.keyboard.press('ArrowRight');
+    await expect(tabs.nth(1)).toBeFocused();
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(panel.getByRole('tabpanel', { name: 'Greeting' })).toBeVisible();
+    await sidebar.keyboard.press('ArrowLeft');
+    await expect(tabs.first()).toBeFocused();
+    await expect(panel.getByRole('radiogroup', { name: 'By default' })).toBeVisible();
   });
 });
 

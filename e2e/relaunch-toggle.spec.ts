@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { addAccount, expect, openSettings, readState, test } from './fixtures';
+import { addAccount, expect, openSettings, readState, showAutomationTab, test } from './fixtures';
 
 // The first account is a Claude one, the only service the app can write to by itself so far.
 const header = (sidebar: Page) => sidebar.locator('.cell-head').first();
@@ -80,6 +80,7 @@ test('it is the same switch as in Settings', async ({ launch }) => {
   const { sidebar } = await launch();
   await header(sidebar).getByTestId('relaunch-toggle').click();
   const panel = await openSettings(sidebar, 'automation');
+  await showAutomationTab(panel, 'greeting');
   const setting = panel.getByRole('group', { name: 'Automatic greeting' }).getByRole('switch');
   await expect(setting).toHaveAttribute('aria-checked', 'true');
   // From there too, the header and the sidebar follow.

@@ -5,6 +5,7 @@ import {
   accountShortcutLabel,
   formatAccelerator,
   formatAcceleratorRest,
+  SETTINGS_SHORTCUT,
 } from '../shared/shortcuts';
 import { CellHeaders } from './components/CellHeaders';
 import { GridOverlay } from './components/GridOverlay';
@@ -136,10 +137,12 @@ export function App() {
         )
       : null;
 
-  // The layout shortcut, only while ⌘ / Ctrl is held: whole in the sidebar, and without that
+  // The layout and settings shortcuts, only while ⌘ / Ctrl is held: whole in the sidebar, and without that
   // key on the icon rail, where it is already held.
   const layoutHint = showHints ? formatAccelerator(state.layoutShortcut, isMac) : null;
   const layoutHintRest = showHints ? formatAcceleratorRest(state.layoutShortcut, isMac) : null;
+  const settingsHint = showHints ? formatAccelerator(SETTINGS_SHORTCUT, isMac) : null;
+  const settingsHintRest = showHints ? formatAcceleratorRest(SETTINGS_SHORTCUT, isMac) : null;
 
   return (
     <I18nProvider value={translator(state.locale)}>
@@ -153,6 +156,7 @@ export function App() {
             providerLabel={providerLabel}
             shortcutOf={shortcutOf}
             layoutHint={layoutHint}
+            settingsHint={settingsHint}
             onDragStart={(id, e) => startAccountDrag(id, e, true)}
             drag={drag}
             settingsOpen={settingsOpen}
@@ -169,6 +173,7 @@ export function App() {
             providerLabel={providerLabel}
             shortcutOf={shortcutOf}
             layoutHint={layoutHintRest}
+            settingsHint={settingsHintRest}
             onDragStart={(id, e) => startAccountDrag(id, e, true)}
             drag={drag}
             settingsOpen={settingsOpen}

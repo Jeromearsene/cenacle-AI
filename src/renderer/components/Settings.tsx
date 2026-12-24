@@ -45,10 +45,13 @@ export function SettingsButton({
   variant,
   open,
   onToggle,
+  hint,
 }: {
   variant: 'bar' | 'icon';
   open: boolean;
   onToggle: () => void;
+  /** The shortcut that opens the settings, shown while ⌘ / Ctrl is held; else null. */
+  hint: string | null;
 }) {
   const t = useT();
   return (
@@ -70,6 +73,13 @@ export function SettingsButton({
             <GearIcon size={15} />
             {t('settings.title')}
           </>
+        )}
+        {hint && (
+          <kbd
+            class={`shortcut absolute grid h-4 min-w-4 place-items-center rounded-full bg-ink px-1 font-sans text-[10px] font-semibold text-bg ${variant === 'icon' ? 'top-0 right-0' : 'top-1/2 right-2 -translate-y-1/2'}`}
+          >
+            {hint}
+          </kbd>
         )}
       </button>
     </div>

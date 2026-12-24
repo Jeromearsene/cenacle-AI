@@ -474,6 +474,9 @@ test.describe('automatic greeting', () => {
       await expect(switches(panel)).toHaveCount(2);
       await expect(switches(panel).first()).toHaveAttribute('aria-checked', 'false');
       await expect(switches(panel).last()).toHaveAttribute('aria-checked', 'false');
+      // both lists of the page show the service of each account
+      await expect(switches(panel).locator('.provider-logo img')).toHaveCount(2);
+      await expect(panel.locator('div:has(> [data-effective]) .provider-logo img')).toHaveCount(2);
     });
   });
 

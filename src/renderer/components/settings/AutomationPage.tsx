@@ -57,7 +57,7 @@ export function AutomationPage({ state }: { state: PublicState }) {
                 state={state}
                 account={account}
                 title={account.name}
-                color={account.color}
+                badge
               />
             ))}
           </div>

@@ -2,6 +2,7 @@ import { effectiveResumeMode, MAX_RESUME_TEXT, type ResumeMode } from '../../../
 import type { PublicState } from '../../../shared/types';
 import { useT } from '../../i18n';
 import { api } from '../../use-multi';
+import { AccountBadge } from '../AccountBadge';
 import { SegmentedControl } from '../SegmentedControl';
 import { Section, Subtitle } from './parts';
 import { relaunchable } from './RelaunchSwitch';
@@ -65,12 +66,13 @@ export function ResumeSection({ state }: { state: PublicState }) {
             {accounts.map((account) => {
               const own = account.resumeMode;
               const effective = effectiveResumeMode(own, mode);
+              const provider = state.providers.find((p) => p.id === account.provider);
               return (
                 <div key={account.id} class="flex items-center gap-2.5 px-2.5 py-1.5">
-                  <span
-                    aria-hidden="true"
-                    class="size-2.5 shrink-0 rounded-full"
-                    style={{ background: account.color }}
+                  <AccountBadge
+                    label={provider?.label ?? account.provider}
+                    icon={provider?.icon}
+                    color={account.color}
                   />
                   <span class="min-w-0 flex-1 truncate font-medium">{account.name}</span>
                   <div class="w-[290px] flex-none" data-effective={effective}>

@@ -3,6 +3,7 @@ import { relaunchStatus } from '../../../shared/relaunch-status';
 import type { Account, PublicState } from '../../../shared/types';
 import { useT } from '../../i18n';
 import { api } from '../../use-multi';
+import { AccountBadge } from '../AccountBadge';
 import { SwitchTrack } from './parts';
 
 /**
@@ -14,17 +15,18 @@ export function RelaunchSwitch({
   state,
   account,
   title,
-  color,
+  badge,
 }: {
   state: PublicState;
   account: Account;
   /** The first line: the account's name where several are listed. */
   title: string;
-  /** A dot of the account's color before the title. */
-  color?: string;
+  /** The account's badge (service icon and color) before the title. */
+  badge?: boolean;
 }) {
   const t = useT();
   const { on, endsAt, scheduled, woken } = relaunchStatus(state, account.id);
+  const provider = state.providers.find((p) => p.id === account.provider);
   const status = [
     !on
       ? t('settings.relaunchOff')
@@ -50,11 +52,11 @@ export function RelaunchSwitch({
       class="flex w-full cursor-pointer items-center gap-2.5 rounded-[7px] border-0 bg-transparent px-2.5 py-2 text-left text-[13px] text-ink hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
       onClick={() => void api.setAutoGreeting(account.id, !on)}
     >
-      {color && (
-        <span
-          aria-hidden="true"
-          class="size-2.5 shrink-0 rounded-full"
-          style={{ background: color }}
+      {badge && (
+        <AccountBadge
+          label={provider?.label ?? account.provider}
+          icon={provider?.icon}
+          color={account.color}
         />
       )}
       <span class="min-w-0 flex-1">

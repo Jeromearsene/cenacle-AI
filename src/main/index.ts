@@ -102,6 +102,7 @@ import {
   isShortcutTarget,
   MAX_ACCOUNT_SHORTCUTS,
   reverseAccelerator,
+  SETTINGS_SHORTCUT,
   type ShortcutTarget,
   targetLayoutId,
 } from '../shared/shortcuts';
@@ -3037,7 +3038,7 @@ function buildMenu(): void {
   // right one for the current platform automatically.
   const settingsItem: MenuItemConstructorOptions = {
     label: t('menu.settings'),
-    accelerator: 'CmdOrCtrl+,',
+    accelerator: SETTINGS_SHORTCUT,
     click: () => requestOpenSettings(),
   };
 

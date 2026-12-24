@@ -24,6 +24,9 @@ export const DEFAULT_LAYOUT_SHORTCUT = 'CmdOrCtrl+Shift+L';
 export const DEFAULT_SWITCHER_SHORTCUT_MAC = 'Ctrl+Tab';
 export const DEFAULT_SWITCHER_SHORTCUT = 'CmdOrCtrl+Tab';
 
+/** The shortcut that opens the settings. It cannot be changed. */
+export const SETTINGS_SHORTCUT = 'CmdOrCtrl+,';
+
 /** The shortcuts the user can change. */
 export type ShortcutTarget = 'sidebar' | 'layout' | 'switcher';
 
@@ -116,7 +119,7 @@ export function isAccelerator(value: unknown): value is string {
 export function reservedAccelerators(isMac: boolean): ReadonlySet<string> {
   const reserved = [
     ...Array.from({ length: MAX_ACCOUNT_SHORTCUTS }, (_, i) => `CmdOrCtrl+${i + 1}`),
-    'CmdOrCtrl+,',
+    SETTINGS_SHORTCUT,
     'CmdOrCtrl+R',
     'CmdOrCtrl+Shift+F',
     'CmdOrCtrl+Plus',
@@ -331,7 +334,7 @@ export function splitShortcut(accelerator: string, isMac: boolean): { held: stri
 export function fixedAccelerators(isMac: boolean) {
   return {
     accounts: ['CmdOrCtrl+1', `CmdOrCtrl+${MAX_ACCOUNT_SHORTCUTS}`],
-    settings: ['CmdOrCtrl+,'],
+    settings: [SETTINGS_SHORTCUT],
     reload: ['CmdOrCtrl+R'],
     zoom: ['CmdOrCtrl+Plus', 'CmdOrCtrl+-', 'CmdOrCtrl+0'],
     fullscreen: [isMac ? 'CmdOrCtrl+Ctrl+F' : 'F11'],

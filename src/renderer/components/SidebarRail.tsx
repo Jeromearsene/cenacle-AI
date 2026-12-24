@@ -18,6 +18,8 @@ interface Props {
   shortcutOf: (id: string) => string | null;
   /** What to press with ⌘ / Ctrl to switch the layout, while it is held; else null. */
   layoutHint: string | null;
+  /** The same for the shortcut that opens the settings. */
+  settingsHint: string | null;
   /** A press on an account: it may turn into a drag onto the grid, or to another place. */
   onDragStart: (id: string, event: PointerEvent) => void;
   /** The account being dragged, if any: the rail shows where it would land. */
@@ -38,6 +40,7 @@ export function SidebarRail({
   providerLabel,
   shortcutOf,
   layoutHint,
+  settingsHint,
   onDragStart,
   drag,
   settingsOpen,
@@ -130,7 +133,12 @@ export function SidebarRail({
             </kbd>
           )}
         </button>
-        <SettingsButton variant="icon" open={settingsOpen} onToggle={onToggleSettings} />
+        <SettingsButton
+          variant="icon"
+          open={settingsOpen}
+          onToggle={onToggleSettings}
+          hint={settingsHint}
+        />
       </div>
     </aside>
   );

@@ -34,7 +34,7 @@ A free plan here, a work account there, a personal one on the side. Cénacle put
 
 - **Many accounts, one window**: Claude, ChatGPT, Gemini and Perplexity, including several accounts of the same service.
 - **Isolated sessions**: each account has its own cookies and storage. Sign in once, it is remembered.
-- **A grid you arrange yourself**: drag and drop accounts to build rows and columns, swap them, resize them. The layout is kept between launches.
+- **A grid you arrange yourself**: drag and drop accounts to build rows and columns, swap them, resize them. The layout is kept between launches, and you can save several under a name, each with its own shortcut and one click away in the sidebar ([more](docs/grid.md#saved-layouts)).
 - **Usage limits at a glance**: when Claude says you are close to your limit, the account shows a pill, the time it comes back and an hourglass, and you get a notification when it is usable again.
 - **Notifications you can tell apart**: the account's name and color on every notification; a click brings you to the right account.
 - **Fast to drive**: ⌘1…⌘9 to jump to an account, Ctrl+Tab to cycle (hold it to see the accounts). Hidden accounts keep running, so a long answer is not interrupted.
@@ -43,6 +43,7 @@ A free plan here, a work account there, a personal one on the side. Cénacle put
 - **Cross-platform, in English and French**: macOS, Windows and Linux, with a light, dark or system theme ([⚙ Settings](docs/usage.md#language-and-theme)).
 - **Automatic greeting**: have a Claude account start its next usage window by itself as soon as the quota resets, instead of waiting for your next message ([more](docs/usage.md#automatic-greeting)).
 - **Scheduled messages**: write a message now and have it sent once, when the usage window ends ([more](docs/usage.md#scheduled-message)).
+- **Resume after an interruption**: when the usage limit cuts an answer short, Cénacle offers to carry on in that same conversation as soon as the quota is back ([more](docs/usage.md#resume-after-an-interruption)).
 - **Wake the Mac**: have Cénacle wake a sleeping Mac just before a scheduled message, a resume or a greeting is due ([more](docs/usage.md#waking-the-mac-macos)).
 - **Three sidebar modes**: full, icons only, or hidden entirely, one shortcut away ([more](docs/usage.md#the-basics)).
 - **Reorder, filter and group accounts**: drag accounts into the order you want, or filter and group them by service once you use more than one ([more](docs/usage.md#the-basics)).

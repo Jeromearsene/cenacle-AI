@@ -1,10 +1,5 @@
 import { inflateSync } from 'node:zlib';
-import {
-  ARG_PREFIX,
-  dotDataUrl,
-  dotPng,
-  identityArgument,
-} from '../src/main/account-notifications';
+import { dotDataUrl, dotPng } from '../src/main/account-notifications';
 import { addAccount, evalIn, expect, test, waitForServices } from './fixtures';
 
 test.describe('notification dot and identity', () => {
@@ -30,14 +25,6 @@ test.describe('notification dot and identity', () => {
     expect(() => dotPng('rouge')).toThrow();
     expect(() => dotPng('#12345')).toThrow();
     expect(dotDataUrl('#6a9bcc')).toMatch(/^data:image\/png;base64,/);
-  });
-
-  test('the identity goes through an argument the preload can read back', () => {
-    const arg = identityArgument({ name: 'Cénacle “test”', icon: 'data:x' });
-    expect(arg.startsWith(ARG_PREFIX)).toBe(true);
-    expect(JSON.parse(Buffer.from(arg.slice(ARG_PREFIX.length), 'base64').toString()).name).toBe(
-      'Cénacle “test”'
-    );
   });
 });
 
@@ -96,6 +83,30 @@ test.describe('service page notifications', () => {
     await sidebar.locator('input.rename').fill('Perso');
     await sidebar.locator('input.rename').press('Enter');
     await expect.poll(() => notifTitle(app, id as number, 'Salut')).toBe('Perso · Salut');
+    expect(await evalIn<string>(app, id as number, 'new Notification("x").icon')).toBe(
+      dotDataUrl(blue as string)
+    );
+  });
+
+  test('keep the new name and color after the page is reloaded', async ({ launch, service }) => {
+    const { app, sidebar } = await launch();
+    const [id] = await waitForServices(app, new URL(service.url).origin, 1);
+    await sidebar.locator('.account .name').dblclick();
+    const blue = await sidebar.locator('.colors .swatch').nth(1).getAttribute('data-color');
+    await sidebar.locator('.colors .swatch').nth(1).click();
+    await sidebar.locator('input.rename').fill('Perso');
+    await sidebar.locator('input.rename').press('Enter');
+    await expect.poll(() => notifTitle(app, id as number, 'Salut')).toBe('Perso · Salut');
+
+    // A mark in the page tells the document that is there now from the next one.
+    await evalIn(app, id as number, 'window.beforeReload = true');
+    await app.evaluate(({ webContents }, wc) => webContents.fromId(wc)?.reload(), id as number);
+    await expect
+      .poll(() => evalIn<boolean>(app, id as number, 'window.beforeReload === undefined'))
+      .toBe(true);
+    await expect
+      .poll(() => evalIn<string>(app, id as number, 'window.earlyNotificationTitle'))
+      .toBe('Perso · early');
     expect(await evalIn<string>(app, id as number, 'new Notification("x").icon')).toBe(
       dotDataUrl(blue as string)
     );

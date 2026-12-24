@@ -34,7 +34,7 @@ Un forfait gratuit ici, un compte pro là, un compte perso à côté. Cénacle l
 
 - **Plusieurs comptes, une fenêtre** : Claude, ChatGPT, Gemini et Perplexity, y compris plusieurs comptes du même service.
 - **Sessions isolées** : chaque compte a ses propres cookies et son propre stockage. Tu te connectes une fois, c'est retenu.
-- **Une grille que tu organises** : glisse-dépose les comptes pour former des rangées et des colonnes, échange-les, redimensionne-les. La disposition est conservée d'un lancement à l'autre.
+- **Une grille que tu organises** : glisse-dépose les comptes pour former des rangées et des colonnes, échange-les, redimensionne-les. L'organisation est conservée d'un lancement à l'autre, et tu peux en enregistrer plusieurs sous un nom, chacune avec son raccourci et à un clic dans la barre latérale ([en savoir plus](docs/fr/grid.md#dispositions-enregistrées)).
 - **Les limites d'utilisation d'un coup d'œil** : quand Claude annonce que tu approches de ta limite, le compte affiche une pastille, l'heure de retour et un sablier, et tu es notifié quand il est de nouveau utilisable.
 - **Des notifications qu'on distingue** : le nom et la couleur du compte sur chaque notification ; un clic t'amène au bon compte.
 - **Rapide à piloter** : ⌘1…⌘9 pour aller à un compte, Ctrl+Tab pour les parcourir (maintiens-le pour voir les comptes). Les comptes masqués continuent de tourner : une longue réponse n'est pas interrompue.
@@ -43,6 +43,7 @@ Un forfait gratuit ici, un compte pro là, un compte perso à côté. Cénacle l
 - **Multiplateforme, en français et en anglais** : macOS, Windows et Linux, avec un thème clair, sombre ou système ([⚙ Paramètres](docs/fr/usage.md#langue-et-thème)).
 - **Salutation automatique** : fais démarrer la prochaine fenêtre d'utilisation d'un compte Claude tout seul, dès que le quota se réinitialise, sans attendre ton prochain message ([en savoir plus](docs/fr/usage.md#salutation-automatique)).
 - **Messages programmés** : écris un message maintenant et fais-le envoyer une seule fois, à la fin de la fenêtre d'utilisation ([en savoir plus](docs/fr/usage.md#message-programmé)).
+- **Reprise après une interruption** : quand la limite d'utilisation coupe une réponse, Cénacle propose de continuer dans cette même discussion dès que le quota revient ([en savoir plus](docs/fr/usage.md#reprise-après-une-interruption)).
 - **Réveil du Mac** : fais réveiller un Mac en veille par Cénacle juste avant qu'un message programmé, une reprise ou une salutation soit dû ([en savoir plus](docs/fr/usage.md#réveil-du-mac-macos)).
 - **Trois modes de barre latérale** : complète, icônes seules, ou masquée entièrement, à un raccourci près ([en savoir plus](docs/fr/usage.md#les-bases)).
 - **Réordonner, filtrer et grouper les comptes** : glisse les comptes dans l'ordre que tu veux, ou filtre-les et groupe-les par service dès que tu en utilises plusieurs ([en savoir plus](docs/fr/usage.md#les-bases)).

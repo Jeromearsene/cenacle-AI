@@ -21,6 +21,8 @@ const api: MultiApi = {
   cancelScheduledMessage: (id: string) => ipcRenderer.invoke('accounts:cancelScheduled', id),
   setResumeMode: (id: string | null, mode: string | null) =>
     ipcRenderer.invoke('accounts:setResumeMode', id, mode),
+  setNotification: (id, key, shown) =>
+    ipcRenderer.invoke('accounts:setNotification', id, key, shown),
   setResumeText: (text: string) => ipcRenderer.invoke('accounts:setResumeText', text),
   acceptResume: (id: string, replaceScheduled: boolean) =>
     ipcRenderer.invoke('accounts:acceptResume', id, replaceScheduled),
@@ -40,6 +42,12 @@ const api: MultiApi = {
   equalizeGrid: (path) => ipcRenderer.invoke('grid:equalize', path),
   removeFromGrid: (id) => ipcRenderer.invoke('grid:remove', id),
   resizeGrid: (path, index, size) => ipcRenderer.invoke('grid:resize', path, index, size),
+  saveLayout: (name, shortcut) => ipcRenderer.invoke('layouts:save', name, shortcut),
+  showLayout: (id) => ipcRenderer.invoke('layouts:show', id),
+  renameLayout: (id, name) => ipcRenderer.invoke('layouts:rename', id, name),
+  updateLayout: (id) => ipcRenderer.invoke('layouts:update', id),
+  duplicateLayout: (id, name) => ipcRenderer.invoke('layouts:duplicate', id, name),
+  removeLayout: (id) => ipcRenderer.invoke('layouts:remove', id),
   resizeSidebar: (width) => ipcRenderer.invoke('sidebar:resize', width),
   resetSidebar: () => ipcRenderer.invoke('sidebar:reset'),
   setDragging: (active) => ipcRenderer.invoke('grid:dragging', active),
@@ -49,6 +57,7 @@ const api: MultiApi = {
   setSidebarMode: (mode) => ipcRenderer.invoke('sidebar:setMode', mode),
   cycleSidebarMode: () => ipcRenderer.invoke('sidebar:cycle'),
   setSwitcherOrder: (order) => ipcRenderer.invoke('switcher:setOrder', order),
+  removeLayoutShortcut: (id) => ipcRenderer.invoke('layouts:removeShortcut', id),
   captureShortcut: (target, active) =>
     ipcRenderer.invoke('settings:captureShortcut', target, active),
   resetShortcut: (target) => ipcRenderer.invoke('settings:resetShortcut', target),

@@ -5,6 +5,7 @@ import {
   appendFitting,
   appendLeaf,
   arrangeGrid,
+  cellShares,
   computeGrid,
   dropZone,
   equalizeAll,
@@ -48,6 +49,19 @@ test.describe('grid layout tree (without launching the app)', () => {
     expect(gridFromIds(['a', 'b', 'c'])).toEqual(row([leaf('a'), leaf('b'), leaf('c')]));
     expect(gridFromIds(['a'])).toEqual(leaf('a'));
     expect(gridFromIds([])).toBeNull();
+  });
+
+  test('the cells on screen as shares of the whole grid', () => {
+    const cells = [
+      { id: 'a', x: 200, y: 0, width: 400, height: 600 },
+      { id: 'b', x: 600, y: 0, width: 400, height: 300 },
+      { id: 'c', x: 600, y: 300, width: 400, height: 300 },
+    ];
+    expect(cellShares(cells)).toEqual([
+      { id: 'a', x: 0, y: 0, width: 0.5, height: 1 },
+      { id: 'b', x: 0.5, y: 0, width: 0.5, height: 0.5 },
+      { id: 'c', x: 0.5, y: 0.5, width: 0.5, height: 0.5 },
+    ]);
   });
 
   test('dropping on an edge in the direction of the split adds a sibling', () => {
@@ -398,11 +412,12 @@ test('a cell can be taken out of the grid; selecting it does nothing, dragging i
   await expect(heads(sidebar)).toHaveCount(2);
   await heads(sidebar).nth(1).getByRole('button', { name: 'Remove from the grid' }).click();
   await expect(heads(sidebar)).toHaveCount(1);
-  // still in the sidebar, with a hollow dot
+  // still in the sidebar, at full strength, with no drawing of the grid
   await expect.poll(() => accountNames(sidebar)).toHaveLength(2);
   const outside = sidebar.locator('#accounts .account.outside');
   await expect(outside).toHaveCount(1);
-  await expect(outside.locator('.dot.hollow')).toHaveCount(1);
+  await expect(outside).toHaveCSS('opacity', '1');
+  await expect(outside.getByTestId('grid-place')).toHaveCount(0);
 
   // a plain click does not bring it back
   await outside.click();
@@ -416,6 +431,50 @@ test('a cell can be taken out of the grid; selecting it does nothing, dragging i
   await dragTo(sidebar, { x: from.x, y: from.y }, { x: cell.x + cell.width - 80, y: 400 });
   await expect(heads(sidebar)).toHaveCount(2);
   await expect(sidebar.locator('#accounts .account.outside')).toHaveCount(0);
+});
+
+test('the sidebar draws where each account of the grid is', async ({ launch }) => {
+  const { sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  const rows = sidebar.locator('#accounts .account');
+  const marks = sidebar.getByTestId('grid-place');
+  // nothing to say while one account is on screen
+  await expect(marks).toHaveCount(0);
+
+  await sidebar.getByRole('radio', { name: 'Grid' }).click();
+  await expect(marks).toHaveCount(2);
+  await expect(rows.first().getByRole('img', { name: 'Shown in the grid' })).toBeVisible();
+  // one box per cell, the account's own filled: left for the first, right for the second
+  const ownLeft = (row: number) =>
+    rows
+      .nth(row)
+      .locator('[data-own]')
+      .evaluate((el) => (el as HTMLElement).offsetLeft);
+  await expect(rows.first().getByTestId('grid-place').locator('> span')).toHaveCount(2);
+  expect(await ownLeft(0)).toBeLessThan(await ownLeft(1));
+
+  await heads(sidebar).nth(1).getByRole('button', { name: 'Remove from the grid' }).click();
+  await expect(marks).toHaveCount(1);
+  await expect(marks.locator('> span')).toHaveCount(1);
+
+  await sidebar.getByRole('radio', { name: 'Single' }).click();
+  await expect(marks).toHaveCount(0);
+});
+
+test('the icon rail marks the accounts of the grid and dims the others', async ({ launch }) => {
+  const { sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+  await sidebar.getByRole('radio', { name: 'Grid' }).click();
+  await heads(sidebar).nth(1).getByRole('button', { name: 'Remove from the grid' }).click();
+  await sidebar.getByRole('button', { name: 'Collapse the sidebar to icons' }).click();
+
+  const rows = sidebar.locator('#accounts .account');
+  await expect(rows.first().locator('.grid-bar')).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute('title', /Shown in the grid/);
+  await expect(rows.nth(1)).toHaveClass(/outside/);
+  await expect(rows.nth(1).locator('.dot.hollow')).toHaveCount(1);
+  await expect(rows.nth(1).locator('.grid-bar')).toHaveCount(0);
+  await expect(rows.nth(1)).toHaveCSS('opacity', '0.6');
 });
 
 test('the last cell cannot be removed', async ({ launch }) => {

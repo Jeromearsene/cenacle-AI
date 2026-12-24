@@ -9,7 +9,6 @@ import { ipcRenderer, webFrame } from 'electron';
 // to close that panel again when the user had closed it. This file is self-contained (no local
 // imports): a sandboxed preload cannot load other modules.
 
-const ARG_PREFIX = '--cenacle-notifications=';
 const CLICK_EVENT = 'cenacle:notification-click';
 const SHOWN_EVENT = 'cenacle:notification-shown';
 const PROBE_EVENT = 'cenacle:push-probe';
@@ -17,17 +16,16 @@ const PROBE_EVENT = 'cenacle:push-probe';
 interface Identity {
   name: string;
   icon: string;
+  /** The page's notifications are not to be shown. */
+  quiet?: boolean;
 }
 
+// Asked at each load: the account may have been renamed or recolored since the view was created,
+// and a reload must not bring the old name back. Synchronous: it has to be there before the page's
+// own scripts run.
 function readIdentity(): Identity {
-  const arg = process.argv.find((a) => a.startsWith(ARG_PREFIX));
-  if (!arg) return { name: '', icon: '' };
-  try {
-    const parsed = JSON.parse(atob(arg.slice(ARG_PREFIX.length)));
-    return { name: String(parsed.name ?? ''), icon: String(parsed.icon ?? '') };
-  } catch {
-    return { name: '', icon: '' };
-  }
+  const answer = ipcRenderer.sendSync('account:identity') as Partial<Identity> | null;
+  return { name: String(answer?.name ?? ''), icon: String(answer?.icon ?? '') };
 }
 
 // Runs in the page's main world, before its own scripts. Idempotent: a second call (account
@@ -39,6 +37,7 @@ const script = (identity: Identity, clickEvent: string, shownEvent: string) => `
   const cfg = w[KEY];
   cfg.name = ${JSON.stringify(identity.name)};
   cfg.icon = ${JSON.stringify(identity.icon)};
+  cfg.quiet = ${identity.quiet === true};
   if (cfg.installed) return;
   cfg.installed = true;
   const decorate = (title, options) => [
@@ -49,6 +48,12 @@ const script = (identity: Identity, clickEvent: string, shownEvent: string) => `
   if (Native) {
     class Notification extends Native {
       constructor(title, options) {
+        // Held back: the page gets a stand-in that shows nothing. The app is still told, so
+        // the account is marked as having something unseen. "Test notifications" goes through.
+        if (cfg.quiet && !cfg.testing) {
+          w.dispatchEvent(new CustomEvent(${JSON.stringify(shownEvent)}));
+          return Object.assign(new EventTarget(), { title: String(title), close() {} });
+        }
         super(...decorate(title, options));
         w.dispatchEvent(new CustomEvent(${JSON.stringify(shownEvent)}));
         this.addEventListener('click', () => w.dispatchEvent(new CustomEvent(${JSON.stringify(clickEvent)})));
@@ -61,6 +66,7 @@ const script = (identity: Identity, clickEvent: string, shownEvent: string) => `
   if (show) {
     proto.showNotification = function (title, options) {
       w.dispatchEvent(new CustomEvent(${JSON.stringify(shownEvent)}));
+      if (cfg.quiet) return Promise.resolve();
       return show.call(this, ...decorate(title, options));
     };
   }
@@ -242,6 +248,7 @@ window.addEventListener(PROBE_EVENT, (event) => {
 });
 
 let identity = readIdentity();
+identity.quiet = ipcRenderer.sendSync('account:is-quiet') === true;
 install(identity);
 
 // The account was renamed.
@@ -255,6 +262,12 @@ ipcRenderer.on('account:renamed', (_event, name: unknown) => {
 ipcRenderer.on('account:recolored', (_event, icon: unknown) => {
   if (typeof icon !== 'string') return;
   identity = { ...identity, icon };
+  install(identity);
+});
+
+// The notification choices changed.
+ipcRenderer.on('account:quiet', (_event, quiet: unknown) => {
+  identity = { ...identity, quiet: quiet === true };
   install(identity);
 });
 

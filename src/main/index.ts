@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -41,6 +42,7 @@ import {
   equalizeAll,
   equalizeSplit,
   FOCUS_FRAME,
+  type GridNode,
   insetArea,
   isDropZone,
   layoutAllowed,
@@ -59,7 +61,25 @@ import {
   translator,
 } from '../shared/i18n';
 import { isId } from '../shared/id';
+import {
+  addLayout,
+  duplicateLayout,
+  pruneLayouts,
+  removeLayout,
+  renameLayout,
+  replaceLayoutGrid,
+  type SavedLayout,
+  setLayoutShortcut,
+} from '../shared/layouts';
 import { computeUsage, type ResourceUsage } from '../shared/metrics';
+import {
+  chooseForAccount,
+  chooseForAll,
+  isNotificationKey,
+  type NotificationKey,
+  type NotificationKind,
+  notificationAllowed,
+} from '../shared/notifications';
 import { activeFilter, displayOrder, moveGroup } from '../shared/provider-view';
 import { formatTime, parseBanner, type QuotaInfo } from '../shared/quota';
 import {
@@ -68,17 +88,22 @@ import {
   MAX_RESUME_TEXT,
   onInterruption,
   type ResumeMode,
+  type ResumeStage,
 } from '../shared/resume';
 import type { SearchResultEvent, SearchTarget } from '../shared/search';
 import {
   acceleratorFromChord,
   acceleratorTaken,
+  type CaptureTarget,
   defaultShortcut,
   formatAccelerator,
+  isAccelerator,
+  isCaptureTarget,
   isShortcutTarget,
   MAX_ACCOUNT_SHORTCUTS,
   reverseAccelerator,
   type ShortcutTarget,
+  targetLayoutId,
 } from '../shared/shortcuts';
 import {
   clampSidebarW,
@@ -101,7 +126,7 @@ import {
   type ShortcutCapture,
   type WakeOutcome,
 } from '../shared/types';
-import { dotDataUrl, identityArgument } from './account-notifications';
+import { dotDataUrl, type NotificationIdentity } from './account-notifications';
 import { dockIconFile, windowIconFile } from './app-icon';
 import { type AutoMessageTrace, createAutoMessage } from './auto-message';
 import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
@@ -264,7 +289,7 @@ let dragging = false;
 let settingsOpen = false;
 // The shortcut the Settings dialog waits for a new key combination for (null when none): every
 // key press is then taken by `captureShortcut` instead of the menu or the page.
-let capturingShortcut: ShortcutTarget | null = null;
+let capturingShortcut: CaptureTarget | null = null;
 // True while the global-search panel is open: hidden the same way, for the same reason, as
 // `settingsOpen` — see `placeViews`.
 let searchOpen = false;
@@ -401,7 +426,7 @@ function noteMessageSent(id: string, from: 'page' | 'auto'): void {
   });
   if (opened) noteWindow(id, 'message-sent');
   // The user is writing again, in the conversation or another: there is nothing to offer.
-  if (from === 'page' && proposals.delete(id)) {
+  if (from === 'page' && (proposals.delete(id) || paused.delete(id))) {
     journal.record('resume-dropped', who(id), { why: 'user-wrote' });
     proposalsChanged();
   }
@@ -455,7 +480,7 @@ function noteAccounts(why: string): void {
     journal.record('account-status', who(acc.id), {
       why,
       scheduled: acc.id in state.scheduled,
-      resume: acc.id in state.resumes ? 'armed' : proposals.has(acc.id) ? 'proposed' : 'none',
+      resume: resumeStage(acc.id) ?? 'none',
       greeting: acc.autoGreeting === true,
       windowSource: limit ? 'banner' : session ? 'deduced' : 'none',
       windowEndsAt: momentDetail(limit?.resetsAt ?? session?.resetsAt),
@@ -536,7 +561,8 @@ const quota = createQuotaTracker({
       resetsAt: momentDetail(previous.resetsAt),
     });
     notifyQuotaBack(id, previous);
-    if (proposals.delete(id)) proposalsChanged();
+    // The limit is lifted: what was offered or turned off belonged to that window.
+    if (proposals.delete(id) || paused.delete(id)) proposalsChanged();
   },
   // What ended while the computer slept is told when it wakes (see `powerMonitor` below), what
   // ended while the app was closed when the state is put back (`launching`).
@@ -564,12 +590,41 @@ let launching = true;
 function notifyQuotaBack(id: string, previous: QuotaInfo): void {
   const acc = findAccount(id);
   if (!acc || previous.level !== 'reached') return;
-  notifyAccount(acc, t('quota.notifyTitle'), t('quota.notifyBody'));
+  notifyAccount(acc, 'quota', t('quota.notifyTitle'), t('quota.notifyBody'));
+}
+
+const allows = (acc: Account, kind: NotificationKind): boolean =>
+  notificationAllowed(state.notifications, acc.notifications, kind);
+
+// The service pages hold back their own notifications themselves: each one is told what to do.
+function tellPages(): void {
+  for (const acc of state.accounts) {
+    const view = views.get(acc.id);
+    if (view && !view.webContents.isDestroyed()) {
+      view.webContents.send('account:quiet', !allows(acc, 'site'));
+    }
+  }
+}
+
+function setNotification(id: string | null, key: NotificationKey, shown: boolean): boolean {
+  if (id === null) {
+    state.notifications = chooseForAll(state.notifications, key, shown);
+  } else {
+    const acc = findAccount(id);
+    if (!acc) return false;
+    const own = chooseForAccount(state.notifications, acc.notifications, key, shown);
+    if (own) acc.notifications = own;
+    else delete acc.notifications;
+  }
+  tellPages();
+  scheduleSave();
+  notify();
+  return true;
 }
 
 // A system notification about an account: its name and color dot, and a click that goes to it.
-function notifyAccount(acc: Account, title: string, body: string): void {
-  if (!Notification.isSupported()) return;
+function notifyAccount(acc: Account, kind: NotificationKind, title: string, body: string): void {
+  if (!Notification.isSupported() || !allows(acc, kind)) return;
   const id = acc.id;
   const n = new Notification({
     title: `${acc.name} · ${title}`,
@@ -690,6 +745,7 @@ const autoMessage = createAutoMessage({
     const end = quota.sessions()[id]?.resetsAt;
     notifyAccount(
       acc,
+      job.kind,
       t(SENT_TITLES[job.kind]),
       end === undefined
         ? t('autoGreeting.sentBodyUnknown')
@@ -702,7 +758,7 @@ const autoMessage = createAutoMessage({
     const acc = findAccount(id);
     if (acc && job.kind === 'resume') dropResume(id, 'window-open');
     if (!acc || job.kind !== 'scheduled') return;
-    notifyAccount(acc, t('scheduled.skippedTitle'), t('scheduled.skippedBody'));
+    notifyAccount(acc, 'failure', t('scheduled.skippedTitle'), t('scheduled.skippedBody'));
   },
   onGaveUp: (id, job, reason: SendFailure) => {
     const acc = findAccount(id);
@@ -712,6 +768,7 @@ const autoMessage = createAutoMessage({
     if (job.kind === 'resume') dropResume(id, 'gave-up');
     notifyAccount(
       acc,
+      'failure',
       t(job.kind === 'resume' ? 'resume.failedTitle' : 'autoGreeting.failedTitle'),
       job.kind === 'greeting'
         ? t('autoGreeting.failedBody', { reason: why })
@@ -865,6 +922,15 @@ function setScheduledMessage(id: string, text: unknown): boolean {
 // The resumes offered to the user (by account id, with the conversation they are about), until they
 // answer, write something, or the limit is lifted. In memory only: a proposal is for the moment.
 const proposals = new Map<string, string>();
+// The resumes the user turned off, kept so that they can turn them on again until the limit is
+// lifted (a refused offer, or an armed resume that was cancelled). In memory only.
+const paused = new Map<string, string>();
+
+function resumeStage(id: string): ResumeStage | null {
+  if (id in state.resumes) return 'armed';
+  if (proposals.has(id)) return 'proposed';
+  return paused.has(id) ? 'paused' : null;
+}
 
 // The strip that offers a resume takes room: the pages are placed again, then the window is told.
 function proposalsChanged(): void {
@@ -885,6 +951,7 @@ function noteInterruption(acc: Account): void {
     scheduled: acc.id in state.scheduled,
     armed: acc.id in state.resumes,
     proposed: proposals.has(acc.id),
+    paused: paused.has(acc.id),
   });
   journal.record('interruption', who(acc.id), {
     mode,
@@ -903,6 +970,7 @@ function noteInterruption(acc: Account): void {
 function armResume(id: string, url: string): void {
   state.resumes[id] = { url };
   proposals.delete(id);
+  paused.delete(id);
   applyLayout();
   journal.record('resume-armed', who(id), { text: state.resumeText ? 'custom' : 'default' });
   noteWindow(id, 'resume');
@@ -913,23 +981,34 @@ function armResume(id: string, url: string): void {
 
 function acceptResume(id: string, replaceScheduled: boolean): boolean {
   const acc = findAccount(id);
-  const url = proposals.get(id);
+  // Offered, or turned off by the user who changed their mind.
+  const url = proposals.get(id) ?? paused.get(id);
   if (!acc || url === undefined) return false;
   if (replaceScheduled) cancelScheduledMessage(id);
   armResume(id, url);
   return true;
 }
 
-// Drops the resume offered to an account, or cancels the one that is armed.
+// Turns off the resume offered to an account, or the one that is armed. It is not forgotten: the
+// header keeps a button to turn it on again, until the limit is lifted or the user writes.
 function dismissResume(id: string): boolean {
   if (!findAccount(id)) return false;
-  if (proposals.delete(id)) {
-    journal.record('resume-dropped', who(id), { why: 'dismissed' });
+  const offered = proposals.get(id);
+  if (offered !== undefined) {
+    proposals.delete(id);
+    paused.set(id, offered);
+    journal.record('resume-paused', who(id), { why: 'declined' });
     proposalsChanged();
     return true;
   }
-  if (!(id in state.resumes)) return false;
-  dropResume(id, 'cancelled');
+  const armed = state.resumes[id];
+  if (!armed) return false;
+  delete state.resumes[id];
+  paused.set(id, armed.url);
+  journal.record('resume-paused', who(id), { why: 'cancelled' });
+  scheduleSave();
+  updateWake();
+  notify();
   return true;
 }
 
@@ -1254,7 +1333,6 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
       nodeIntegration: false,
       // Exposes nothing to the page: only dresses up its notifications (account name + color dot).
       preload: path.join(__dirname, '../preload/service.js'),
-      additionalArguments: [identityArgument({ name: acc.name, icon: dotDataUrl(acc.color) })],
     },
   });
   const wc = view.webContents;
@@ -1508,13 +1586,14 @@ function publicState(): PublicState {
     localeOverride: state.localeOverride,
     theme: state.theme,
     palette: PALETTE,
-    providers: Object.values(PROVIDERS).map(({ id, label, autoSend }) => {
+    providers: Object.values(PROVIDERS).map(({ id, label, autoSend, usageBanner }) => {
       const icon = bundledIcons[id] ?? state.providerIcons[id];
       return {
         id,
         label,
         ...(icon ? { icon } : {}),
         ...(autoSend ? { autoSend: true as const } : {}),
+        ...(usageBanner ? { usageBanner: true as const } : {}),
       };
     }),
     accounts: state.accounts,
@@ -1525,6 +1604,8 @@ function publicState(): PublicState {
     rects,
     dividers,
     grid: state.layout === 'grid' ? state.grid : null,
+    layouts: state.layouts,
+    currentLayout: state.currentLayout,
     // Follows `displaySidebarW`, not `state.sidebarW`, so the content area (and the grid cells
     // drawn in it) glides in lockstep with the sidebar box instead of jumping ahead of it.
     area:
@@ -1553,10 +1634,12 @@ function publicState(): PublicState {
       ])
     ),
     resumes: {
+      ...Object.fromEntries([...paused.keys()].map((id) => [id, 'paused' as const])),
       ...Object.fromEntries([...proposals.keys()].map((id) => [id, 'proposed' as const])),
       ...Object.fromEntries(Object.keys(state.resumes).map((id) => [id, 'armed' as const])),
     },
     resume: { mode: state.resumeMode, text: state.resumeText },
+    notifications: state.notifications,
   };
 }
 
@@ -1727,6 +1810,79 @@ function equalizeGrid(path?: number[]): void {
   refresh({ animate: true });
 }
 
+/** Takes a change of the library; null (refused by shared/layouts.ts) changes nothing. */
+function setLayouts(next: SavedLayout[] | null): boolean {
+  if (!next) return false;
+  state.layouts = next;
+  refresh({ relayout: false });
+  return true;
+}
+
+const newLayoutId = (): string => randomBytes(4).toString('hex');
+
+/** The grid on screen: the one a layout can be saved from. */
+const shownGrid = (): GridNode | null => (state.layout === 'grid' ? state.grid : null);
+
+/** Saves the grid on screen. A `shortcut` that cannot be used is left out. */
+function saveLayout(name: unknown, shortcut: unknown): string | null {
+  const id = newLayoutId();
+  let next = addLayout(state.layouts, id, name, shownGrid());
+  if (!next) return null;
+  if (
+    isAccelerator(shortcut) &&
+    !acceleratorTaken('draft', shortcut, currentShortcuts(), isMac, state.layouts)
+  ) {
+    next = setLayoutShortcut(next, id, shortcut);
+  }
+  state.currentLayout = id;
+  return setLayouts(next) ? id : null;
+}
+
+/** Writes the grid on screen over a layout. */
+function updateLayout(id: string): void {
+  const next = replaceLayoutGrid(state.layouts, id, shownGrid());
+  if (next) state.currentLayout = id;
+  setLayouts(next);
+}
+
+/** Shows the grid as a layout saved it, unless a cell would get too small. */
+function showLayout(id: string): boolean {
+  const saved = state.layouts.find((l) => l.id === id);
+  if (!saved || !win || win.isDestroyed()) return false;
+  if (!layoutAllowed(shownGrid(), saved.grid, gridArea(win))) return false;
+  state.layout = 'grid';
+  state.grid = saved.grid;
+  state.currentLayout = id;
+  const cells = leaves(saved.grid);
+  if (!cells.includes(state.activeId)) state.activeId = cells[0] ?? state.activeId;
+  refresh({ animate: true });
+  return true;
+}
+
+/** From the menu or a shortcut there is no page to say that the window is too small: ask it. */
+async function showLayoutFromMenu(id: string): Promise<void> {
+  if (showLayout(id) || !win || win.isDestroyed()) return;
+  await dialog.showMessageBox(win, { type: 'info', message: t('layouts.noRoom') });
+}
+
+async function deleteLayout(id: string): Promise<void> {
+  const saved = state.layouts.find((l) => l.id === id);
+  if (!saved) return;
+  const options = {
+    type: 'warning' as const,
+    buttons: [t('dialog.delete'), t('dialog.cancel')],
+    defaultId: 1,
+    cancelId: 1,
+    message: t('dialog.deleteLayoutTitle', { name: saved.name }),
+    detail: t('dialog.deleteLayoutDetail'),
+  };
+  const { response } = win
+    ? await dialog.showMessageBox(win, options)
+    : await dialog.showMessageBox(options);
+  // Read again: the library may have changed while the question was on screen.
+  if (response === 0) setLayouts(removeLayout(state.layouts, id));
+}
+
 function resizeGrid(path: number[], index: number, size: number): void {
   if (state.layout !== 'grid' || !win || win.isDestroyed()) return;
   state.grid = resizeSplit(state.grid, gridArea(win), path, index, size);
@@ -1782,7 +1938,12 @@ const currentShortcuts = (): Record<ShortcutTarget, string> => ({
   switcher: state.switcherShortcut,
 });
 
-function setShortcut(target: ShortcutTarget, accelerator: string): void {
+function setShortcut(target: Exclude<CaptureTarget, 'draft'>, accelerator: string): void {
+  const layoutId = targetLayoutId(target);
+  if (layoutId !== null) {
+    setLayouts(setLayoutShortcut(state.layouts, layoutId, accelerator));
+    return;
+  }
   if (target === 'layout') state.layoutShortcut = accelerator;
   else if (target === 'switcher') state.switcherShortcut = accelerator;
   else state.sidebarShortcut = accelerator;
@@ -1794,7 +1955,7 @@ function sendShortcutCapture(result: ShortcutCapture): void {
   if (win && !win.isDestroyed()) win.webContents.send('shortcut-capture', result);
 }
 
-function setCapturingShortcut(target: ShortcutTarget, active: boolean): void {
+function setCapturingShortcut(target: CaptureTarget, active: boolean): void {
   if (!active) {
     // Another field may have taken over meanwhile: only stop our own capture.
     if (capturingShortcut === target) capturingShortcut = null;
@@ -1811,7 +1972,7 @@ function setCapturingShortcut(target: ShortcutTarget, active: boolean): void {
 function resetShortcut(target: ShortcutTarget): void {
   if (capturingShortcut === target) capturingShortcut = null;
   const accelerator = defaultShortcut(target, isMac);
-  if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac)) {
+  if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac, state.layouts)) {
     sendShortcutCapture({
       target,
       status: 'taken',
@@ -1846,7 +2007,7 @@ function captureShortcut(input: KeyInput): void {
   );
   if (!accelerator) {
     sendShortcutCapture({ target, status: 'invalid' });
-  } else if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac)) {
+  } else if (acceleratorTaken(target, accelerator, currentShortcuts(), isMac, state.layouts)) {
     sendShortcutCapture({
       target,
       status: 'taken',
@@ -1854,8 +2015,9 @@ function captureShortcut(input: KeyInput): void {
     });
   } else {
     capturingShortcut = null;
-    setShortcut(target, accelerator);
-    sendShortcutCapture({ target, status: 'saved' });
+    // a draft has no layout yet: the combination is only handed back
+    if (target !== 'draft') setShortcut(target, accelerator);
+    sendShortcutCapture({ target, status: 'saved', accelerator });
   }
 }
 
@@ -1864,12 +2026,22 @@ function stopDragging(): void {
   if (dragging) setDragging(false);
 }
 
+/** Hides every service view and asks the window to repaint. Chromium can treat the strip a native
+ * view used to own (a cell's edge, the gutter between two cells) as already correctly drawn and
+ * skip it on the next paint, so without this a sliver of a now-hidden view can keep showing on top
+ * of whatever HTML is meant to cover it next (the Settings dialog, the search panel, a drag) — a
+ * native view is stacked above this page and no CSS z-index reaches it either way. */
+function hideAllViews(): void {
+  for (const view of views.values()) view.setVisible(false);
+  win?.webContents.invalidate();
+}
+
 function setDragging(active: boolean): void {
   if (dragging === active) return;
   dragging = active;
   if (active) {
     stopTween();
-    for (const view of views.values()) view.setVisible(false);
+    hideAllViews();
   } else {
     applyLayout();
   }
@@ -1881,7 +2053,7 @@ function setSettingsOpen(open: boolean): void {
   settingsOpen = open;
   if (open) {
     stopTween();
-    for (const view of views.values()) view.setVisible(false);
+    hideAllViews();
   } else {
     applyLayout();
   }
@@ -1893,7 +2065,7 @@ function setSearchOpen(open: boolean): void {
   searchOpen = open;
   if (open) {
     stopTween();
-    for (const view of views.values()) view.setVisible(false);
+    hideAllViews();
     // Hiding the account views above does not, on its own, give this window's own webContents
     // back the native keyboard focus: whichever account was active a moment ago (selectAccount,
     // a grid drop…) explicitly took it with its own `.focus()` call, and that stays put until
@@ -2151,6 +2323,7 @@ async function removeAccount(id: string): Promise<boolean> {
   delete state.scheduled[id];
   delete state.resumes[id];
   proposals.delete(id);
+  paused.delete(id);
   cancelledSchedules.delete(id);
   requestLogs.delete(id);
   unread.forget(id);
@@ -2159,6 +2332,7 @@ async function removeAccount(id: string): Promise<boolean> {
   await ses.clearCache().catch(() => {});
   state.accounts = state.accounts.filter((a) => a.id !== id);
   if (state.grid) state.grid = removeLeaf(state.grid, id);
+  state.layouts = pruneLayouts(state.layouts, new Set(state.accounts.map((a) => a.id)));
   const first = state.accounts[0];
   if (state.activeId === id && first) state.activeId = first.id;
   refresh();
@@ -2168,6 +2342,24 @@ async function removeAccount(id: string): Promise<boolean> {
 function reloadAccount(id: string): void {
   const view = views.get(id);
   if (view && !view.webContents.isDestroyed()) view.webContents.reload();
+}
+
+// state.json could not be read whole: says where the original is, before the user wonders where
+// their accounts went.
+async function tellStateKept(backup: string): Promise<void> {
+  const options = {
+    type: 'warning' as const,
+    buttons: [t('stateUnreadable.ok'), t('stateUnreadable.show')],
+    defaultId: 0,
+    cancelId: 0,
+    message: t('stateUnreadable.title'),
+    detail: t('stateUnreadable.detail', { file: backup }),
+  };
+  const { response } =
+    win && !win.isDestroyed()
+      ? await dialog.showMessageBox(win, options)
+      : await dialog.showMessageBox(options);
+  if (response === 1) shell.showItemInFolder(backup);
 }
 
 // View → Development → Test notifications (see notification-test.ts): raises a system
@@ -2590,6 +2782,9 @@ ipcMain.on('account:notification-shown', (event) => {
     journal.record('notification-shown', who(sender.id), { watched: seen });
   }
   if (!unread.notify(sender.id, seen) || win.isFocused()) return;
+  // Muted: the account is marked, but the user is not called back.
+  const account = findAccount(sender.id);
+  if (account && !allows(account, 'site')) return;
   if (isMac) app.dock?.bounce('informational');
   else win.flashFrame(true);
 });
@@ -2617,12 +2812,28 @@ ipcMain.on('account:notification-click', (event) => {
   selectAccount(sender.id);
 });
 
+// A service page that loads asks whether to hold back its notifications (the arguments it was
+// created with would be out of date after a change).
+ipcMain.on('account:is-quiet', (event) => {
+  const acc = accountOfPage(event);
+  event.returnValue = acc ? !allows(acc, 'site') : false;
+});
+
 // The account whose service page (main frame) sent this message, if any.
 function accountOfPage(event: IpcMainEvent | IpcMainInvokeEvent): Account | undefined {
   const entry = [...views].find(([, view]) => view.webContents === event.sender);
   if (!entry || event.senderFrame !== event.sender.mainFrame) return undefined;
   return findAccount(entry[0]);
 }
+
+// The name and color dot the page's notifications carry, asked by its preload at each load.
+ipcMain.on('account:identity', (event) => {
+  const acc = accountOfPage(event);
+  const identity: NotificationIdentity | null = acc
+    ? { name: acc.name, icon: dotDataUrl(acc.color) }
+    : null;
+  event.returnValue = identity;
+});
 
 // The usage banner read in a service page. Only the main frame of a service that has such a
 // banner is listened to, and the text is bounded: it is parsed, never displayed or stored.
@@ -2724,6 +2935,11 @@ handle('accounts:setResumeMode', (id, mode) => {
   if (mode !== null && !isResumeMode(mode)) return false;
   return setResumeMode(id, mode);
 });
+handle('accounts:setNotification', (id, key, shown) => {
+  if (id !== null && !isId(id)) return false;
+  if (!isNotificationKey(key) || typeof shown !== 'boolean') return false;
+  return setNotification(id, key, shown);
+});
 handle('accounts:setResumeText', (text) => typeof text === 'string' && setResumeText(text));
 handle(
   'accounts:acceptResume',
@@ -2774,6 +2990,21 @@ handle('grid:resize', (path, index, size) => {
 handle('grid:equalize', (path) => {
   if (path === undefined || isPath(path)) equalizeGrid(path);
 });
+handle('layouts:save', (name, shortcut) => saveLayout(name, shortcut));
+handle('layouts:show', (id) => isId(id) && showLayout(id));
+handle('layouts:rename', (id, name) => {
+  if (isId(id)) setLayouts(renameLayout(state.layouts, id, name));
+});
+handle('layouts:update', (id) => {
+  if (isId(id)) updateLayout(id);
+});
+handle('layouts:duplicate', (id, name) => {
+  if (isId(id)) setLayouts(duplicateLayout(state.layouts, id, newLayoutId(), name));
+});
+handle('layouts:removeShortcut', (id) => {
+  if (isId(id)) setLayouts(setLayoutShortcut(state.layouts, id, null));
+});
+handle('layouts:remove', (id) => (isId(id) ? deleteLayout(id) : undefined));
 handle('grid:dragging', (active) => setDragging(active === true));
 handle('sidebar:resize', (width) => typeof width === 'number' && resizeSidebar(width));
 handle('sidebar:reset', () => resetSidebar());
@@ -2784,7 +3015,7 @@ handle('sidebar:setMode', (mode) => setSidebarMode(mode));
 handle('sidebar:cycle', () => cycleSidebarMode());
 handle('switcher:setOrder', (order) => setSwitcherOrder(order));
 handle('settings:captureShortcut', (target, active) => {
-  if (isShortcutTarget(target)) setCapturingShortcut(target, active === true);
+  if (isCaptureTarget(target)) setCapturingShortcut(target, active === true);
 });
 handle('settings:resetShortcut', (target) => {
   if (isShortcutTarget(target)) resetShortcut(target);
@@ -2911,6 +3142,23 @@ function buildMenu(): void {
           click: () => requestOpenSearch(),
         },
         { type: 'separator' },
+        ...(state.layouts.length
+          ? [
+              {
+                id: 'layouts',
+                label: t('menu.layouts'),
+                submenu: state.layouts.map(
+                  (layout): MenuItemConstructorOptions => ({
+                    id: `layout-${layout.id}`,
+                    // "&" would mark the next letter as a mnemonic on Windows and Linux
+                    label: isMac ? layout.name : layout.name.replaceAll('&', '&&'),
+                    accelerator: layout.shortcut,
+                    click: () => void showLayoutFromMenu(layout.id),
+                  })
+                ),
+              },
+            ]
+          : []),
         {
           id: 'toggle-layout',
           label: state.layout === 'grid' ? t('menu.showSingle') : t('menu.showGrid'),
@@ -3138,7 +3386,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(() => {
-    state = readState(stateFile());
+    const { state: saved, backup } = readState(stateFile());
+    state = saved;
     try {
       journal.restore(fs.readFileSync(journalFile(), 'utf8'));
     } catch {
@@ -3149,6 +3398,7 @@ if (!app.requestSingleInstanceLock()) {
       platform: process.platform,
       wakeSupported: WAKE_SUPPORTED,
     });
+    if (backup) journal.record('state-unreadable', undefined, { copy: path.basename(backup) });
     quota.restore(state.usage);
     launching = false;
     noteAccounts('launch');
@@ -3172,6 +3422,8 @@ if (!app.requestSingleInstanceLock()) {
     if (dockIcon) app.dock?.setIcon(nativeImage.createFromPath(resource(dockIcon)));
     buildMenu();
     createWindow();
+    // Once the window is on screen: opened before, the dialog ends up hidden behind it.
+    if (backup) win?.once('show', () => void tellStateKept(backup));
     void discoverProviderIcons();
     checkForUpdates();
   });

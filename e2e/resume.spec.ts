@@ -10,6 +10,7 @@ test.describe('what is done when the limit interrupts an answer', () => {
     scheduled: false,
     armed: false,
     proposed: false,
+    paused: false,
   } as const;
 
   test('nothing when it is off, or when there is no conversation to go back to', () => {
@@ -28,6 +29,13 @@ test.describe('what is done when the limit interrupts an answer', () => {
   test('never arms behind the back of a scheduled message: the user is asked', () => {
     expect(onInterruption({ ...base, mode: 'auto', scheduled: true })).toEqual({
       action: 'propose',
+    });
+  });
+
+  test('does not offer again what the user turned off', () => {
+    expect(onInterruption({ ...base, paused: true })).toEqual({
+      action: 'ignore',
+      reason: 'declined',
     });
   });
 
@@ -81,8 +89,8 @@ test.describe('the saved state', () => {
 
 const header = (sidebar: Page) => sidebar.locator('.cell-head').first();
 
-const reached = () => {
-  const d = new Date(Date.now() + 2 * 3600e3);
+const reached = (hours = 2) => {
+  const d = new Date(Date.now() + hours * 3600e3);
   const at = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   return `(() => { document.querySelector('[data-testid="message-warning"]')?.remove();
     const el = document.createElement('div');
@@ -95,7 +103,7 @@ const reached = () => {
 async function interrupt(
   app: Parameters<typeof evalIn>[0],
   page: number,
-  { reply = true } = {}
+  { reply = true, hours = 2 } = {}
 ): Promise<void> {
   if (reply) {
     await evalIn(
@@ -110,7 +118,7 @@ async function interrupt(
     await new Promise((resolve) => setTimeout(resolve, 900));
     await evalIn(app, page, `document.getElementById('cut')?.remove()`);
   }
-  await evalIn(app, page, reached());
+  await evalIn(app, page, reached(hours));
 }
 
 test.describe('the resume of a conversation', () => {
@@ -129,6 +137,10 @@ test.describe('the resume of a conversation', () => {
     await strip.getByRole('button', { name: 'No thanks' }).click();
     await expect(strip).toHaveCount(0);
     await expect(sidebar.getByTestId('resume-badge')).toHaveCount(0);
+    // Refused is not forgotten: the header keeps a button to change one's mind.
+    await header(sidebar).getByTestId('resume-toggle').click();
+    await expect(header(sidebar).getByTestId('resume-badge')).toBeVisible();
+    await expect(sidebar.getByTestId('resume-toggle')).toHaveCount(0);
   });
 
   test('accepted, it is shown as a mark, can be cancelled, and is kept for the next launch', async ({
@@ -154,7 +166,10 @@ test.describe('the resume of a conversation', () => {
     });
   });
 
-  test('a cancelled resume is gone', async ({ launch, service }) => {
+  test('a resume is a toggle: turned off it can be turned on again', async ({
+    launch,
+    service,
+  }) => {
     const { app, sidebar } = await launch();
     const [page] = await waitForServices(app, service.url, 1);
     await evalIn(app, page as number, `history.pushState({}, '', '/chat/abc')`);
@@ -162,6 +177,29 @@ test.describe('the resume of a conversation', () => {
     await sidebar.getByTestId('resume-strip').getByRole('button', { name: 'Resume' }).click();
     await header(sidebar).getByTestId('resume-badge').click();
     await expect(sidebar.getByTestId('resume-badge')).toHaveCount(0);
+    const toggle = header(sidebar).getByTestId('resume-toggle');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await toggle.click();
+    await expect(header(sidebar).getByTestId('resume-badge')).toBeVisible();
+    await expect(header(sidebar).getByTestId('resume-badge')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+
+  test('a resume turned off is not offered again by the same limit', async ({
+    launch,
+    service,
+  }) => {
+    const { app, sidebar } = await launch();
+    const [page] = await waitForServices(app, service.url, 1);
+    await evalIn(app, page as number, `history.pushState({}, '', '/chat/abc')`);
+    await interrupt(app, page as number);
+    await sidebar.getByTestId('resume-strip').getByRole('button', { name: 'No thanks' }).click();
+    // The banner changes (its time moves on): the user already said no for this limit.
+    await interrupt(app, page as number, { reply: false, hours: 3 });
+    await expect(sidebar.getByTestId('resume-toggle')).toBeVisible();
+    await expect(sidebar.getByTestId('resume-strip')).toHaveCount(0);
   });
 
   test('a limit banner without a reply being written offers nothing', async ({
@@ -222,6 +260,56 @@ test.describe('the resume of a conversation', () => {
     await strip.getByRole('button', { name: 'Resume instead' }).click();
     await expect(header(sidebar).getByTestId('resume-badge')).toBeVisible();
     await expect(header(sidebar).getByTestId('scheduled-badge')).toHaveCount(0);
+  });
+
+  test('the sidebar holds one mark, the next to go out: the offered resume, then the planned one', async ({
+    launch,
+    service,
+  }) => {
+    const { app, sidebar } = await launch();
+    const [page] = await waitForServices(app, service.url, 1);
+    await evalIn(app, page as number, `history.pushState({}, '', '/chat/abc')`);
+    await interrupt(app, page as number);
+    const row = sidebar.locator('[data-account-id]').first();
+
+    // Offered: a dashed mark in the header, a dot on the icon in the sidebar.
+    await expect(header(sidebar).getByTestId('resume-proposed')).toBeVisible();
+    await expect(row.getByTestId('resume-proposed-mark')).toBeVisible();
+    await sidebar.getByTestId('resume-strip').getByRole('button', { name: 'Resume' }).click();
+    await expect(header(sidebar).getByTestId('resume-proposed')).toHaveCount(0);
+
+    // Planned: the mark of the resume says where it goes, and the greeting mark gives way to it.
+    await expect(row.getByTestId('resume-mark')).toHaveAccessibleName(
+      /conversation that was cut off/
+    );
+    await expect(row.getByTestId('resume-proposed-mark')).toHaveCount(0);
+    await expect(row.getByTestId('relaunch-mark')).toHaveCount(0);
+  });
+
+  test('with a scheduled message the header holds one mark, and the resume is a switch in its menu', async ({
+    launch,
+    service,
+  }) => {
+    const { app, sidebar } = await launch();
+    const [page] = await waitForServices(app, service.url, 1);
+    await evalIn(app, page as number, `history.pushState({}, '', '/chat/abc')`);
+    await interrupt(app, page as number);
+    await sidebar.getByTestId('resume-strip').getByRole('button', { name: 'Resume' }).click();
+    await header(sidebar).getByRole('button', { name: 'Schedule a message' }).click();
+    const dialog = sidebar.getByRole('dialog');
+    await dialog.getByRole('textbox').fill('My message');
+    await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
+
+    await expect(header(sidebar).getByTestId('scheduled-badge')).toBeVisible();
+    await expect(header(sidebar).getByTestId('resume-badge')).toHaveCount(0);
+    await header(sidebar).getByTestId('scheduled-badge').click();
+    const toggle = sidebar.getByTestId('scheduled-menu-resume');
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(toggle).toContainText('In the conversation that was cut off');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
   });
 });
 

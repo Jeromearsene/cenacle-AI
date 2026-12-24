@@ -30,16 +30,15 @@ test('the header button turns it on and off, and says so in the sidebar', async 
   const toggle = header(sidebar).getByTestId('relaunch-toggle');
   await toggle.click();
 
-  // On: the word, the pressed state, and the mark that is always there in the sidebar.
+  // On: the pressed state (a ring, no word), and the mark that is always there in the sidebar.
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(toggle).toContainText('Greeting');
+  await expect(toggle).toHaveText('');
   await expect(toggle).toHaveAccessibleName(/Automatic greeting is on/);
   await expect(row(sidebar).getByTestId('relaunch-mark')).toBeVisible();
   await expect.poll(() => savedRelaunch(userDataDir)).toEqual([true]);
 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await expect(toggle).not.toContainText('Greeting');
   await expect(row(sidebar).getByTestId('relaunch-mark')).toHaveCount(0);
   await expect.poll(() => savedRelaunch(userDataDir)).toEqual([false]);
 });
@@ -93,13 +92,14 @@ test('it is the same switch as in Settings', async ({ launch }) => {
   await expect(row(sidebar).getByTestId('relaunch-mark')).toHaveCount(0);
 });
 
-test('with a scheduled message the header keeps the icon and drops the word', async ({
+test('with a scheduled message the greeting stays a ring in the header and leaves the sidebar mark', async ({
   launch,
 }) => {
   const { sidebar } = await launch();
   const toggle = header(sidebar).getByTestId('relaunch-toggle');
   await toggle.click();
-  await expect(toggle).toContainText('Greeting');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(row(sidebar).getByTestId('relaunch-mark')).toBeVisible();
 
   await header(sidebar).getByRole('button', { name: 'Schedule a message' }).click();
   const dialog = sidebar.getByRole('dialog');
@@ -107,7 +107,8 @@ test('with a scheduled message the header keeps the icon and drops the word', as
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(sidebar.getByTestId('scheduled-badge').first()).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(toggle).not.toContainText('Greeting');
+  // One mark in the sidebar: the scheduled message goes first, the greeting gives way to it.
+  await expect(row(sidebar).getByTestId('relaunch-mark')).toHaveCount(0);
 });
 
 test('a service that cannot be written to by itself has no button, nowhere', async ({ launch }) => {

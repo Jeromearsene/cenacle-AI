@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { test as base, _electron as electron, expect } from '@playwright/test';
 import { parseState } from '../src/main/state';
+import type { AccountNotifications } from '../src/shared/notifications';
 import type { SavedUsage } from '../src/shared/quota';
 import type { PublicState } from '../src/shared/types';
 
@@ -397,7 +398,14 @@ export const accountNames = (sidebar: Page): Promise<string[]> =>
   sidebar.locator('#accounts .account .name').allTextContents();
 
 export type SettingsPage =
-  'general' | 'display' | 'accounts' | 'automation' | 'shortcuts' | 'diagnostics';
+  | 'general'
+  | 'display'
+  | 'layouts'
+  | 'accounts'
+  | 'automation'
+  | 'notifications'
+  | 'shortcuts'
+  | 'diagnostics';
 
 /**
  * Opens the settings panel, on the given page or on the one it was left on. Everything is found by
@@ -426,7 +434,12 @@ export const publicState = (sidebar: Page): Promise<PublicState> =>
 
 /** The parts of state.json that tests read or change between two launches. */
 export interface SavedState {
-  accounts: { id: string; autoGreeting?: boolean; sidePanelClosed?: boolean }[];
+  accounts: {
+    id: string;
+    autoGreeting?: boolean;
+    sidePanelClosed?: boolean;
+    notifications?: AccountNotifications;
+  }[];
   usage?: Record<string, SavedUsage>;
   scheduled?: Record<string, { text: string; url: string | null }>;
   resumes?: Record<string, { url: string }>;

@@ -43,6 +43,13 @@ export const CenacleMark = ({ size = 22 }: { size?: number }) => (
   </svg>
 );
 
+/** A bell: what Cénacle tells the user about. */
+export const BellIcon = () => (
+  <Icon size={17}>
+    <path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13zM8.5 17.5h3" />
+  </Icon>
+);
+
 /** Three full lines: the accounts in their own order. */
 export const ListIcon = () => (
   <Icon size={14}>
@@ -164,6 +171,13 @@ export const ReloadIcon = () => (
 export const CloseIcon = ({ size }: { size?: number }) => (
   <ActionIcon size={size}>
     <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+  </ActionIcon>
+);
+
+/** An arrow pointing left: leave this full-window page for the one behind it. */
+export const BackIcon = ({ size }: { size?: number }) => (
+  <ActionIcon size={size}>
+    <path d="M10.5 3.5L5 8l5.5 4.5" />
   </ActionIcon>
 );
 

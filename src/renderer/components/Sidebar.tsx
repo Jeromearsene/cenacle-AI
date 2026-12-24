@@ -11,6 +11,7 @@ import { useNow } from '../use-now';
 import { AccountItem } from './AccountItem';
 import { AddAccount } from './AddAccount';
 import { CenacleMark, EqualizeIcon, SidebarIcon } from './icons';
+import { LayoutSwitcher } from './LayoutSwitcher';
 import { LayoutToggle } from './LayoutToggle';
 import { ProviderFilter } from './ProviderFilter';
 import { ProviderGroupHead } from './ProviderGroupHead';
@@ -32,6 +33,8 @@ interface Props {
   drag: DragState | null;
   settingsOpen: boolean;
   onToggleSettings: () => void;
+  onSaveLayout: () => void;
+  onManageLayouts: () => void;
   /** A press on the resize handle: it may turn into a drag of the sidebar's own width. */
   onResizeStart: (width: number, event: PointerEvent) => void;
   /** The resize handle is the one being dragged right now. */
@@ -55,6 +58,8 @@ export function Sidebar({
   drag,
   settingsOpen,
   onToggleSettings,
+  onSaveLayout,
+  onManageLayouts,
   onResizeStart,
   resizing,
 }: Props) {
@@ -155,8 +160,10 @@ export function Sidebar({
               active={acc.id === state.activeId}
               unread={unreadIds.has(acc.id)}
               scheduled={acc.id in state.scheduled}
+              resume={state.resumes[acc.id]}
               relaunch={canRelaunch.has(acc.provider) ? acc.autoGreeting === true : undefined}
               outsideGrid={state.layout === 'grid' && !gridIds.has(acc.id)}
+              gridCells={state.layout === 'grid' && gridIds.has(acc.id) ? state.rects : undefined}
               onDragStart={(e) => onDragStart(acc.id, e)}
               dragging={drag?.id === acc.id || groupDrag?.id === acc.provider}
               dropEdge={dropEdgeOf(acc, listed[i + 1])}
@@ -196,6 +203,12 @@ export function Sidebar({
         </button>
       )}
       <LayoutToggle layout={state.layout} hint={layoutHint} />
+      <LayoutSwitcher
+        state={state}
+        variant="bar"
+        onSave={onSaveLayout}
+        onManage={onManageLayouts}
+      />
       <ResourceUsagePanel accounts={state.accounts} locale={state.locale} />
       <SettingsButton variant="bar" open={settingsOpen} onToggle={onToggleSettings} />
       {/* biome-ignore lint/a11y/useSemanticElements: a focusable "window splitter" (WAI-ARIA); an <hr> cannot take the pointer or the arrow keys */}

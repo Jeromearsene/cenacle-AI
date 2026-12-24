@@ -59,3 +59,25 @@ test.describe('ensureContrast (pure logic)', () => {
     expect(ensureContrast('tomato', LIGHT.gutter, LIGHT.ink)).toBe('tomato');
   });
 });
+
+test.describe('the blue of a resume that waits for an answer (pure logic)', () => {
+  // --palette-*-proposal(-ink) over --palette-*-bg, with the 10% tint of the strip under the header.
+  const mix = (top: string, base: string, alpha: number) => {
+    const rgb = (h: string) => [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16));
+    const [a, b] = [rgb(top), rgb(base)];
+    return `#${a
+      .map((v, i) =>
+        Math.round(v * alpha + (b[i] as number) * (1 - alpha))
+          .toString(16)
+          .padStart(2, '0')
+      )
+      .join('')}`;
+  };
+
+  test('its text reads on the strip in both themes (4.5:1)', () => {
+    const light = mix('#3b7fd0', '#f5f4ee', 0.1);
+    const dark = mix('#6aa6e8', '#1f1e1d', 0.1);
+    expect(contrastRatio('#1d4e89', light)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#9cc3f2', dark)).toBeGreaterThanOrEqual(4.5);
+  });
+});

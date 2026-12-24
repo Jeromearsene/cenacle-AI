@@ -7,6 +7,7 @@ import { api } from '../use-multi';
 import { useNow } from '../use-now';
 import { AddAccount } from './AddAccount';
 import { GridLayoutIcon, SidebarIcon, SingleLayoutIcon } from './icons';
+import { LayoutSwitcher } from './LayoutSwitcher';
 import { ProviderLogo } from './ProviderLogo';
 import { quotaTooltip, sessionTooltip, toneClasses } from './Quota';
 import { SettingsButton } from './Settings';
@@ -23,6 +24,8 @@ interface Props {
   drag: DragState | null;
   settingsOpen: boolean;
   onToggleSettings: () => void;
+  onSaveLayout: () => void;
+  onManageLayouts: () => void;
 }
 
 /**
@@ -39,6 +42,8 @@ export function SidebarRail({
   drag,
   settingsOpen,
   onToggleSettings,
+  onSaveLayout,
+  onManageLayouts,
 }: Props) {
   const t = useT();
   const gridIds = new Set(state.rects.map((r) => r.id));
@@ -87,6 +92,7 @@ export function SidebarRail({
               active={acc.id === state.activeId}
               unread={unreadIds.has(acc.id)}
               outsideGrid={state.layout === 'grid' && !gridIds.has(acc.id)}
+              inGrid={state.layout === 'grid' && gridIds.has(acc.id)}
               onDragStart={(e) => onDragStart(acc.id, e)}
               dragging={drag?.id === acc.id}
               dropEdge={
@@ -103,6 +109,12 @@ export function SidebarRail({
         </nav>
         <AddAccount providers={state.providers} compact />
         <div class="flex-1" />
+        <LayoutSwitcher
+          state={state}
+          variant="icon"
+          onSave={onSaveLayout}
+          onManage={onManageLayouts}
+        />
         <button
           type="button"
           title={t(nextLayout === 'grid' ? 'layout.grid' : 'layout.single')}
@@ -134,6 +146,8 @@ interface ItemProps {
   unread: boolean;
   /** Grid mode, and this account is not in the grid. */
   outsideGrid: boolean;
+  /** Grid mode, and this account is in the grid: a bar in its color says so. */
+  inGrid: boolean;
   onDragStart: (event: PointerEvent) => void;
   dragging: boolean;
   /** The drag would drop it just before or just after this icon: a line shows it. */
@@ -152,6 +166,7 @@ function RailItem({
   active,
   unread,
   outsideGrid,
+  inGrid,
   onDragStart,
   dragging,
   dropEdge,
@@ -169,6 +184,7 @@ function RailItem({
       : session
         ? sessionTooltip(t, state.locale, account.name, session, now)
         : `${account.name} · ${providerLabel}`,
+    inGrid ? t('account.inGrid') : null,
     outsideGrid ? t('account.notInGrid') : null,
   ]
     .filter(Boolean)
@@ -181,7 +197,8 @@ function RailItem({
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
       data-account-id={account.id}
       title={title}
-      class={`account group relative grid size-11 flex-none cursor-pointer place-items-center rounded-[10px] border-0 bg-transparent p-0 hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${active ? 'active bg-active' : ''} ${outsideGrid ? 'outside opacity-60' : ''} ${dragging ? 'dragging opacity-40' : ''}`}
+      class={`account rail group relative grid size-11 flex-none cursor-pointer place-items-center rounded-[10px] border-0 bg-transparent p-0 hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${active ? 'active' : ''} ${outsideGrid ? 'outside opacity-60' : ''} ${dragging ? 'dragging opacity-40' : ''}`}
+      style={{ '--account': account.color }}
       onPointerDown={(e) => onDragStart(e)}
       onClick={() => void api.selectAccount(account.id)}
       onKeyDown={(e) => {
@@ -198,6 +215,13 @@ function RailItem({
           aria-hidden="true"
           data-edge={dropEdge}
           class={`drop-line pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-accent ${dropEdge === 'before' ? '-top-[4px]' : '-bottom-[4px]'}`}
+        />
+      )}
+      {inGrid && (
+        <span
+          aria-hidden="true"
+          class="grid-bar absolute inset-y-2.5 left-0 w-[3px] rounded-full"
+          style={{ backgroundColor: `color-mix(in srgb, ${account.color} 85%, var(--color-ink))` }}
         />
       )}
       {/* The service's icon, with the account's color as a badge on its corner. */}

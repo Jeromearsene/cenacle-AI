@@ -4,6 +4,12 @@ import path from 'node:path';
 import { parseGrid, pruneTo } from '../shared/grid';
 import { isLocale } from '../shared/i18n';
 import { isId } from '../shared/id';
+import { parseLayouts } from '../shared/layouts';
+import {
+  defaultNotifications,
+  parseAccountNotifications,
+  parseNotifications,
+} from '../shared/notifications';
 import { activeFilter } from '../shared/provider-view';
 import type { SavedUsage } from '../shared/quota';
 import {
@@ -76,6 +82,8 @@ export function defaultState(): PersistedState {
     accountView: { filter: null, sort: 'manual' },
     providerIcons: {},
     grid: null,
+    layouts: [],
+    currentLayout: null,
     bounds: null,
     maximized: false,
     fullscreen: false,
@@ -95,6 +103,7 @@ export function defaultState(): PersistedState {
     resumeText: '',
     resumes: {},
     wakeMac: false,
+    notifications: defaultNotifications(),
   };
 }
 
@@ -103,6 +112,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 function parseAccount(a: unknown): Account | null {
   if (!isRecord(a)) return null;
   const { id, name, color, provider, lastUrl } = a;
+  const notifications = parseAccountNotifications(a.notifications);
   if (!isId(id) || typeof name !== 'string' || typeof color !== 'string' || !COLOR_RE.test(color)) {
     return null;
   }
@@ -121,6 +131,7 @@ function parseAccount(a: unknown): Account | null {
     ...(isResumeMode(a.resumeMode) ? { resumeMode: a.resumeMode } : {}),
     // state v1 to v6: no "sidePanelClosed" field, the side panel was left as the service opens it
     ...(a.sidePanelClosed === true ? { sidePanelClosed: true as const } : {}),
+    ...(notifications ? { notifications } : {}),
   };
 }
 
@@ -259,6 +270,16 @@ function parseBounds(b: unknown): Bounds | null {
   return { x, y, width, height } as Bounds;
 }
 
+/** Every accelerator the menu already holds: the fixed ones and the three the user can change. */
+function appShortcuts(shortcuts: ReturnType<typeof parseShortcuts>): ReadonlySet<string> {
+  return new Set([
+    ...reservedAccelerators(process.platform === 'darwin'),
+    ...acceleratorsOf('sidebar', shortcuts.sidebarShortcut),
+    ...acceleratorsOf('layout', shortcuts.layoutShortcut),
+    ...acceleratorsOf('switcher', shortcuts.switcherShortcut),
+  ]);
+}
+
 /** Validates the content of state.json (v1 to v6); falls back to the default state if unusable. */
 export function parseState(raw: unknown): PersistedState {
   if (!isRecord(raw) || !Array.isArray(raw.accounts)) return defaultState();
@@ -267,6 +288,12 @@ export function parseState(raw: unknown): PersistedState {
   if (!first) return defaultState();
   // Accounts that no longer exist leave the grid; an empty grid (null) is rebuilt when shown.
   const grid = pruneTo(parseGrid(raw.grid), new Set(accounts.map((a) => a.id)));
+  // state v1 to v6: no "layoutShortcut" field either, the layout shortcut was fixed; and no
+  // "switcherShortcut" field, Control+Tab was always the shortcut to the next account
+  const shortcuts = parseShortcuts(raw.sidebarShortcut, raw.layoutShortcut, raw.switcherShortcut);
+  // A layout cannot take a shortcut the app uses.
+  const accountIds = new Set(accounts.map((a) => a.id));
+  const layouts = parseLayouts(raw.layouts, accountIds, appShortcuts(shortcuts));
   return {
     version: 6,
     accounts,
@@ -276,6 +303,9 @@ export function parseState(raw: unknown): PersistedState {
     accountView: parseAccountView(raw.accountView, accounts),
     providerIcons: parseProviderIcons(raw.providerIcons, isProviderId),
     grid,
+    // state v1 to v6: no "layouts" field, no layout was saved
+    layouts,
+    currentLayout: layouts.find((l) => l.id === raw.currentLayout)?.id ?? null,
     bounds: parseBounds(raw.bounds),
     maximized: raw.maximized === true,
     fullscreen: raw.fullscreen === true,
@@ -288,9 +318,7 @@ export function parseState(raw: unknown): PersistedState {
         : SIDEBAR_DEFAULT_W,
     // state v1 to v5: no "sidebarMode" field, the sidebar was always shown in full
     sidebarMode: isSidebarMode(raw.sidebarMode) ? raw.sidebarMode : 'full',
-    // state v1 to v6: no "layoutShortcut" field either, the layout shortcut was fixed; and no
-    // "switcherShortcut" field, Control+Tab was always the shortcut to the next account
-    ...parseShortcuts(raw.sidebarShortcut, raw.layoutShortcut, raw.switcherShortcut),
+    ...shortcuts,
     // state v1 to v6: no "switcherOrder" field, the accounts went round in the order of the list
     switcherOrder: isSwitcherOrder(raw.switcherOrder) ? raw.switcherOrder : DEFAULT_SWITCHER_ORDER,
     // state v1 to v6: no "recent" field, no account was used before the launch
@@ -310,14 +338,44 @@ export function parseState(raw: unknown): PersistedState {
     resumes: parseResumes(raw.resumes, accounts),
     // state v1 to v6: no "wakeMac" field, the Mac was never woken
     wakeMac: raw.wakeMac === true,
+    notifications: parseNotifications(raw.notifications),
   };
 }
 
-export function readState(file: string): PersistedState {
+export interface ReadState {
+  state: PersistedState;
+  /** Where the original was kept when state.json could not be read whole, else null. */
+  backup: string | null;
+}
+
+/** Whether `state` kept every account of the file: the next save would erase a missing one. */
+const keepsEveryAccount = (raw: unknown): boolean =>
+  isRecord(raw) && Array.isArray(raw.accounts) && raw.accounts.every((a) => parseAccount(a));
+
+/** Copies the file next to itself, or moves it if it cannot be copied; null if neither works. */
+function setAside(file: string, now: Date): string | null {
+  const stamp = now.toISOString().replace(/[:.]/g, '-');
+  const backup = path.join(path.dirname(file), `state.unreadable-${stamp}.json`);
+  for (const keep of [fs.copyFileSync, fs.renameSync]) {
+    try {
+      keep(file, backup);
+      return backup;
+    } catch (err) {
+      console.error('Could not keep a copy of the state:', err);
+    }
+  }
+  return null;
+}
+
+export function readState(file: string, now = new Date()): ReadState {
   try {
-    return parseState(JSON.parse(fs.readFileSync(file, 'utf8')));
-  } catch {
-    return defaultState();
+    const raw: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const state = parseState(raw);
+    return { state, backup: keepsEveryAccount(raw) ? null : setAside(file, now) };
+  } catch (err) {
+    // No file: a first launch, there is nothing to lose.
+    const missing = (err as NodeJS.ErrnoException).code === 'ENOENT';
+    return { state: defaultState(), backup: missing ? null : setAside(file, now) };
   }
 }
 

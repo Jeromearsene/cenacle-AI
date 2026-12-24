@@ -23,6 +23,7 @@
 - **View → Development → Resource usage** shows the memory and CPU taken by each account, what is shared (interface, graphics, network) and the total, refreshed every 2 seconds. Useful to see which account weighs the most; an account whose page is not loaded yet shows a dash. Figures are approximate.
 - **Hold ⌘ (macOS) or Ctrl (Windows, Linux)** for a moment: the shortcut number of each account (⌘1…⌘9 / Ctrl+1…9) appears next to its name, in the sidebar (on the icon, in the icon rail) and above each cell of the grid. The shortcut that switches between a single account and the grid (**⌘⇧L** / **Ctrl+Shift+L** by default) shows too, next to the layout switch at the bottom of the sidebar (on the layout button, without ⌘ / Ctrl, in the icon rail). You can change it in **⚙ Settings → Shortcuts** (press **Change**, then the new combination; one the application already uses, or the sidebar shortcut, is refused) or restore the default.
 - **Notifications**: a web notification raised by a service shows the account's name in its title and the account's color dot as its icon, so you know which account it comes from. Clicking it brings the app forward on that account. If you are not looking at that account when it notifies, a dot appears next to its name (and above its column) until you open it, the Dock icon bounces (macOS) or the taskbar entry flashes (Windows, Linux), and the app badge shows how many accounts are waiting (macOS Dock, Linux Unity launcher). Nothing appears? **View → Development → Test notifications…** tells whether the system displays them.
+- **Choosing what notifies you**: **⚙ Settings → Notifications** turns off all banners, or one kind of them: usage limit back, scheduled message sent, conversation resumed, greeting sent, message not sent, and the services’ own notifications. Choose for every account, then pick an account to set it otherwise (a kind an account has its own choice for is marked, and **Reset** gives it back to the common one). The switch at the top turns everything off, whatever the accounts say. A hidden banner keeps the dot next to the account and the app badge; a muted service notification does not bounce the Dock or flash the taskbar. Only Claude accounts have the kinds other than the services’ own.
 - **Right-click** in a service page opens a context menu: cut / copy / paste, spelling suggestions, open or copy a link, copy an image, inspect element.
 
 ## Global search
@@ -39,18 +40,19 @@
 
 On macOS ⌘ is the Command key; on Windows and Linux use Ctrl instead.
 
-| Shortcut                  | Action                                |
-| ------------------------- | ------------------------------------- |
-| ⌘1 … ⌘9 / Ctrl+1 … 9      | Go to account n                       |
-| Ctrl+Tab / Ctrl+Shift+Tab | Switch account (changeable)           |
-| ⌘⇧L / Ctrl+Shift+L        | Toggle single / grid (changeable)     |
-| ⌘⇧B / Ctrl+Shift+B        | Cycle the sidebar mode (changeable)   |
-| ⌘⇧F / Ctrl+Shift+F        | Search all spaces                     |
-| ⌘R / Ctrl+R               | Reload the active account             |
-| ⌘+ ⌘- ⌘0 / Ctrl+ + - 0    | Zoom the active account               |
-| ⌘⌥I / Ctrl+Alt+I          | Developer tools of the active account |
-| ⌃⌘F (macOS) / F11         | Full screen                           |
-| ⌘, / Ctrl+,               | Open Settings                         |
+| Shortcut                  | Action                                       |
+| ------------------------- | -------------------------------------------- |
+| ⌘1 … ⌘9 / Ctrl+1 … 9      | Go to account n                              |
+| Ctrl+Tab / Ctrl+Shift+Tab | Switch account (changeable)                  |
+| ⌘⇧L / Ctrl+Shift+L        | Toggle single / grid (changeable)            |
+| ⌘⇧B / Ctrl+Shift+B        | Cycle the sidebar mode (changeable)          |
+| ⌘⇧F / Ctrl+Shift+F        | Search all spaces                            |
+| Yours, per layout         | Show a [saved layout](grid.md#saved-layouts) |
+| ⌘R / Ctrl+R               | Reload the active account                    |
+| ⌘+ ⌘- ⌘0 / Ctrl+ + - 0    | Zoom the active account                      |
+| ⌘⌥I / Ctrl+Alt+I          | Developer tools of the active account        |
+| ⌃⌘F (macOS) / F11         | Full screen                                  |
+| ⌘, / Ctrl+,               | Open Settings                                |
 
 New account: Accounts → New account in the menu, or the sidebar button.
 
@@ -83,7 +85,7 @@ The banner is recognized by what it says (a short text that names a limit and gi
 
 A usage window starts with your first message, so a limit that comes back at 3 p.m. only starts counting again when you next write. To have the next window start by itself, turn on the automatic greeting of a Claude account in **⚙ Settings → Automation** (or in its card under **Accounts**): as soon as its quota resets, Cénacle sends a short message ("Hello") in that account to start the count again, and sends a notification with the time the new window ends.
 
-- Each account that has it on shows a **ring-and-play icon** in the sidebar, and a **Greeting** button in its header (a quiet icon while it is off). Click that button, or the one that appears when you hover the account in the sidebar, to turn it on or off without opening Settings; Settings shows the same switch.
+- Each account that has it on shows a **ring-and-play icon** in the sidebar, and a **Greeting** button in its header (a quiet icon while it is off, ringed while it is on). Click that button, or the one that appears when you hover the account in the sidebar, to turn it on or off without opening Settings; Settings shows the same switch.
 - It is **always the same conversation**, reused each time so that no new one is created for every window. A new one is started (and then reused) only if the old one was deleted or can no longer take messages.
 - It is written from a hidden page that uses the account's own session, exactly as you would write it: no API, no replay of requests. Like a message you would type yourself, it is **real** and counts against the new window: turning this on **uses one message of the usage limit** it is meant to restart.
 - Its text is **fixed** — "Hello", or "Bonjour" if the interface language is French — and cannot be changed.
@@ -109,9 +111,10 @@ The **◷** button in the header of a Claude account opens "Schedule a message":
 
 When the usage limit cuts a Claude answer short, Cénacle can write in **the same conversation** once the quota is back, so that Claude carries on. It sees the cut when the limit banner appears right after (or while) a reply was being written.
 
-- By default Cénacle **asks**: a strip under the header of the account says "Cut off by the usage limit" and offers **Resume** or **No thanks**. Nothing is sent unless you accept.
+- By default Cénacle **asks**: a strip under the header of the account says "Cut off by the usage limit" and offers **Resume** or **No thanks**. Nothing is sent unless you accept. The strip is blue, like the dashed **Resume offered** mark in the header and the dot on the account's icon in the sidebar, so that it is never mistaken for an error.
 - **⚙ Settings → Automation → Resume after an interruption** chooses what every account does: _Never_, _Ask me_ or _Automatic_ (the resume is planned at once, without a strip). Each account can follow that choice or have its own. The message sent is "Continue" unless you write another.
-- An accepted resume shows a **Resume** mark in the header (click it to cancel). It goes out once, when the window ends, in the conversation that was cut, and not in another.
+- An accepted resume shows a **Resume** mark in the header: it is a switch like the greeting's, click it to turn the resume off. A resume you turned off (or refused in the strip) stays in the header as a dashed button to turn it on again, until the quota comes back or you write in the account. It goes out once, when the window ends, in the conversation that was cut off, **not in the one that is open at that moment**: opening another conversation does not change it.
+- The header holds one "once" mark: with a scheduled message waiting, only **Scheduled** is shown, and the resume is a switch in its menu. The sidebar holds one mark per account too, the next thing to go out: scheduled message, then resume (with a dot while it is only offered), then greeting.
 - Order at the end of a window: **scheduled message, then resume, then greeting**; only the first that exists goes out. With a scheduled message waiting, you are always asked, even in automatic mode: the strip offers **Resume instead** (the message is cancelled, and can be restored) or **Keep my message**.
 - Like a scheduled message, an armed resume is caught up with at launch. It is dropped if you write in the account yourself first, or if it cannot be sent (a notification says why).
 - Cénacle cannot tell a reply that was cut from a last reply that just finished as the limit was reached: that is why asking is the default. Nothing is offered on the page that starts a new conversation.

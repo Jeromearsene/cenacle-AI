@@ -1,11 +1,14 @@
+import type { Cell } from '../../shared/grid';
 import { formatRemaining, formatTime, type QuotaInfo, type QuotaSession } from '../../shared/quota';
+import type { ResumeStage } from '../../shared/resume';
 import type { Account } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { AccountBadge } from './AccountBadge';
 import { AccountEditor } from './AccountEditor';
+import { GridPlaceMark } from './GridPlaceMark';
 import { IconButton } from './IconButton';
-import { CloseIcon, EditIcon, RelaunchIcon } from './icons';
+import { CloseIcon, EditIcon, RelaunchIcon, ResumeIcon } from './icons';
 import {
   QuotaBar,
   QuotaPill,
@@ -29,10 +32,14 @@ interface Props {
   unread: boolean;
   /** A message waits for the end of the usage window of this account. */
   scheduled?: boolean;
+  /** The resume of its interrupted conversation: offered, planned, or turned off. */
+  resume?: ResumeStage;
   /** Whether the account relaunches its usage window by itself; undefined when it cannot. */
   relaunch?: boolean;
   /** Grid mode, and this account is not in the grid. */
   outsideGrid: boolean;
+  /** Grid mode, and this account is in the grid: the cells on screen, to draw where it is. */
+  gridCells?: Cell[];
   onDragStart: (event: PointerEvent) => void;
   /** This account is the one being dragged. */
   dragging: boolean;
@@ -63,8 +70,10 @@ export function AccountItem({
   active,
   unread,
   scheduled,
+  resume,
   relaunch,
   outsideGrid,
+  gridCells,
   onDragStart,
   dragging,
   dropEdge,
@@ -103,7 +112,7 @@ export function AccountItem({
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
       data-account-id={account.id}
       title={accountTitle}
-      class={`account group relative flex cursor-pointer flex-col justify-center rounded-[7px] px-2 hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${active ? 'active bg-active' : ''} ${outsideGrid ? 'outside opacity-60' : ''} ${dragging ? 'dragging opacity-40' : ''}`}
+      class={`account group relative flex cursor-pointer flex-col justify-center rounded-[7px] px-2 hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${active ? 'active bg-active' : ''} ${outsideGrid ? 'outside' : ''} ${dragging ? 'dragging opacity-40' : ''}`}
       onPointerDown={(e) => {
         // A press on the buttons or the rename field stays a plain click.
         if (!editing && !(e.target as Element).closest('button, input')) onDragStart(e);
@@ -143,12 +152,9 @@ export function AccountItem({
         />
       ) : (
         <div class="flex h-9 items-center gap-2.5">
-          <AccountBadge
-            label={providerLabel}
-            icon={providerIcon}
-            color={account.color}
-            hollow={outsideGrid}
-          />
+          <AccountBadge label={providerLabel} icon={providerIcon} color={account.color} />
+          {/* The icon says which service it is; screen readers get its name. */}
+          <span class="provider-name sr-only">{providerLabel}</span>
 
           {/* biome-ignore lint/a11y/noStaticElementInteractions: mouse shortcut; the keyboard equivalent is the "Rename" button */}
           <span
@@ -158,8 +164,24 @@ export function AccountItem({
           >
             {account.name}
           </span>
+          {/* One mark, the next thing to go out: a scheduled message, else a resume (a dot while it
+            is only offered), else the greeting. */}
           <ScheduledMark accountId={account.id} scheduled={scheduled === true} />
-          {relaunch && (
+          {scheduled !== true && (resume === 'armed' || resume === 'proposed') && (
+            <span
+              role="img"
+              aria-label={t(resume === 'armed' ? 'resume.mark' : 'resume.proposedMark')}
+              title={t(resume === 'armed' ? 'resume.mark' : 'resume.proposedMark')}
+              data-testid={resume === 'armed' ? 'resume-mark' : 'resume-proposed-mark'}
+              class={`relative grid size-[18px] flex-none place-items-center ${resume === 'proposed' ? 'text-proposal-ink' : 'text-accent-ink'}`}
+            >
+              <ResumeIcon />
+              {resume === 'proposed' && (
+                <span class="absolute top-0 right-0 size-[7px] rounded-full border border-bg bg-proposal" />
+              )}
+            </span>
+          )}
+          {relaunch && scheduled !== true && resume !== 'armed' && resume !== 'proposed' && (
             // The hover buttons below hold the same icon, pressed: the mark gives way to them,
             // unless a shortcut is shown (the buttons are hidden then).
             <span
@@ -172,6 +194,7 @@ export function AccountItem({
               <RelaunchIcon />
             </span>
           )}
+          {gridCells && <GridPlaceMark cells={gridCells} id={account.id} color={account.color} />}
           {unread && (
             <span
               role="img"
@@ -184,14 +207,12 @@ export function AccountItem({
             <kbd class="shortcut flex-none rounded-full border border-line bg-bg px-2 font-sans text-[11px] font-medium text-muted">
               {shortcut}
             </kbd>
-          ) : quota ? (
-            <span class="flex-none group-focus-within:hidden group-hover:hidden">
-              <QuotaPill info={quota} now={now} t={t} locale={locale} />
-            </span>
           ) : (
-            <span class="tag flex-none text-[11px] text-muted group-focus-within:hidden group-hover:hidden">
-              {providerLabel}
-            </span>
+            quota && (
+              <span class="flex-none group-focus-within:hidden group-hover:hidden">
+                <QuotaPill info={quota} now={now} t={t} locale={locale} />
+              </span>
+            )
           )}
           <span
             class={`actions gap-0.5 ${shortcut ? 'hidden' : 'hidden group-focus-within:flex group-hover:flex'}`}

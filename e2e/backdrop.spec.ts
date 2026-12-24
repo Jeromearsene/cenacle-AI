@@ -1,5 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addAccount, expect, openSettings, test } from './fixtures';
+import { addAccount, expect, test } from './fixtures';
 
 const heads = (sidebar: Page) => sidebar.locator('.cell-head');
 
@@ -40,13 +40,9 @@ test.describe('every overlay dims the whole window and outlines each cell', () =
     expect(alpha).toBeCloseTo(0.45);
   });
 
-  test('the settings', async ({ launch }) => {
-    const { sidebar } = await gridOfTwo(launch);
-    await openSettings(sidebar);
-    const { cells, alpha } = await veil(sidebar, 'settings-backdrop');
-    await expect(cells).toHaveCount(2);
-    expect(alpha).toBeCloseTo(0.45);
-  });
+  // Settings is no longer a dialog floating over a dimmed app: it is its own full window page (see
+  // Settings.tsx), so it has no veil to dim the app or outline cells over — there is nothing of the
+  // app left showing behind it to dim. Its own coverage of the window is checked in settings.spec.ts.
 
   test('the scheduling dialog', async ({ launch }) => {
     const { sidebar } = await gridOfTwo(launch);

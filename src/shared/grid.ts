@@ -57,6 +57,23 @@ const MAX_DEPTH = 8;
 
 export const leaf = (id: string): GridLeaf => ({ type: 'leaf', id });
 
+/** Two shares closer than this are the same share: resizing by hand leaves tiny differences. */
+const SIZE_TOLERANCE = 0.005;
+
+/** Whether two grids show the same accounts, arranged and sized the same way. */
+export function sameGrid(a: GridNode | null, b: GridNode | null): boolean {
+  if (!a || !b) return a === b;
+  if (a.type === 'leaf') return b.type === 'leaf' && a.id === b.id;
+  if (b.type === 'leaf' || a.axis !== b.axis || a.children.length !== b.children.length) {
+    return false;
+  }
+  return a.children.every(
+    (child, i) =>
+      Math.abs((a.sizes[i] as number) - (b.sizes[i] as number)) < SIZE_TOLERANCE &&
+      sameGrid(child, b.children[i] as GridNode)
+  );
+}
+
 /** Ids of the accounts in the tree, in reading order. */
 export function leaves(node: GridNode | null): string[] {
   if (!node) return [];
@@ -269,6 +286,21 @@ export interface Area {
 
 export interface Cell extends Area {
   id: string;
+}
+
+/** The cells as shares (0 to 1) of the box they take together, whatever the window size. */
+export function cellShares(cells: Cell[]): Cell[] {
+  const left = Math.min(...cells.map((c) => c.x));
+  const top = Math.min(...cells.map((c) => c.y));
+  const width = Math.max(...cells.map((c) => c.x + c.width)) - left;
+  const height = Math.max(...cells.map((c) => c.y + c.height)) - top;
+  return cells.map((c) => ({
+    id: c.id,
+    x: width > 0 ? (c.x - left) / width : 0,
+    y: height > 0 ? (c.y - top) / height : 0,
+    width: width > 0 ? c.width / width : 1,
+    height: height > 0 ? c.height / height : 1,
+  }));
 }
 
 /** `area` shrunk by `by` px on every side (never below zero). */

@@ -3,12 +3,10 @@ import { DEFAULT_SIDEBAR_SHORTCUT, formatAccelerator } from '../src/shared/short
 import {
   accountNames,
   addAccount,
-  answerDialogs,
   expect,
   nativeViewsVisible,
   openSettings,
   readState,
-  shownDialogs,
   showSettingsPage,
   test,
 } from './fixtures';
@@ -29,8 +27,10 @@ test('the panel: defaults, icons, closing, categories, keyboard and the menu ite
   const CATEGORIES = [
     'General',
     'Display',
+    'Layouts',
     'Accounts',
     'Automation',
+    'Notifications',
     'Shortcuts',
     'Diagnostics',
   ] as const;
@@ -98,17 +98,12 @@ test('the panel: defaults, icons, closing, categories, keyboard and the menu ite
     await expect(drawings('Order when switching accounts')).toHaveCount(2);
     await closePanel(panel);
   });
-  await test.step('closes on Escape and on an outside click', async () => {
+  await test.step('closes on Escape', async () => {
     // Opening moves focus into the panel (openSettings waits for it); also a sign the Escape
-    // listener below is now attached.
+    // listener below is now attached. The panel is a full window page now, with no backdrop left
+    // outside it to click: the back arrow and Escape are the only ways out.
     const panel = await openSettings(sidebar);
     await sidebar.keyboard.press('Escape');
-    await expect(panel).toBeHidden();
-
-    await openSettings(sidebar);
-    // The dialog is a full-window overlay now, so "outside" means the backdrop behind it, not some
-    // other part of the sidebar (which the overlay covers).
-    await sidebar.locator('[data-testid="settings-backdrop"]').click({ position: { x: 5, y: 5 } });
     await expect(panel).toBeHidden();
   });
   await test.step('arrow keys move the selection within a group', async () => {
@@ -167,6 +162,7 @@ test('the panel: defaults, icons, closing, categories, keyboard and the menu ite
       panel.locator('.accounts-settings .swatch[aria-checked="true"]'),
       panel.locator('.accounts-settings').getByRole('switch'),
       panel.getByRole('button', { name: 'See how it works' }),
+      panel.getByRole('button', { name: 'Notifications of Claude 1: change' }),
       panel.getByRole('button', { name: 'Close' }),
       tab,
     ];
@@ -431,15 +427,6 @@ test('the drawings move when hovered, unless less motion is asked for', async ({
   await expect(keys.last()).toHaveText('Tab');
 });
 
-test('the diagnostics page can test the notifications', async ({ launch }) => {
-  const { app, sidebar } = await launch();
-  await answerDialogs(app);
-  const panel = await openSettings(sidebar, 'diagnostics');
-  await panel.getByTestId('notifications-test').click();
-  await expect.poll(async () => (await shownDialogs(app)).length).toBe(1);
-  await expect(panel.getByTestId('notifications-test')).toBeEnabled();
-});
-
 test.describe('automatic greeting', () => {
   // One app for the three: the accounts are added one after the other, and the panel is opened again
   // after each to look at what it shows.
@@ -596,4 +583,13 @@ test.describe('accounts', () => {
     await expect(panel).toBeVisible();
     expect(await accountNames(sidebar)).toEqual(['Work']);
   });
+});
+
+test('the header of Settings leaves room for the window buttons of macOS', async ({ launch }) => {
+  test.skip(process.platform !== 'darwin', 'only macOS draws its window buttons over the page');
+  const { sidebar } = await launch();
+  const panel = await openSettings(sidebar);
+  const back = await panel.getByRole('button', { name: 'Close' }).boundingBox();
+  // the three buttons start at x = 14 and end before x = 70
+  expect(back?.x).toBeGreaterThan(70);
 });

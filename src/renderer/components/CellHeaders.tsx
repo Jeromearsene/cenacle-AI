@@ -7,7 +7,15 @@ import { api } from '../use-multi';
 import { useNow } from '../use-now';
 import { useRecentChange } from '../use-recent-change';
 import { IconButton } from './IconButton';
-import { CloseIcon, GripIcon, RelaunchIcon, ReloadIcon, ScheduleIcon, SidebarIcon } from './icons';
+import {
+  CloseIcon,
+  GripIcon,
+  RelaunchIcon,
+  ReloadIcon,
+  ResumeIcon,
+  ScheduleIcon,
+  SidebarIcon,
+} from './icons';
 import {
   QuotaBar,
   QuotaPill,
@@ -17,7 +25,7 @@ import {
   sessionTooltip,
   toneClasses,
 } from './Quota';
-import { ResumeMark, ResumeStrip } from './ResumeStrip';
+import { ResumeMark, ResumeProposedMark, ResumeStrip } from './ResumeStrip';
 import { ScheduledMark } from './ScheduledBadge';
 
 interface Props {
@@ -35,7 +43,7 @@ interface Props {
  * duration set in styles.css, so a render that comes in the middle of it does not cut it short. */
 const FOCUS_SWITCH_MS = 250;
 
-/** Below this width (px) a header keeps the icon of the relaunch and drops its word. */
+/** Below this width (px) the pill of a resume keeps its icon and drops its word. */
 const NARROW_CELL = 360;
 
 /** A header above each cell; the service views are placed by the main process. */
@@ -157,11 +165,24 @@ export function CellHeaders({
               <span class={`name min-w-0 flex-1 truncate ${current ? 'font-bold' : 'font-medium'}`}>
                 {acc.name}
               </span>
+              {/* One "once" control: what goes out first. With a scheduled message waiting, the
+                resume is a switch in its menu (see ScheduledMenu) rather than a second pill. */}
               <ScheduledMark accountId={acc.id} scheduled={acc.id in state.scheduled} withText />
-              {state.resumes[acc.id] === 'armed' && (
-                <ResumeMark
-                  accountId={acc.id}
-                  withText={!(acc.id in state.scheduled) && r.width >= NARROW_CELL}
+              {!(acc.id in state.scheduled) && state.resumes[acc.id] === 'armed' && (
+                <ResumeMark accountId={acc.id} withText={r.width >= NARROW_CELL} />
+              )}
+              {!(acc.id in state.scheduled) && state.resumes[acc.id] === 'proposed' && (
+                <ResumeProposedMark withText={r.width >= NARROW_CELL} />
+              )}
+              {/* Turned off (refused, or cancelled): it can be turned on again until the limit is lifted. */}
+              {!(acc.id in state.scheduled) && state.resumes[acc.id] === 'paused' && (
+                <IconButton
+                  label={t('resume.turnOn')}
+                  glyph={<ResumeIcon />}
+                  pressed={false}
+                  ring="dashed"
+                  testId="resume-toggle"
+                  onClick={() => void api.acceptResume(acc.id, false)}
                 />
               )}
               {state.unread.includes(acc.id) && (
@@ -187,35 +208,17 @@ export function CellHeaders({
                   {providerLabel(acc.provider)}
                 </span>
               )}
-              {canSchedule.has(acc.provider) &&
-                (acc.autoGreeting ? (
-                  <button
-                    type="button"
-                    title={t('relaunch.turnOff')}
-                    aria-label={t('relaunch.turnOff')}
-                    aria-pressed="true"
-                    data-testid="relaunch-toggle"
-                    class="relaunch flex h-5 flex-none cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-accent/50 bg-transparent px-1.5 text-[11px] font-medium text-accent-ink [-webkit-app-region:no-drag] hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-accent"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void api.setAutoGreeting(acc.id, false);
-                    }}
-                  >
-                    <RelaunchIcon size={13} />
-                    {/* With a scheduled message too, or in a narrow cell, the icon alone is enough. */}
-                    {!(acc.id in state.scheduled) && r.width >= NARROW_CELL && (
-                      <span aria-hidden="true">{t('relaunch.label')}</span>
-                    )}
-                  </button>
-                ) : (
-                  <IconButton
-                    label={t('relaunch.turnOn')}
-                    glyph={<RelaunchIcon />}
-                    pressed={false}
-                    testId="relaunch-toggle"
-                    onClick={() => void api.setAutoGreeting(acc.id, true)}
-                  />
-                ))}
+              {/* The standing setting, apart from the "once" control: a ring when it is on. */}
+              {canSchedule.has(acc.provider) && (
+                <IconButton
+                  label={t(acc.autoGreeting ? 'relaunch.turnOff' : 'relaunch.turnOn')}
+                  glyph={<RelaunchIcon />}
+                  pressed={acc.autoGreeting === true}
+                  ring={acc.autoGreeting ? 'solid' : undefined}
+                  testId="relaunch-toggle"
+                  onClick={() => void api.setAutoGreeting(acc.id, acc.autoGreeting !== true)}
+                />
+              )}
               {canSchedule.has(acc.provider) && !(acc.id in state.scheduled) && (
                 <IconButton
                   label={t('scheduled.open')}

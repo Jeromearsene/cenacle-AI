@@ -111,6 +111,7 @@ src/main/notification-test.ts      dev tool: "Test notifications"
 src/preload/index.ts               minimal bridge to the interface (contextBridge)
 src/preload/service.ts             preload of service pages: exposes nothing; dresses up notifications, reads the usage banner, keeps the side panel closed
 src/shared/grid.ts                 grid layout tree: drops, resizing, geometry (pure, tested)
+src/shared/layouts.ts              library of saved grid layouts (pure, tested)
 src/shared/quota.ts                reading the usage-limit banner, hourglass maths (pure, tested)
 src/shared/metrics.ts              memory / CPU per account from the process list (pure, tested)
 src/shared/types.ts                types shared by the three

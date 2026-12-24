@@ -60,12 +60,15 @@ jobs:
       # plain `apt-get install` here pulls ffmpeg and its dependencies (tens of MB) from the
       # shared Ubuntu mirror on every run, which can take several minutes when the mirror is slow;
       # restoring them from the GitHub Actions cache instead keeps this to a few seconds once the
-      # cache is warm.
+      # cache is warm. execute_install_scripts replays each package's postinst on a cache hit too
+      # (see release.yml): without it, a command normally wired up by update-alternatives can go
+      # missing after a restore even though the package's other files are there.
       - name: Install the capture tools
         uses: awalsh128/cache-apt-pkgs-action@v1
         with:
           packages: fonts-inter ffmpeg webp
           version: "1.0"
+          execute_install_scripts: true
 
       - name: Configure the capture font
         shell: bash

@@ -62,7 +62,7 @@ export function SettingsButton({
         aria-expanded={open}
         aria-label={t('settings.title')}
         title={variant === 'icon' ? t('settings.title') : undefined}
-        class={`relative cursor-pointer border border-line bg-transparent text-muted hover:bg-hover hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${variant === 'icon' ? 'grid size-10 place-items-center rounded-[10px] border-0 p-0 text-[16px]' : 'h-8 w-full rounded-[7px]'}`}
+        class={`cursor-pointer border border-line bg-transparent text-muted hover:bg-hover hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${variant === 'icon' ? 'grid size-10 place-items-center rounded-[10px] border-0 p-0 text-[16px]' : 'h-8 w-full rounded-[7px]'}`}
         onClick={onToggle}
       >
         {variant === 'icon' ? (

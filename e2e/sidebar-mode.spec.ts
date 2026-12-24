@@ -294,6 +294,17 @@ test('the icon rail selects, adds accounts and shows the numbers while ⌘ / Ctr
   await expect(sidebar.locator('#accounts .shortcut')).toHaveCount(0);
 });
 
+test('the icon rail draws the settings gear as large as the layout icon', async ({ launch }) => {
+  const { app, sidebar } = await launch();
+  await switchMode(app);
+  const size = async (button: string) => {
+    const box = await sidebar.locator(`aside ${button} svg`).boundingBox();
+    return box && [box.width, box.height];
+  };
+  await expect.poll(() => size('.layout-toggle')).toEqual([20, 20]);
+  await expect.poll(() => size('#settings-button')).toEqual([20, 20]);
+});
+
 test('the icon rail tints its active account with the color of that account', async ({
   launch,
 }) => {

@@ -41,6 +41,22 @@ const oneOf =
 
 const PERMISSION = oneOf('granted', 'denied', 'default', 'none');
 
+// What a try at subscribing tells, in a page or in a worker.
+const SUBSCRIBE: Record<string, Check> = {
+  ok: flag,
+  error: text(120),
+  userVisibleOnly: flag,
+  keyStart: text(8),
+  keyBytes: count,
+};
+// What a check for a subscription tells.
+const SUBSCRIPTION: Record<string, Check> = {
+  ok: flag,
+  has: flag,
+  host: text(60),
+  error: text(120),
+};
+
 /** What each event may carry. Anything else in a report is dropped. */
 const EVENTS: Record<string, Record<string, Check>> = {
   // At load: what the page could use, and what it has already set up.
@@ -60,15 +76,9 @@ const EVENTS: Record<string, Record<string, Check>> = {
   'sw-register': { ok: flag, scope: oneOf('root', 'path', 'default'), error: text(120) },
   // The page tried to subscribe to push. `keyStart` is the first characters of the public key that
   // names the service's server, `keyBytes` its size.
-  'push-subscribe': {
-    ok: flag,
-    error: text(120),
-    userVisibleOnly: flag,
-    keyStart: text(8),
-    keyBytes: count,
-  },
+  'push-subscribe': SUBSCRIBE,
   // The page asked whether it is subscribed already (only the host of the push service is kept).
-  'push-subscription': { ok: flag, has: flag, host: text(60), error: text(120) },
+  'push-subscription': SUBSCRIPTION,
   'push-permission-state': {
     ok: flag,
     state: oneOf('granted', 'denied', 'prompt'),
@@ -89,6 +99,13 @@ const EVENTS: Record<string, Record<string, Check>> = {
   },
   // Whether the page believes it is on screen (a hidden page may hold its notifications back).
   'page-visibility': { state: oneOf('visible', 'hidden'), focus: flag },
+  // What the page asks of its service worker, and what the worker answers: the kind of message
+  // (its `type`), never what it holds. A service that sends push messages has its worker subscribe,
+  // which a page cannot see.
+  'sw-post-message': { kind: text(40) },
+  'sw-reply': { kind: text(40) },
+  // What the worker says about push in its console, when it is a warning or an error.
+  'sw-console': { level: oneOf('warning', 'error'), text: text(160) },
 };
 
 const MAX_REPORT_LENGTH = 600;
@@ -174,6 +191,13 @@ const SETTINGS_PATH = /setting|preference|device|account|registration|channel/i;
 // Pages, scripts, images and the like are not what is looked for.
 const KINDS = ['xhr', 'ping', 'other'];
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'];
+// The servers a service's worker talks to when it registers for push (Firebase Cloud Messaging):
+// any request to them is kept, with its host. The query (it holds an API key) is never kept.
+const PUSH_HOSTS = [
+  'fcmregistrations.googleapis.com',
+  'firebaseinstallations.googleapis.com',
+  'fcm.googleapis.com',
+];
 
 /** What `webRequest` tells of a finished request. */
 export interface CompletedRequest {
@@ -197,12 +221,17 @@ export function readPushRequest(request: CompletedRequest, origin: string): Deta
   } catch {
     return undefined;
   }
-  if (url.origin !== origin) return undefined;
+  const pushHost = url.protocol === 'https:' && PUSH_HOSTS.includes(url.hostname);
+  if (url.origin !== origin && !pushHost) return undefined;
   if (request.resourceType !== undefined && !KINDS.includes(request.resourceType)) return undefined;
   const method = request.method.toUpperCase();
   if (method === 'OPTIONS') return undefined;
   const changes = method !== 'GET' && method !== 'HEAD';
-  if (!PUSH_PATH.test(url.pathname) && !(changes && SETTINGS_PATH.test(url.pathname))) {
+  if (
+    !pushHost &&
+    !PUSH_PATH.test(url.pathname) &&
+    !(changes && SETTINGS_PATH.test(url.pathname))
+  ) {
     return undefined;
   }
   return {
@@ -210,13 +239,17 @@ export function readPushRequest(request: CompletedRequest, origin: string): Deta
     path: maskPath(url.pathname),
     status: request.statusCode,
     from: request.webContentsId === undefined ? 'other' : 'page',
+    ...(pushHost ? { host: url.hostname } : {}),
   };
 }
 
 // The same request again (a page that asks every few seconds) is told once in a while.
 const REPEAT_AFTER = 10_000;
 
-/** Calls `onRequest` for each request of this session's service that is about notifications. */
+/**
+ * Calls `onRequest` for each request of this session's service that is about notifications, and
+ * for each request to the servers of its push service.
+ */
 export function watchPushRequests(
   ses: Session,
   origin: string,
@@ -225,14 +258,60 @@ export function watchPushRequests(
   const told = new Map<string, number>();
   // A session has a single listener for this event: calling this again for the same session
   // replaces the previous one. (The one that spots a sent message listens to another event.)
-  ses.webRequest.onCompleted({ urls: [`${origin}/*`] }, (details) => {
+  const urls = [`${origin}/*`, ...PUSH_HOSTS.map((host) => `https://${host}/*`)];
+  ses.webRequest.onCompleted({ urls }, (details) => {
     const detail = readPushRequest(details, origin);
     if (!detail) return;
-    const key = `${detail.method} ${detail.path} ${detail.status}`;
+    const key = `${detail.method} ${detail.host ?? ''}${detail.path} ${detail.status}`;
     const at = Date.now();
     if (at - (told.get(key) ?? 0) < REPEAT_AFTER) return;
     if (told.size >= 200) told.clear();
     told.set(key, at);
     onRequest(detail);
+  });
+}
+
+const observed = new WeakSet<Session>();
+
+/** The channel a page reports on. */
+export const PROBE_CHANNEL = 'account:web-push-probe';
+
+// What a worker may say that is worth keeping: a line about push, a subscription, a registration
+// or a notification. Any other line of its console is left out.
+const PUSH_LINE = /push|subscri|registrat|notif|fcm|firebase|messaging|installation|token|abort/i;
+const LEVELS = ['verbose', 'info', 'warning', 'error'];
+// A worker that loops must not fill the journal.
+const CONSOLE_REPEAT_AFTER = 60_000;
+
+/**
+ * The warnings and errors that the service workers of `origin` write in their console, when they
+ * are about push. A worker that subscribes to push in the page's place (the page only asks it to)
+ * is out of the page's sight: when that fails, its console is where it says so. Each line goes to
+ * `onReport` as a report, still to be checked.
+ */
+export function watchServiceWorkerConsole(
+  ses: Session,
+  origin: string,
+  onReport: (raw: unknown) => void
+): void {
+  if (observed.has(ses)) return;
+  observed.add(ses);
+  const told = new Map<string, number>();
+  ses.serviceWorkers.on('console-message', (_event, details) => {
+    const level = LEVELS[details.level];
+    if (level !== 'warning' && level !== 'error') return;
+    if (!PUSH_LINE.test(details.message)) return;
+    try {
+      const scope = ses.serviceWorkers.getWorkerFromVersionID(details.versionId)?.scope;
+      if (!scope || new URL(scope).origin !== origin) return;
+    } catch {
+      return;
+    }
+    const key = `${level} ${details.message.slice(0, 80)}`;
+    const at = Date.now();
+    if (at - (told.get(key) ?? 0) < CONSOLE_REPEAT_AFTER) return;
+    if (told.size >= 100) told.clear();
+    told.set(key, at);
+    onReport(JSON.stringify({ event: 'sw-console', detail: { level, text: details.message } }));
   });
 }

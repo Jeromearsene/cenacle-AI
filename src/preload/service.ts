@@ -192,6 +192,29 @@ const probeScript = (probeEvent: string) => `(() => {
     () => ({}),
     (ok, seen, value) => report('push-permission-state', outcome(ok, seen, value, { state: value }))
   );
+  // What the page asks of its service worker (a service that sends push messages has the worker
+  // subscribe: the call is made in the worker, which this script cannot see). Only the kind of
+  // message, never what it holds.
+  watch(
+    w.ServiceWorker && w.ServiceWorker.prototype,
+    'postMessage',
+    (args) => {
+      const data = args[0];
+      const kind = data && typeof data === 'object' && typeof data.type === 'string' ? data.type.slice(0, 40) : 'other';
+      report('sw-post-message', { kind });
+      return {};
+    },
+    () => {}
+  );
+  // What the worker answers (only its kind). Listening this way does not start the page's message
+  // queue: a page that has not started it sees no more than before.
+  try {
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      const data = event.data;
+      const kind = data && typeof data === 'object' && typeof data.type === 'string' ? data.type.slice(0, 40) : 'other';
+      report('sw-reply', { kind });
+    });
+  } catch {}
   // Only the questions about notifications and push: a page asks about many other things.
   watch(
     w.Permissions && w.Permissions.prototype,

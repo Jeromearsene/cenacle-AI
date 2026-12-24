@@ -130,6 +130,26 @@ test.describe('what a page reports about notifications', () => {
       event: 'permissions-query',
       detail: { ok: true, name: 'notifications', state: 'granted' },
     });
+    expect(
+      readProbeReport(report('sw-post-message', { kind: 'PUSH_REGISTRATION_CALL', data: 'x' }))
+    ).toEqual({
+      event: 'sw-post-message',
+      detail: { kind: 'PUSH_REGISTRATION_CALL' },
+    });
+    expect(readProbeReport(report('sw-reply', { kind: 'my own sentence!' }))?.detail).toEqual({
+      kind: 'my own sentence?',
+    });
+    expect(
+      readProbeReport(
+        report('sw-console', { level: 'error', text: 'AbortError: push service not available' })
+      )
+    ).toEqual({
+      event: 'sw-console',
+      detail: { level: 'error', text: 'AbortError: push service not available' },
+    });
+    expect(readProbeReport(report('sw-console', { level: 'log', text: 'hello' }))?.detail).toEqual({
+      text: 'hello',
+    });
     // The page asks about many other things: only these two are of interest.
     expect(readProbeReport(report('permissions-query', { name: 'geolocation' }))?.detail).toEqual(
       {}
@@ -210,12 +230,40 @@ test.describe('what a page asks of its server about notifications', () => {
     expect(readPushRequest(done('not an address'), origin)).toBeUndefined();
   });
 
+  test('every request to the servers of the push service is kept, with its host and no query', () => {
+    const read = readPushRequest(
+      done(
+        'https://fcmregistrations.googleapis.com/v1/projects/some-project-123/registrations?key=SECRETKEY',
+        'POST',
+        { webContentsId: undefined }
+      ),
+      origin
+    );
+    expect(read).toEqual({
+      method: 'POST',
+      path: '/v1/projects/:id/registrations',
+      status: 200,
+      from: 'other',
+      host: 'fcmregistrations.googleapis.com',
+    });
+    expect(JSON.stringify(read)).not.toContain('SECRETKEY');
+    expect(
+      readPushRequest(
+        done('https://firebaseinstallations.googleapis.com/v1/projects/p/installations'),
+        origin
+      )?.host
+    ).toBe('firebaseinstallations.googleapis.com');
+    // Only over https, and only these hosts.
+    expect(readPushRequest(done('http://fcm.googleapis.com/fcm/send/abc'), origin)).toBeUndefined();
+    expect(readPushRequest(done('https://www.googleapis.com/push'), origin)).toBeUndefined();
+  });
+
   test('a request that no page sent (a service worker) is told apart', () => {
     const { webContentsId: _page, ...worker } = done(`${origin}/api/push/vapid`);
     expect(readPushRequest(worker, origin)?.from).toBe('other');
   });
 
-  test('the observer listens to the service only, and tells a request once in a while', () => {
+  test('the observer listens to the service and its push servers, and tells a request once in a while', () => {
     const calls: { urls: string[] }[] = [];
     let listener: ((details: CompletedRequest) => void) | undefined;
     const ses = {
@@ -228,7 +276,16 @@ test.describe('what a page asks of its server about notifications', () => {
     };
     const told: unknown[] = [];
     watchPushRequests(ses as never, origin, (detail) => told.push(detail));
-    expect(calls).toEqual([{ urls: [`${origin}/*`] }]);
+    expect(calls).toEqual([
+      {
+        urls: [
+          `${origin}/*`,
+          'https://fcmregistrations.googleapis.com/*',
+          'https://firebaseinstallations.googleapis.com/*',
+          'https://fcm.googleapis.com/*',
+        ],
+      },
+    ]);
     const push = done(`${origin}/api/push/vapid`);
     listener?.(push);
     listener?.(push);
@@ -465,5 +522,61 @@ test.describe('notifications and push in the diagnostics journal', () => {
     await expect.poll(() => journaled(userDataDir, 'sw-registration'), SAVED).not.toHaveLength(0);
     const [entry] = journaled(userDataDir, 'sw-registration');
     expect(entry?.detail).toEqual({ scope: 'root', script: '/probe-sw.js', state: 'active' });
+  });
+
+  test('what the page asks of its service worker, and what it answers, is journaled', async ({
+    launch,
+    service,
+    userDataDir,
+  }) => {
+    const { app } = await launch();
+    const [view] = await waitForServices(app, new URL(service.url).origin, 1);
+    await evalIn(
+      app,
+      view as number,
+      `navigator.serviceWorker.register('/probe-sw.js')
+        .then(() => navigator.serviceWorker.ready)
+        .then((registration) => {
+          navigator.serviceWorker.startMessages();
+          registration.active.postMessage({ type: 'PUSH_REGISTRATION_CALL', secret: 'secret-data' });
+          return true;
+        })`
+    );
+
+    await expect.poll(() => journaled(userDataDir, 'sw-post-message'), SAVED).not.toHaveLength(0);
+    expect(journaled(userDataDir, 'sw-post-message')[0]?.detail).toEqual({
+      kind: 'PUSH_REGISTRATION_CALL',
+    });
+    await expect.poll(() => journaled(userDataDir, 'sw-reply'), SAVED).not.toHaveLength(0);
+    expect(journaled(userDataDir, 'sw-reply')[0]?.detail).toEqual({
+      kind: 'PUSH_REGISTRATION_RESULT',
+    });
+    expect(fs.readFileSync(path.join(userDataDir, 'diagnostics.json'), 'utf8')).not.toContain(
+      'secret-data'
+    );
+  });
+
+  test('what the service worker says about a failed push registration is journaled', async ({
+    launch,
+    service,
+    userDataDir,
+  }) => {
+    const { app } = await launch();
+    const [view] = await waitForServices(app, new URL(service.url).origin, 1);
+    await evalIn(
+      app,
+      view as number,
+      `navigator.serviceWorker.register('/probe-sw.js')
+        .then(() => navigator.serviceWorker.ready)
+        .then((registration) => {
+          registration.active.postMessage({ type: 'PUSH_REGISTRATION_CALL' });
+          return true;
+        })`
+    );
+
+    await expect.poll(() => journaled(userDataDir, 'sw-console'), SAVED).not.toHaveLength(0);
+    const [entry] = journaled(userDataDir, 'sw-console');
+    expect(entry?.detail?.level).toBe('error');
+    expect(String(entry?.detail?.text)).toContain('push registration failed');
   });
 });

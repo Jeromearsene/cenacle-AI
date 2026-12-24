@@ -164,7 +164,13 @@ import {
   type Provider,
   providerOf,
 } from './providers';
-import { createProbeLimiter, readProbeReport, watchPushRequests } from './push-probe';
+import {
+  createProbeLimiter,
+  PROBE_CHANNEL,
+  readProbeReport,
+  watchPushRequests,
+  watchServiceWorkerConsole,
+} from './push-probe';
 import { createQuotaTracker } from './quota';
 import { createResponseProbe, type ResponseProbe } from './response-probe';
 import { captureScript, parseCaptureOutcome } from './search-capture';
@@ -370,6 +376,13 @@ const journal = createDiagnosticsLog({
 // What service pages do about notifications and web push is journaled (see push-probe.ts); a page
 // that loops must not fill the journal, so each account gets a few entries a minute.
 const probeLimiter = createProbeLimiter();
+
+/** What a page, or the service worker of a page, reported (see push-probe.ts), for the journal. */
+function recordProbeReport(id: string, raw: unknown): void {
+  const report = readProbeReport(raw);
+  if (!report || !probeLimiter.allow(id)) return;
+  journal.record(report.event, who(id), report.detail);
+}
 
 // What a service says of its windows when it refuses a message (see limit-answer.ts), read through
 // the page's debugger. The weekly window is kept (the banner of the page does not give it); the
@@ -1329,9 +1342,15 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
   // What the service asks of its server about notifications (a switch of its settings, a push key):
   // method, address without identifiers, status, never a header or a body. For the diagnostics
   // journal only; nothing changes for the page.
-  watchPushRequests(session.fromPartition(partition), new URL(urlOf(acc)).origin, (detail) => {
+  const origin = new URL(urlOf(acc)).origin;
+  watchPushRequests(session.fromPartition(partition), origin, (detail) => {
     if (probeLimiter.allow(acc.id)) journal.record('notification-request', who(acc.id), detail);
   });
+  // The worker of the service does its part of push (it subscribes when the page asks it to): when
+  // that fails, it says so in its console, which the journal keeps for push lines only.
+  watchServiceWorkerConsole(session.fromPartition(partition), origin, (raw) =>
+    recordProbeReport(acc.id, raw)
+  );
 
   const view = new WebContentsView({
     webPreferences: {
@@ -2800,12 +2819,9 @@ ipcMain.on('account:notification-shown', (event) => {
 // What a service page does about notifications and web push (permission asked, service worker
 // registered, push subscription tried), read by the probe of the preload. Journaled to learn how
 // a service wants to reach the user when it has something to say; nothing changes for the page.
-ipcMain.on('account:web-push-probe', (event, raw: unknown) => {
+ipcMain.on(PROBE_CHANNEL, (event, raw: unknown) => {
   const sender = senderAccount(event);
-  if (!sender) return;
-  const report = readProbeReport(raw);
-  if (!report || !probeLimiter.allow(sender.id)) return;
-  journal.record(report.event, who(sender.id), report.detail);
+  if (sender) recordProbeReport(sender.id, raw);
 });
 
 // Click on a service notification: show its account and bring the app to the foreground.

@@ -11,6 +11,7 @@ import {
   BackIcon,
   BellIcon,
   EqualizeIcon,
+  GearIcon,
   KeyboardIcon,
   PersonIcon,
   PulseIcon,
@@ -44,10 +45,13 @@ export function SettingsButton({
   variant,
   open,
   onToggle,
+  hint,
 }: {
   variant: 'bar' | 'icon';
   open: boolean;
   onToggle: () => void;
+  /** The shortcut that opens the settings, shown while ⌘ / Ctrl is held; else null. */
+  hint: string | null;
 }) {
   const t = useT();
   return (
@@ -59,15 +63,23 @@ export function SettingsButton({
         aria-expanded={open}
         aria-label={t('settings.title')}
         title={variant === 'icon' ? t('settings.title') : undefined}
-        class={`cursor-pointer border border-line bg-transparent text-muted hover:bg-hover hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${variant === 'icon' ? 'grid size-10 place-items-center rounded-[10px] border-0 p-0 text-[16px]' : 'h-8 w-full rounded-[7px]'}`}
+        class={`cursor-pointer border border-line bg-transparent text-muted hover:bg-hover hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${variant === 'icon' ? 'grid size-10 place-items-center rounded-[10px] border-0 p-0' : 'flex h-8 w-full items-center justify-center gap-2 rounded-[7px]'}`}
         onClick={onToggle}
       >
         {variant === 'icon' ? (
-          <span aria-hidden="true">⚙</span>
+          <GearIcon />
         ) : (
           <>
-            <span aria-hidden="true">⚙</span> {t('settings.title')}
+            <GearIcon size={15} />
+            {t('settings.title')}
           </>
+        )}
+        {hint && (
+          <kbd
+            class={`shortcut absolute grid h-4 min-w-4 place-items-center rounded-full bg-ink px-1 font-sans text-[10px] font-semibold text-bg ${variant === 'icon' ? 'top-0 right-0' : 'top-1/2 right-2 -translate-y-1/2'}`}
+          >
+            {hint}
+          </kbd>
         )}
       </button>
     </div>

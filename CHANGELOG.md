@@ -1,5 +1,15 @@
 # cenacle-ai
 
+## 1.0.1
+
+### Patch Changes
+
+- [#270](https://github.com/Jeromearsene/cenacle-AI/pull/270) [`f512bc5`](https://github.com/Jeromearsene/cenacle-AI/commit/f512bc5e07295b0781633df5964769b8bf2c7e84) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Reloading a service page no longer brings back the former name or color of a renamed or recolored account in its notifications.
+
+- [#275](https://github.com/Jeromearsene/cenacle-AI/pull/275) [`654651f`](https://github.com/Jeromearsene/cenacle-AI/commit/654651fa38ef30fd693433ca8d2483ee80f1c8d7) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The settings button shows a gear the same size as the other icons of the sidebar.
+
+- [#276](https://github.com/Jeromearsene/cenacle-AI/pull/276) [`ad2ecdc`](https://github.com/Jeromearsene/cenacle-AI/commit/ad2ecdc6c961e1cadbb3cd79b76387f1682486c6) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Holding ⌘ / Ctrl now shows the shortcut of the settings button too.
+
 ## 1.0.0
 
 ### Major Changes

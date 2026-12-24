@@ -27,6 +27,8 @@ interface Props {
   shortcutOf: (id: string) => string | null;
   /** The shortcut that switches the layout, while ⌘ / Ctrl is held; else null. */
   layoutHint: string | null;
+  /** The same for the shortcut that opens the settings. */
+  settingsHint: string | null;
   /** A press on an account: it may turn into a drag onto the grid. */
   onDragStart: (id: string, event: PointerEvent) => void;
   /** The account being dragged, if any: the list shows where it would land. */
@@ -54,6 +56,7 @@ export function Sidebar({
   providerLabel,
   shortcutOf,
   layoutHint,
+  settingsHint,
   onDragStart,
   drag,
   settingsOpen,
@@ -210,7 +213,12 @@ export function Sidebar({
         onManage={onManageLayouts}
       />
       <ResourceUsagePanel accounts={state.accounts} locale={state.locale} />
-      <SettingsButton variant="bar" open={settingsOpen} onToggle={onToggleSettings} />
+      <SettingsButton
+        variant="bar"
+        open={settingsOpen}
+        onToggle={onToggleSettings}
+        hint={settingsHint}
+      />
       {/* biome-ignore lint/a11y/useSemanticElements: a focusable "window splitter" (WAI-ARIA); an <hr> cannot take the pointer or the arrow keys */}
       <div
         role="separator"

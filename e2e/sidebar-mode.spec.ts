@@ -12,6 +12,7 @@ import {
   type KeyChord,
   reservedAccelerators,
   reverseAccelerator,
+  SETTINGS_SHORTCUT,
 } from '../src/shared/shortcuts';
 import {
   isSidebarMode,
@@ -294,6 +295,17 @@ test('the icon rail selects, adds accounts and shows the numbers while ⌘ / Ctr
   await expect(sidebar.locator('#accounts .shortcut')).toHaveCount(0);
 });
 
+test('the icon rail draws the settings gear as large as the layout icon', async ({ launch }) => {
+  const { app, sidebar } = await launch();
+  await switchMode(app);
+  const size = async (button: string) => {
+    const box = await sidebar.locator(`aside ${button} svg`).boundingBox();
+    return box && [box.width, box.height];
+  };
+  await expect.poll(() => size('.layout-toggle')).toEqual([20, 20]);
+  await expect.poll(() => size('#settings-button')).toEqual([20, 20]);
+});
+
 test('the icon rail tints its active account with the color of that account', async ({
   launch,
 }) => {
@@ -530,4 +542,28 @@ test('⌘ / Ctrl held: the layout shortcut shows next to the layout switch', asy
   }).toPass({ timeout: 15_000 });
   await send(false);
   await expect(sidebar.locator('aside .shortcut')).toHaveCount(0);
+});
+
+test('⌘ / Ctrl held: the settings button shows its shortcut, in the sidebar and in the rail', async ({
+  launch,
+}) => {
+  const { app, sidebar } = await launch();
+  const mac = process.platform === 'darwin';
+  const badge = sidebar.locator('#settings-button .shortcut');
+  const shows = async (label: string) => {
+    const send = (hint: boolean) =>
+      app.evaluate(({ BrowserWindow }, hint) => {
+        BrowserWindow.getAllWindows()[0]?.webContents.send('shortcut-hint', hint);
+      }, hint);
+    await expect(async () => {
+      await send(true);
+      await expect(badge).toHaveText(label, { timeout: 1500 });
+    }).toPass({ timeout: 15_000 });
+    await send(false);
+    await expect(badge).toHaveCount(0);
+  };
+  await shows(formatAccelerator(SETTINGS_SHORTCUT, mac));
+  await switchMode(app);
+  // on the rail, without the key already held
+  await shows(formatAcceleratorRest(SETTINGS_SHORTCUT, mac));
 });

@@ -7,7 +7,7 @@ import { SegmentedControl } from '../SegmentedControl';
 import { Subtitle } from './parts';
 import { relaunchable } from './RelaunchSwitch';
 
-const MODES: readonly ResumeMode[] = ['off', 'propose', 'auto'];
+export const RESUME_MODES: readonly ResumeMode[] = ['off', 'propose', 'auto'];
 const HELP = {
   off: 'settings.resumeHelpOff',
   propose: 'settings.resumeHelpPropose',
@@ -33,7 +33,7 @@ export function ResumeSection({ state }: { state: PublicState }) {
           <SegmentedControl
             label={t('settings.resumeDefault')}
             value={mode}
-            options={MODES.map((m) => ({ value: m, label: label(m) }))}
+            options={RESUME_MODES.map((m) => ({ value: m, label: label(m) }))}
             onChange={(m) => void api.setResumeMode(null, m)}
           />
           <p class="mt-1.5 mb-0 text-[11px] text-muted" data-testid="resume-help">
@@ -83,7 +83,7 @@ export function ResumeSection({ state }: { state: PublicState }) {
                       value={own ?? 'default'}
                       options={[
                         { value: 'default', label: t('resume.mode.default') },
-                        ...MODES.map((m) => ({ value: m, label: label(m) })),
+                        ...RESUME_MODES.map((m) => ({ value: m, label: label(m) })),
                       ]}
                       onChange={(m) =>
                         void api.setResumeMode(account.id, m === 'default' ? null : m)

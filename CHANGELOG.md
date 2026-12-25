@@ -1,5 +1,17 @@
 # cenacle-ai
 
+## 1.2.0
+
+### Minor Changes
+
+- [#286](https://github.com/Jeromearsene/cenacle-AI/pull/286) [`db08067`](https://github.com/Jeromearsene/cenacle-AI/commit/db08067418a8ddd17a3fdb2e0e2f6f44ac100e50) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Settings > Accounts shows one account at a time, picked at the top of the page, and its card now also chooses what that account does when the usage limit cuts an answer short.
+
+### Patch Changes
+
+- [#279](https://github.com/Jeromearsene/cenacle-AI/pull/279) [`a8b61fb`](https://github.com/Jeromearsene/cenacle-AI/commit/a8b61fbe866019b1faa3dc0fa9955a25d2de17bc) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Settings > Notifications: each account button now shows the icon of its service.
+
+- [#282](https://github.com/Jeromearsene/cenacle-AI/pull/282) [`983fff7`](https://github.com/Jeromearsene/cenacle-AI/commit/983fff7cccae41dff1d54d833de665b61a5793cc) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Settings > Automation: the resume choices of an account no longer wrap onto a second line in French.
+
 ## 1.1.0
 
 ### Minor Changes

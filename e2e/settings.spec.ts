@@ -159,9 +159,11 @@ test('the panel: defaults, icons, closing, categories, keyboard and the menu ite
     const panel = await openSettings(sidebar, 'accounts');
     const tab = panel.getByRole('tab', { name: 'Accounts' });
     const stops = [
+      panel.getByRole('radio', { name: 'Claude 1' }),
       panel.locator('input.name-field'),
-      panel.locator('.accounts-settings .swatch[aria-checked="true"]'),
-      panel.locator('.accounts-settings').getByRole('switch'),
+      panel.locator('.account-settings .swatch[aria-checked="true"]'),
+      panel.getByRole('combobox', { name: 'Resume after an interruption' }),
+      panel.locator('.account-settings').getByRole('switch'),
       panel.getByRole('button', { name: 'See how it works' }),
       panel.getByRole('button', { name: 'Notifications of Claude 1: change' }),
       panel.getByRole('button', { name: 'Close' }),
@@ -456,18 +458,25 @@ test.describe('automatic greeting', () => {
       await showAutomationTab(panel, 'greeting');
       await expect(switches(panel)).toHaveCount(1);
 
-      // the list of the accounts, with their names and their colors
+      // the accounts one at a time, with their name and their color
       await showSettingsPage(panel, 'accounts');
-      const rows = panel.locator('.accounts-settings > li');
-      await expect(rows).toHaveCount(2);
-      await expect(rows.nth(0).locator('input.name-field')).toHaveValue('Claude 1');
-      await expect(rows.nth(1).locator('input.name-field')).toHaveValue('ChatGPT 1');
-      await expect(rows.nth(0).getByRole('radio')).toHaveCount(8);
-      await expect(rows.nth(0).getByRole('radio', { checked: true })).toHaveCount(1);
-      // only the card of a service that can has the switch, the other says why
-      await expect(rows.nth(0).getByRole('switch')).toHaveCount(1);
-      await expect(rows.nth(1).getByRole('switch')).toHaveCount(0);
-      await expect(rows.nth(1)).toContainText('Only Claude accounts can greet by themselves.');
+      const picker = panel.getByRole('radiogroup', { name: 'Account being set' });
+      await expect(picker.getByRole('radio')).toHaveText(['Claude 1', 'ChatGPT 1']);
+      await expect(picker.locator('.provider-logo img')).toHaveCount(2);
+      const card = panel.locator('.account-settings');
+      await expect(card.locator('input.name-field')).toHaveValue('Claude 1');
+      await expect(card.locator('.swatch')).toHaveCount(8);
+      await expect(card.locator('.swatch[aria-checked="true"]')).toHaveCount(1);
+      await expect(card.getByRole('switch')).toHaveCount(1);
+      await expect(card.getByRole('combobox')).toHaveCount(1);
+      // the arrows pick the next account; a service that cannot says why
+      await picker.getByRole('radio', { name: 'Claude 1' }).focus();
+      await sidebar.keyboard.press('ArrowRight');
+      await expect(picker.getByRole('radio', { name: 'ChatGPT 1' })).toBeFocused();
+      await expect(card.locator('input.name-field')).toHaveValue('ChatGPT 1');
+      await expect(card.getByRole('switch')).toHaveCount(0);
+      await expect(card.getByRole('combobox')).toHaveCount(0);
+      await expect(card).toContainText('Only Claude accounts can resume or greet by themselves.');
       await closePanel(panel);
     });
 
@@ -546,6 +555,26 @@ test.describe('automatic greeting', () => {
     ).toHaveAttribute('aria-expanded', 'true');
   });
 
+  test('the card of an account chooses its resume too', async ({ launch }) => {
+    const { sidebar } = await launch();
+    const panel = await openSettings(sidebar, 'accounts');
+    const resume = panel.getByRole('combobox', { name: 'Resume after an interruption' });
+    await expect(resume).toHaveValue('default');
+    await expect(resume.locator('option').first()).toHaveText('Default (ask me)');
+    await resume.selectOption('auto');
+
+    // the same choice as on the Automation page
+    await showSettingsPage(panel, 'automation');
+    const choices = panel.getByRole('radiogroup', { name: 'Claude 1 · resume' });
+    await expect(choices.getByRole('radio', { name: 'Automatic' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    await choices.getByRole('radio', { name: 'Default' }).click();
+    await showSettingsPage(panel, 'accounts');
+    await expect(resume).toHaveValue('default');
+  });
+
   test('the Automation page has a tab per subject, moved through with the arrows', async ({
     launch,
   }) => {
@@ -587,7 +616,7 @@ test.describe('accounts', () => {
   }) => {
     const { sidebar } = await launch();
     const panel = await openSettings(sidebar, 'accounts');
-    const swatch = panel.locator('.accounts-settings li').first().locator('.swatch').nth(5);
+    const swatch = panel.locator('.account-settings .swatch').nth(5);
     const color = (await swatch.getAttribute('data-color')) as string;
     await swatch.click();
     await expect(swatch).toHaveAttribute('aria-checked', 'true');

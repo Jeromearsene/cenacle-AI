@@ -158,7 +158,7 @@ export function Settings({
       // Keep Tab inside the open panel: nothing behind it should be reachable while it's shown.
       if (e.key !== 'Tab') return;
       const focusable = dialog.current?.querySelectorAll<HTMLElement>(
-        'button:not([tabindex="-1"]):not(:disabled), input:not(:disabled)'
+        'button:not([tabindex="-1"]):not(:disabled), input:not(:disabled), select:not(:disabled)'
       );
       if (!focusable || focusable.length === 0) return;
       const first = focusable[0];

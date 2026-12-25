@@ -588,6 +588,19 @@ const en = {
   'sendTest.failed.not-typed': 'The text did not get into the message box.',
   'sendTest.failed.not-sent':
     'The message was typed but no reply started: it was refused (limit reached, conversation full) or lost.',
+
+  // parallel-view test (see src/main/parallel-view-diagnose.ts) — dev builds only: opens a second
+  // window on the active account's own session partition, to watch two views of one account side
+  // by side before a pinned conversation relies on exactly that.
+  'menu.parallelViewTest': 'Test parallel account view (dev)…',
+  'menu.stopParallelViewTest': 'Stop parallel view test (dev)…',
+  'parallelView.title': 'Parallel view test',
+  'parallelView.noAccount': 'No active account page to test.',
+  'parallelView.secondWindowTitle': 'second view, same session',
+  'parallelView.started':
+    'A second window just opened on {name}’s own session, at the same address. Work in each window in turn (switch conversations, send a message, wait a banner out…) and watch for anything breaking in the other one — a stale-session message, a forced reload, a sign-out. Every console message, navigation and title change on both sides is being written down, never a text.\n\nWhen done, choose “Stop parallel view test” in the same menu.',
+  'parallelView.done':
+    'Timeline saved and copied to the clipboard:\n{path}\n\nPaste the clipboard content in the chat.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1164,6 +1177,20 @@ const fr: Record<MessageKey, string> = {
   'sendTest.failed.not-typed': 'Le texte n’est pas entré dans le champ de saisie.',
   'sendTest.failed.not-sent':
     'Le message a été saisi mais aucune réponse n’a démarré : il a été refusé (limite atteinte, conversation pleine) ou perdu.',
+
+  // test de vues parallèles (voir src/main/parallel-view-diagnose.ts) — builds de dev uniquement :
+  // ouvre une deuxième fenêtre sur la partition de session du compte actif, pour observer deux
+  // vues d'un même compte côte à côte avant qu'une conversation épinglée ne repose sur exactement
+  // ça.
+  'menu.parallelViewTest': 'Tester deux vues sur le même compte (dev)…',
+  'menu.stopParallelViewTest': 'Arrêter le test de vues parallèles (dev)…',
+  'parallelView.title': 'Test de vues parallèles',
+  'parallelView.noAccount': 'Aucune page de compte actif à tester.',
+  'parallelView.secondWindowTitle': 'deuxième vue, même session',
+  'parallelView.started':
+    'Une deuxième fenêtre vient de s’ouvrir sur la session de {name}, à la même adresse. Travaille tour à tour dans chaque fenêtre (change de conversation, envoie un message, attends une bannière…) et surveille si l’une casse l’autre — un message de session périmée, un rechargement forcé, une déconnexion. Chaque message console, navigation et changement de titre des deux côtés est noté, jamais un texte.\n\nUne fois terminé, choisis « Arrêter le test de vues parallèles » dans le même menu.',
+  'parallelView.done':
+    'Chronologie enregistrée et copiée dans le presse-papiers :\n{path}\n\nColle le contenu du presse-papiers dans la conversation.',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, fr };

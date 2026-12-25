@@ -11,9 +11,8 @@ import {
 import type { Account, PublicState } from '../../../shared/types';
 import { useT } from '../../i18n';
 import { api } from '../../use-multi';
-import { AccountBadge } from '../AccountBadge';
 import { SlidersIcon } from '../icons';
-import { onRadioKeyDown } from '../radio-keys';
+import { AccountPicker } from './AccountPicker';
 import { BUTTON_CLASS, LINK_CLASS, SwitchTrack } from './parts';
 
 export const KIND_TITLES: Record<NotificationKind, MessageKey> = {
@@ -64,7 +63,6 @@ export function NotificationsPage({ state, initial }: { state: PublicState; init
   const set = (key: NotificationKey, shown: boolean) =>
     void api.setNotification(account?.id ?? null, key, shown);
 
-  const scopes = [ALL, ...state.accounts.map((a) => a.id)];
   const master = account
     ? t('settings.notifOfAccount', { name: account.name })
     : t('settings.notifOfApp');
@@ -103,49 +101,24 @@ export function NotificationsPage({ state, initial }: { state: PublicState; init
   return (
     <>
       <h3 class="sr-only">{t('settings.notifications')}</h3>
-      <div
-        role="radiogroup"
-        aria-label={t('settings.notifScope')}
-        onKeyDown={(e) => onRadioKeyDown(e, scopes, scope, setPicked)}
-        class="flex flex-wrap gap-1.5"
-      >
-        {scopes.map((id) => {
-          const acc = state.accounts.find((a) => a.id === id);
-          const provider = state.providers.find((p) => p.id === acc?.provider);
-          return (
-            // biome-ignore lint/a11y/useSemanticElements: a plain button keeps the pill styling, as in SegmentedControl
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={scope === id}
-              tabIndex={scope === id ? 0 : -1}
-              data-testid={`notif-scope-${id}`}
-              class={`flex h-[30px] max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-line bg-transparent pr-3 ${acc ? 'pl-1.5' : 'pl-3'} text-ink hover:bg-hover aria-checked:border-ink aria-checked:font-semibold focus-visible:outline-2 focus-visible:outline-accent`}
-              onClick={() => setPicked(id)}
+      <AccountPicker
+        state={state}
+        picked={scope}
+        onPick={setPicked}
+        all={{ id: ALL, label: t('settings.notifAllAccounts') }}
+        suffix={(a) =>
+          a.notifications && (
+            <span
+              role="img"
+              aria-label={t('settings.notifCustom')}
+              title={t('settings.notifCustom')}
+              class="grid flex-none place-items-center text-accent-ink"
             >
-              {acc && (
-                <AccountBadge
-                  label={provider?.label ?? acc.provider}
-                  icon={provider?.icon}
-                  color={acc.color}
-                />
-              )}
-              <span class="truncate">{acc ? acc.name : t('settings.notifAllAccounts')}</span>
-              {acc?.notifications && (
-                <span
-                  role="img"
-                  aria-label={t('settings.notifCustom')}
-                  title={t('settings.notifCustom')}
-                  class="grid flex-none place-items-center text-accent-ink"
-                >
-                  <SlidersIcon />
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+              <SlidersIcon />
+            </span>
+          )
+        }
+      />
 
       <div class="rounded-[10px] border border-line">
         <Row

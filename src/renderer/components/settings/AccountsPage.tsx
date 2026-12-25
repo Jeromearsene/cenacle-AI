@@ -5,7 +5,7 @@ import { useT } from '../../i18n';
 import { api } from '../../use-multi';
 import { AccountBadge } from '../AccountBadge';
 import { ColorSwatches } from '../ColorSwatches';
-import { onRadioKeyDown } from '../radio-keys';
+import { AccountPicker } from './AccountPicker';
 import { accountKinds, KIND_TITLES } from './NotificationsPage';
 import { LINK_CLASS, type Navigate } from './parts';
 import { RelaunchSwitch, relaunchable } from './RelaunchSwitch';
@@ -30,52 +30,6 @@ export function AccountsPage({ state, navigate }: { state: PublicState; navigate
         <p class="m-0 text-muted">{t('settings.accountsHint')}</p>
       )}
     </>
-  );
-}
-
-/** One pill per account: a single Tab stop, the arrows move and pick. */
-function AccountPicker({
-  state,
-  picked,
-  onPick,
-}: {
-  state: PublicState;
-  picked: string;
-  onPick: (id: string) => void;
-}) {
-  const t = useT();
-  const ids = state.accounts.map((a) => a.id);
-  return (
-    <div
-      role="radiogroup"
-      aria-label={t('settings.notifScope')}
-      onKeyDown={(e) => onRadioKeyDown(e, ids, picked, onPick)}
-      class="account-picker flex flex-wrap gap-1.5"
-    >
-      {state.accounts.map((account) => {
-        const provider = state.providers.find((p) => p.id === account.provider);
-        const checked = account.id === picked;
-        return (
-          // biome-ignore lint/a11y/useSemanticElements: a plain button keeps the pill styling, as in SegmentedControl
-          <button
-            key={account.id}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            tabIndex={checked ? 0 : -1}
-            class="flex h-8 max-w-full cursor-pointer items-center gap-2 rounded-full border border-line bg-transparent pr-3 pl-1.5 text-ink hover:bg-hover aria-checked:border-ink aria-checked:font-semibold focus-visible:outline-2 focus-visible:outline-accent"
-            onClick={() => onPick(account.id)}
-          >
-            <AccountBadge
-              label={provider?.label ?? account.provider}
-              icon={provider?.icon}
-              color={account.color}
-            />
-            <span class="truncate">{account.name}</span>
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

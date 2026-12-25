@@ -4,7 +4,8 @@
 
 /**
  * `quota`: a limit that was reached is back. `scheduled`, `resume`, `greeting`: the message of that
- * kind went out. `failure`: one of them did not. `site`: what the service's page raises itself.
+ * kind went out. `failure`: one of them did not. `reply`: an answer ended in an account nobody is
+ * looking at. `site`: what the service's page raises itself.
  */
 export const NOTIFICATION_KINDS = [
   'quota',
@@ -12,6 +13,7 @@ export const NOTIFICATION_KINDS = [
   'resume',
   'greeting',
   'failure',
+  'reply',
   'site',
 ] as const;
 
@@ -39,18 +41,38 @@ export interface AccountNotifications {
 
 export const defaultNotifications = (): NotificationSettings => ({
   enabled: true,
-  kinds: { quota: true, scheduled: true, resume: true, greeting: true, failure: true, site: true },
+  kinds: {
+    quota: true,
+    scheduled: true,
+    resume: true,
+    greeting: true,
+    failure: true,
+    reply: true,
+    site: true,
+  },
 });
 
 /** What a service can do, which decides the kinds that exist for its accounts. */
 export interface NotifyingService {
   usageBanner?: boolean;
   autoSend?: unknown;
+  /** The page tells when a reply starts and ends (see preload/service.ts). */
+  sentMessageInPage?: boolean;
 }
 
-export function kindsOf({ usageBanner, autoSend }: NotifyingService): NotificationKind[] {
+export function kindsOf({
+  usageBanner,
+  autoSend,
+  sentMessageInPage,
+}: NotifyingService): NotificationKind[] {
   return NOTIFICATION_KINDS.filter((kind) =>
-    kind === 'site' ? true : kind === 'quota' ? Boolean(usageBanner) : Boolean(autoSend)
+    kind === 'site'
+      ? true
+      : kind === 'quota'
+        ? Boolean(usageBanner)
+        : kind === 'reply'
+          ? Boolean(sentMessageInPage)
+          : Boolean(autoSend)
   );
 }
 

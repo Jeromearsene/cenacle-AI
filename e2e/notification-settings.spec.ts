@@ -63,6 +63,9 @@ test.describe('the choices', () => {
   test('only the kinds a service can raise exist for it', () => {
     expect(kindsOf({})).toEqual(['site']);
     expect(kindsOf({ usageBanner: true, autoSend: {} })).toHaveLength(6);
+    // The end of a reply is told by the page of a service that has it only.
+    expect(kindsOf({ sentMessageInPage: true })).toEqual(['reply', 'site']);
+    expect(kindsOf({ usageBanner: true, autoSend: {}, sentMessageInPage: true })).toHaveLength(7);
   });
 
   test('a saved state is read back, and what is unreadable is on', () => {

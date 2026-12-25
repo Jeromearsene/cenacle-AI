@@ -156,21 +156,51 @@ function findBanner(): { text: string; how: BannerFound } | null {
 // Development → Capture conversation DOM (see src/main/dom-capture.ts) when this stops working.
 const STREAMING_REPLY = '[data-testid="assistant-message"][data-is-streaming="true"]';
 
-// The replies that were streaming at the last look: a reply that was not is a new one.
-let streamingReplies = new Set<string>();
+// The replies that were streaming at the last look: a reply that was not is a new one. Each one
+// is kept with the element it was seen on, to tell, when it stops, whether it finished.
+let streamingReplies = new Map<string, Element>();
 // When a reply was last seen streaming: a limit banner that shows up right after means the reply
 // was cut (see `reportBanner`).
 let lastStreamingAt = 0;
 const INTERRUPTED_WITHIN_MS = 20_000;
 
+// A reply that stopped streaming is finished once it has stayed so for this long: a reply may
+// pause (a tool at work) and go on.
+const FINISHED_AFTER_MS = 3000;
+let finishTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** The conversation's name, as the tab says it ("Name - Claude"); empty for a new conversation. */
+function conversationTitle(): string {
+  const title = squash(document.title).replace(/\s*[-–—|]\s*Claude$/i, '');
+  return /^claude$/i.test(title) ? '' : title.slice(0, 100);
+}
+
+// A reply was being written and is over. Only the fact and the name of the conversation are told:
+// no text of the answer leaves the page. The app decides whether the user needs to be told.
+function reportFinishedReply(reply: Element): void {
+  if (finishTimer !== undefined) clearTimeout(finishTimer);
+  finishTimer = setTimeout(() => {
+    finishTimer = undefined;
+    // Written again, gone (the conversation was left), or cut by a limit: nothing to tell.
+    if (streamingReplies.size > 0 || !reply.isConnected || findBanner()) return;
+    if (reply.getAttribute('data-is-streaming') === 'true') return;
+    ipcRenderer.send('account:reply-finished', conversationTitle());
+  }, FINISHED_AFTER_MS);
+}
+
 function reportStartedReplies(): void {
-  const now = new Set<string>();
+  const now = new Map<string, Element>();
   let started = false;
   document.querySelectorAll(STREAMING_REPLY).forEach((reply, index) => {
     const key = reply.getAttribute('data-turn-key') || reply.id || String(index);
-    now.add(key);
+    now.set(key, reply);
     if (!streamingReplies.has(key)) started = true;
   });
+  // A reply that was streaming and is not any more, whose element is still on the page and no
+  // longer marked: it finished. (A conversation that is left takes the element away instead.)
+  for (const [key, reply] of streamingReplies) {
+    if (!now.has(key) && reply.isConnected) reportFinishedReply(reply);
+  }
   streamingReplies = now;
   if (now.size > 0) lastStreamingAt = Date.now();
   if (started) ipcRenderer.send('account:message-sent');

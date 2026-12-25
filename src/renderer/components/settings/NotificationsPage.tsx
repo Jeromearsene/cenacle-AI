@@ -21,6 +21,7 @@ export const KIND_TITLES: Record<NotificationKind, MessageKey> = {
   resume: 'notif.resume',
   greeting: 'notif.greeting',
   failure: 'notif.failure',
+  reply: 'notif.reply',
   site: 'notif.site',
 };
 const KIND_TEXTS: Record<NotificationKind, MessageKey> = {
@@ -29,12 +30,13 @@ const KIND_TEXTS: Record<NotificationKind, MessageKey> = {
   resume: 'notif.resumeText',
   greeting: 'notif.greetingText',
   failure: 'notif.failureText',
+  reply: 'notif.replyText',
   site: 'notif.siteText',
 };
 const GROUPS: { title: MessageKey; kinds: NotificationKind[] }[] = [
   { title: 'notif.groupQuota', kinds: ['quota'] },
   { title: 'notif.groupSends', kinds: ['scheduled', 'resume', 'greeting', 'failure'] },
-  { title: 'notif.groupServices', kinds: ['site'] },
+  { title: 'notif.groupServices', kinds: ['reply', 'site'] },
 ];
 
 const ALL = 'all';
@@ -94,7 +96,7 @@ export function NotificationsPage({ state, initial }: { state: PublicState; init
 
   const narrowed = account && kinds.length < NOTIFICATION_KINDS.length;
   const capable = state.providers
-    .filter((p) => p.autoSend || p.usageBanner)
+    .filter((p) => p.autoSend || p.usageBanner || p.sentMessageInPage)
     .map((p) => p.label)
     .join(', ');
 

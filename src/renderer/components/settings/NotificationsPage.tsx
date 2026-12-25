@@ -11,6 +11,7 @@ import {
 import type { Account, PublicState } from '../../../shared/types';
 import { useT } from '../../i18n';
 import { api } from '../../use-multi';
+import { AccountBadge } from '../AccountBadge';
 import { SlidersIcon } from '../icons';
 import { onRadioKeyDown } from '../radio-keys';
 import { BUTTON_CLASS, LINK_CLASS, SwitchTrack } from './parts';
@@ -110,6 +111,7 @@ export function NotificationsPage({ state, initial }: { state: PublicState; init
       >
         {scopes.map((id) => {
           const acc = state.accounts.find((a) => a.id === id);
+          const provider = state.providers.find((p) => p.id === acc?.provider);
           return (
             // biome-ignore lint/a11y/useSemanticElements: a plain button keeps the pill styling, as in SegmentedControl
             <button
@@ -119,14 +121,14 @@ export function NotificationsPage({ state, initial }: { state: PublicState; init
               aria-checked={scope === id}
               tabIndex={scope === id ? 0 : -1}
               data-testid={`notif-scope-${id}`}
-              class="flex h-[30px] max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-line bg-transparent px-3 text-ink hover:bg-hover aria-checked:border-ink aria-checked:font-semibold focus-visible:outline-2 focus-visible:outline-accent"
+              class={`flex h-[30px] max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-line bg-transparent pr-3 ${acc ? 'pl-1.5' : 'pl-3'} text-ink hover:bg-hover aria-checked:border-ink aria-checked:font-semibold focus-visible:outline-2 focus-visible:outline-accent`}
               onClick={() => setPicked(id)}
             >
               {acc && (
-                <span
-                  aria-hidden="true"
-                  class="size-2.5 shrink-0 rounded-full"
-                  style={{ background: acc.color }}
+                <AccountBadge
+                  label={provider?.label ?? acc.provider}
+                  icon={provider?.icon}
+                  color={acc.color}
                 />
               )}
               <span class="truncate">{acc ? acc.name : t('settings.notifAllAccounts')}</span>

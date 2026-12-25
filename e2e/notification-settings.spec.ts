@@ -100,6 +100,12 @@ test('the page sets the choices for every account, then for one', async ({
   await toggle('greeting').click();
   await expect(toggle('greeting')).toHaveAttribute('aria-checked', 'false');
 
+  // Each account is told apart by its service; the common choice belongs to none.
+  for (const name of ['Claude 1', 'ChatGPT 1']) {
+    await expect(scope(name).locator('.provider-logo img')).toHaveAttribute('src', /^data:image\//);
+  }
+  await expect(scope('All accounts').locator('.provider-logo')).toHaveCount(0);
+
   await scope('Claude 1').click();
   await expect(toggle('greeting')).toHaveAttribute('aria-checked', 'false');
   await toggle('greeting').click();

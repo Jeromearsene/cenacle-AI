@@ -148,6 +148,11 @@ import {
   type WebOutcome,
   webProbeScript,
 } from './notification-test';
+import {
+  formatParallelViewReport,
+  type ParallelViewSession,
+  startParallelView,
+} from './parallel-view-diagnose';
 import { isPermissionAllowed } from './permissions';
 import {
   iconCandidates,
@@ -331,6 +336,9 @@ function requestLogOf(id: string): RequestLog {
 // the shape of the answers through the page's debugger; it is null when that was not possible.
 const sessionRecorder = createSessionRecorder();
 let recording: { id: string; probe: ResponseProbe | null; answers: string } | null = null;
+
+// Dev builds only: the running parallel-view test, if any (see parallel-view-diagnose.ts).
+let parallelViewTest: { session: ParallelViewSession; provider: string } | null = null;
 
 // The "claude-" prefix is historical (the tool only handled Claude): it names the session
 // folder of every account, whatever the service. Changing it would lose the sign-ins.
@@ -2662,6 +2670,51 @@ async function toggleSessionRecording(): Promise<void> {
   await info(t(started.ok ? 'sessionRecord.started' : 'sessionRecord.startedNoAnswers'));
 }
 
+// View → Development → Test parallel account view / Stop parallel view test (dev builds only, see
+// parallel-view-diagnose.ts): opens a second, visible window on the active account's own session
+// partition, pointed at the same address, so two views of one account can be watched side by side
+// — built to check, before a pinned conversation relies on exactly this, whether a second view of
+// the same account's session knocks the first one out.
+async function toggleParallelViewTest(): Promise<void> {
+  const info = (detail: string) => {
+    const options = { type: 'info' as const, message: t('parallelView.title'), detail };
+    return win && !win.isDestroyed()
+      ? dialog.showMessageBox(win, options)
+      : dialog.showMessageBox(options);
+  };
+
+  if (parallelViewTest) {
+    const { session, provider } = parallelViewTest;
+    parallelViewTest = null;
+    buildMenu();
+    const events = session.stop();
+    const report = formatParallelViewReport(provider, events);
+    const dir = path.join(app.getPath('userData'), 'parallel-view-tests');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `parallel-view-${Date.now()}.txt`);
+    fs.writeFileSync(file, report, 'utf8');
+    clipboard.writeText(report);
+    await info(t('parallelView.done', { path: file }));
+    return;
+  }
+
+  const acc = findAccount(state.activeId);
+  const wc = activeContents();
+  if (!acc || !wc) {
+    await info(t('parallelView.noAccount'));
+    return;
+  }
+  const session = startParallelView({
+    partition: partitionOf(acc.id),
+    url: wc.getURL() || urlOf(acc),
+    title: `${acc.name} — ${t('parallelView.secondWindowTitle')}`,
+    original: wc,
+  });
+  parallelViewTest = { session, provider: acc.provider };
+  buildMenu();
+  await info(t('parallelView.started', { name: acc.name }));
+}
+
 // What View → Development → Send test message sends.
 const TEST_MESSAGE = 'Bonjour';
 
@@ -3242,6 +3295,13 @@ function buildMenu(): void {
                     id: 'send-test-message',
                     label: t('menu.sendTestMessage'),
                     click: () => void sendTestMessage(),
+                  },
+                  {
+                    id: 'parallel-view-test',
+                    label: parallelViewTest
+                      ? t('menu.stopParallelViewTest')
+                      : t('menu.parallelViewTest'),
+                    click: () => void toggleParallelViewTest(),
                   },
                 ]),
           ],

@@ -1581,16 +1581,19 @@ function publicState(): PublicState {
     localeOverride: state.localeOverride,
     theme: state.theme,
     palette: PALETTE,
-    providers: Object.values(PROVIDERS).map(({ id, label, autoSend, usageBanner }) => {
-      const icon = bundledIcons[id] ?? state.providerIcons[id];
-      return {
-        id,
-        label,
-        ...(icon ? { icon } : {}),
-        ...(autoSend ? { autoSend: true as const } : {}),
-        ...(usageBanner ? { usageBanner: true as const } : {}),
-      };
-    }),
+    providers: Object.values(PROVIDERS).map(
+      ({ id, label, autoSend, usageBanner, sentMessageInPage }) => {
+        const icon = bundledIcons[id] ?? state.providerIcons[id];
+        return {
+          id,
+          label,
+          ...(icon ? { icon } : {}),
+          ...(autoSend ? { autoSend: true as const } : {}),
+          ...(usageBanner ? { usageBanner: true as const } : {}),
+          ...(sentMessageInPage ? { sentMessageInPage: true as const } : {}),
+        };
+      }
+    ),
     accounts: state.accounts,
     activeId: state.activeId,
     unread: unread.ids(),
@@ -2779,6 +2782,31 @@ ipcMain.on('account:notification-shown', (event) => {
   if (account && !allows(account, 'site')) return;
   if (isMac) app.dock?.bounce('informational');
   else win.flashFrame(true);
+});
+
+// A reply ended in a service page (see preload/service.ts). Like the service's own notification
+// would, if the user is not looking at that page: the account is marked (dot, badge) and, unless
+// muted, a system notification carries its name, its color dot and the name of the conversation.
+// Claude's own notification reaches only a browser that subscribed to its push service, which an
+// Electron app cannot do, hence this one.
+const replyNotifiedAt = new Map<string, number>();
+const REPLY_NOTIFY_EVERY_MS = 10_000;
+ipcMain.on('account:reply-finished', (event, title: unknown) => {
+  const sender = senderAccount(event);
+  const acc = sender ? findAccount(sender.id) : undefined;
+  if (!sender || !acc || !win || win.isDestroyed()) return;
+  if (!providerOf(acc.provider).sentMessageInPage) return;
+  const seen = win.isFocused() && sender.view.getVisible();
+  const shown = !seen && Notification.isSupported() && allows(acc, 'reply');
+  journal.record('reply-finished', who(acc.id), { seen, shown });
+  if (seen) return;
+  unread.notify(acc.id, false);
+  const last = replyNotifiedAt.get(acc.id) ?? 0;
+  if (!shown || Date.now() - last < REPLY_NOTIFY_EVERY_MS) return;
+  replyNotifiedAt.set(acc.id, Date.now());
+  // The title is the page's own and bounded; nothing else of the conversation is read.
+  const name = typeof title === 'string' ? title.trim().slice(0, 100) : '';
+  notifyAccount(acc, 'reply', name || t('reply.notifyTitle'), t('reply.notifyBody'));
 });
 
 // Click on a service notification: show its account and bring the app to the foreground.

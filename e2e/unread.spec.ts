@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { createUnread } from '../src/main/unread';
 import { addAccount, evalIn, expect, test, waitForServices } from './fixtures';
 
@@ -95,5 +97,82 @@ test.describe('unread dot in the interface', () => {
     );
     const claudeRow = sidebar.locator('#accounts .account').first();
     await expect(claudeRow.locator('.unread-dot')).toHaveCount(1);
+  });
+
+  test('a reply that ends in a hidden account marks it, and is journaled', async ({
+    launch,
+    service,
+    userDataDir,
+  }) => {
+    const { app, sidebar } = await launch();
+    await addAccount(sidebar, 'ChatGPT'); // now active: the Claude account is hidden
+    const [claudeView] = await waitForServices(app, new URL(service.url).origin, 2);
+    const rows = sidebar.locator('#accounts .account');
+    const claudeRow = rows.first();
+    await claudeRow.click();
+    await rows.nth(1).click();
+    await expect(claudeRow.locator('.unread-dot')).toHaveCount(0);
+
+    // A reply is written, then it is over (the page is marked as Claude's is).
+    await evalIn(
+      app,
+      claudeView as number,
+      `(() => {
+        const reply = document.createElement('div');
+        reply.setAttribute('data-testid', 'assistant-message');
+        reply.setAttribute('data-turn-key', 'turn-reply-end');
+        reply.setAttribute('data-is-streaming', 'true');
+        document.body.appendChild(reply);
+        setTimeout(() => reply.setAttribute('data-is-streaming', 'false'), 600);
+        return true;
+      })()`
+    );
+    await expect(claudeRow.locator('.unread-dot')).toHaveCount(1);
+
+    await expect
+      .poll(() => {
+        try {
+          const file = JSON.parse(
+            fs.readFileSync(path.join(userDataDir, 'diagnostics.json'), 'utf8')
+          );
+          return (file.entries ?? file).filter(
+            (e: { event: string }) => e.event === 'reply-finished'
+          ).length;
+        } catch {
+          return 0;
+        }
+      })
+      .toBeGreaterThan(0);
+  });
+
+  test('a reply that is left (its element goes away) tells nothing', async ({
+    launch,
+    service,
+  }) => {
+    const { app, sidebar } = await launch();
+    await addAccount(sidebar, 'ChatGPT');
+    const [claudeView] = await waitForServices(app, new URL(service.url).origin, 2);
+    const rows = sidebar.locator('#accounts .account');
+    const claudeRow = rows.first();
+    await claudeRow.click();
+    await rows.nth(1).click();
+    await expect(claudeRow.locator('.unread-dot')).toHaveCount(0);
+
+    await evalIn(
+      app,
+      claudeView as number,
+      `(() => {
+        const reply = document.createElement('div');
+        reply.setAttribute('data-testid', 'assistant-message');
+        reply.setAttribute('data-turn-key', 'turn-left');
+        reply.setAttribute('data-is-streaming', 'true');
+        document.body.appendChild(reply);
+        setTimeout(() => reply.remove(), 600);
+        return true;
+      })()`
+    );
+    // Longer than the time a reply must stay over to be told.
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    await expect(claudeRow.locator('.unread-dot')).toHaveCount(0);
   });
 });

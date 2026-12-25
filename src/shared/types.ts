@@ -148,6 +148,8 @@ export interface ProviderInfo {
   autoSend?: true;
   /** The usage limit of this service's accounts is followed. */
   usageBanner?: true;
+  /** The end of a reply is told by the page: a notification can say it. */
+  sentMessageInPage?: true;
 }
 
 /** What the interface receives from the main process. */

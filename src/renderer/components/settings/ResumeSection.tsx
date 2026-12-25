@@ -76,7 +76,7 @@ export function ResumeSection({ state }: { state: PublicState }) {
                     color={account.color}
                   />
                   <span class="min-w-0 flex-1 truncate font-medium">{account.name}</span>
-                  <div class="w-[290px] flex-none" data-effective={effective}>
+                  <div class="min-w-[290px] flex-none" data-effective={effective}>
                     <SegmentedControl
                       label={t('settings.resumeAccountLabel', { name: account.name })}
                       hideLabel

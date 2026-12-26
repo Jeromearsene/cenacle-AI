@@ -137,6 +137,8 @@ test.describe('View → Development submenu', () => {
       'Developer tools (active account)',
       'resource-usage',
       'test-notifications',
+      'push-first-run',
+      'push-fake-subscription',
       'capture-search-dom',
       'capture-send-requests',
       'capture-conversation-dom',

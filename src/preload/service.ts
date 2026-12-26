@@ -11,6 +11,7 @@ import { ipcRenderer, webFrame } from 'electron';
 
 const CLICK_EVENT = 'cenacle:notification-click';
 const SHOWN_EVENT = 'cenacle:notification-shown';
+const PROBE_EVENT = 'cenacle:push-probe';
 
 interface Identity {
   name: string;
@@ -71,9 +72,420 @@ const script = (identity: Identity, clickEvent: string, shownEvent: string) => `
   }
 })();`;
 
+// What the page does about notifications and push, observed and not changed: the diagnostics
+// journal then says whether a service that never notifies asked for it, and by which way. Electron
+// has no push service, so a page that relies on one cannot subscribe (`pushManager.subscribe` is
+// refused with "push service not available"). Nothing is read from a notification or a message:
+// only whether each call worked, and a few plain facts (see src/main/push-probe.ts, which also
+// bounds whatever a page says). Runs in the page's main world, before its own scripts, and what
+// the page gets back is the same value or the same error.
+const probeScript = (probeEvent: string, firstRun: boolean, fake: boolean) => `(() => {
+  const KEY = Symbol.for('cenacle.pushProbe');
+  const w = window;
+  if (Object.hasOwn(w, KEY)) return;
+  Object.defineProperty(w, KEY, { value: true, enumerable: false });
+  const last = {};
+  const report = (event, detail) => {
+    try {
+      const text = JSON.stringify({ event, detail });
+      // The same answer again (a page that asks every few seconds) is told once in a while: a page
+      // that asks again when a switch is flipped must show.
+      const before = last[event];
+      const at = Date.now();
+      if (before && before.text === text && at - before.at < 5000) return;
+      last[event] = { text, at };
+      w.dispatchEvent(new CustomEvent(${JSON.stringify(probeEvent)}, { detail: text }));
+    } catch {}
+  };
+  const why = (error) =>
+    error && typeof error === 'object'
+      ? String(error.name || 'Error') + (error.message ? ': ' + error.message : '')
+      : 'rejected';
+  // Wraps \`holder[name]\`: \`call\` reads the arguments, \`done\` the outcome.
+  const watch = (holder, name, call, done) => {
+    const original = holder && holder[name];
+    if (typeof original !== 'function') return null;
+    holder[name] = function (...args) {
+      let seen = {};
+      try {
+        seen = call(args) || {};
+      } catch {}
+      let result;
+      try {
+        result = original.apply(this, args);
+      } catch (error) {
+        try {
+          done(false, seen, error);
+        } catch {}
+        throw error;
+      }
+      if (!result || typeof result.then !== 'function') return result;
+      return result.then(
+        (value) => {
+          try {
+            done(true, seen, value);
+          } catch {}
+          return value;
+        },
+        (error) => {
+          try {
+            done(false, seen, error);
+          } catch {}
+          throw error;
+        }
+      );
+    };
+    return original;
+  };
+  // The start of the public key that names the service's push server, and its size in bytes.
+  const keyOf = (key) => {
+    if (typeof key === 'string') return { keyStart: key.slice(0, 8), keyBytes: Math.floor((key.length * 3) / 4) };
+    const bytes = ArrayBuffer.isView(key)
+      ? new Uint8Array(key.buffer, key.byteOffset, key.byteLength)
+      : new Uint8Array(key);
+    const start = btoa(String.fromCharCode(...bytes.slice(0, 6))).split('+').join('-').split('/').join('_');
+    return { keyStart: start, keyBytes: bytes.length };
+  };
+  const hostOf = (url) => {
+    try {
+      return new URL(url).hostname;
+    } catch {
+      return undefined;
+    }
+  };
+  const scopeOf = (args) => {
+    try {
+      const options = args[1];
+      const scope = options && options.scope
+        ? new URL(options.scope, location.href)
+        : new URL('.', new URL(String(args[0]), location.href));
+      return scope.pathname === '/' ? 'root' : 'path';
+    } catch {
+      return 'default';
+    }
+  };
+  const outcome = (ok, seen, value, extra) =>
+    ok ? { ok: true, ...seen, ...extra } : { ok: false, ...seen, error: why(value) };
+
+  // A test (Notifications → Ask the site to subscribe): the page sees what a browser shows before
+  // the permission was ever asked, "default" until the page asks and "granted" after, so that it
+  // goes through its own first steps to subscribe. Off, nothing here runs.
+  if (${firstRun}) {
+    let permission = 'default';
+    const shown = () => (permission === 'default' ? 'prompt' : permission);
+    try {
+      Object.defineProperty(w.Notification, 'permission', { get: () => permission, configurable: true });
+      w.Notification.requestPermission = function (callback) {
+        permission = 'granted';
+        if (typeof callback === 'function') {
+          try { callback(permission); } catch {}
+        }
+        return Promise.resolve(permission);
+      };
+      const query = w.Permissions && w.Permissions.prototype.query;
+      if (typeof query === 'function') {
+        w.Permissions.prototype.query = function (descriptor) {
+          const name = descriptor && descriptor.name;
+          if (name !== 'notifications' && name !== 'push') return query.call(this, descriptor);
+          const status = new EventTarget();
+          Object.defineProperties(status, {
+            state: { get: shown },
+            name: { value: name },
+            onchange: { value: null, writable: true },
+          });
+          return Promise.resolve(status);
+        };
+      }
+      if (w.PushManager && typeof w.PushManager.prototype.permissionState === 'function') {
+        w.PushManager.prototype.permissionState = () => Promise.resolve(shown());
+      }
+      // Later: the app has not yet started to listen when this script runs.
+      setTimeout(() => report('first-run-emulation', { fake: ${fake} }), 0);
+    } catch {}
+  }
+
+  // A second test (Notifications → Give the site a test push subscription): where the page asks
+  // the browser to subscribe to push, it is given a subscription of the right shape, with its own
+  // keys and an address that leads nowhere, to see what the page does with one: the requests it then
+  // makes (the shape of what they hold is journaled) and whether it ends up setting the device up.
+  if (${fake}) {
+    try {
+      const encode = (bytes) =>
+        btoa(String.fromCharCode(...bytes)).split('+').join('-').split('/').join('_').split('=').join('');
+      const decode = (text) => {
+        const plain = text.split('-').join('+').split('_').join('/');
+        const raw = atob(plain + '='.repeat((4 - (plain.length % 4)) % 4));
+        return Uint8Array.from(raw, (c) => c.charCodeAt(0)).buffer;
+      };
+      const toBuffer = (key) =>
+        typeof key === 'string'
+          ? decode(key)
+          : ArrayBuffer.isView(key)
+            ? key.buffer.slice(key.byteOffset, key.byteOffset + key.byteLength)
+            : key;
+      const pushes = w.PushManager.prototype;
+      const getReal = pushes.getSubscription;
+      let current = null;
+      pushes.subscribe = async function (options) {
+        if (current) return current;
+        const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+        const p256dh = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+        const auth = crypto.getRandomValues(new Uint8Array(16));
+        const endpoint = 'https://push.cenacle.invalid/wpush/v2/' + encode(crypto.getRandomValues(new Uint8Array(24)));
+        const keyBuffer = options && options.applicationServerKey ? toBuffer(options.applicationServerKey) : null;
+        const made = Object.create(w.PushSubscription.prototype);
+        Object.defineProperties(made, {
+          endpoint: { value: endpoint, enumerable: true },
+          expirationTime: { value: null, enumerable: true },
+          options: { value: { userVisibleOnly: true, applicationServerKey: keyBuffer } },
+          getKey: {
+            value: (name) => (name === 'p256dh' ? p256dh.buffer.slice(0) : name === 'auth' ? auth.buffer.slice(0) : null),
+          },
+          toJSON: {
+            value: () => ({ endpoint, expirationTime: null, keys: { p256dh: encode(p256dh), auth: encode(auth) } }),
+          },
+          unsubscribe: {
+            value: () => {
+              current = null;
+              return Promise.resolve(true);
+            },
+          },
+        });
+        current = made;
+        return made;
+      };
+      pushes.getSubscription = function () {
+        return current ? Promise.resolve(current) : getReal.call(this);
+      };
+    } catch {}
+  }
+
+  // What a page sends and is answered about notifications and their settings, as the names of the
+  // fields and the kind of each value (a string by its length, a switch by its value), never a value
+  // that is text: how the page registers a device is what is looked for.
+  const shapeOf = (value, path, out, depth) => {
+    if (out.length >= 40 || depth > 5) return;
+    const name = path || 'body';
+    if (value === null) out.push(name + '=null');
+    else if (typeof value === 'string') out.push(name + '=str(' + Math.min(value.length, 999) + ')');
+    else if (typeof value === 'number') out.push(name + '=num');
+    else if (typeof value === 'boolean') out.push(name + '=' + value);
+    else if (Array.isArray(value)) {
+      out.push(name + '=list(' + Math.min(value.length, 99) + ')');
+      if (value.length > 0) shapeOf(value[0], name + '.item', out, depth + 1);
+    } else if (typeof value === 'object') {
+      for (const key of Object.keys(value).slice(0, 14)) {
+        const safe = /^[A-Za-z_][A-Za-z0-9_]{0,29}$/.test(key) ? key : '?';
+        shapeOf(value[key], path ? path + '.' + safe : safe, out, depth + 1);
+      }
+    }
+  };
+  const SHAPED = /device_check_token|notification|push|subscri|device/i;
+  // The servers a page registers a push address with: what it sends them is looked at like the rest.
+  const PUSH_HOSTS = /^(fcmregistrations|firebaseinstallations|fcm)\\.googleapis\\.com$/;
+  const shaped = (what, where, status, text) => {
+    try {
+      const out = [];
+      shapeOf(JSON.parse(text), '', out, 0);
+      report('notification-body', {
+        what,
+        path: where,
+        status,
+        shape: out.join(';').slice(0, 1000),
+      });
+    } catch {}
+  };
+  const realFetch = w.fetch;
+  if (typeof realFetch === 'function') {
+    w.fetch = function (input, init) {
+      let target = '';
+      let method = 'GET';
+      try {
+        const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.href);
+        const ours = url.origin === location.origin && SHAPED.test(url.pathname);
+        const theirs = url.protocol === 'https:' && PUSH_HOSTS.test(url.hostname);
+        if (ours || theirs) {
+          target = (theirs ? url.hostname : '') + url.pathname.split('/').map((part) => (/[0-9]/.test(part) || part.length > 24 ? ':id' : part)).join('/');
+          method = String((init && init.method) || (typeof input === 'object' && input.method) || 'GET').toUpperCase();
+          if (init && typeof init.body === 'string') shaped(method + ' request', target, 0, init.body);
+        }
+      } catch {}
+      const result = realFetch.apply(this, arguments);
+      if (!target) return result;
+      return result.then((response) => {
+        try {
+          response.clone().text().then((text) => shaped(method + ' response', target, response.status, text), () => {});
+        } catch {}
+        return response;
+      });
+    };
+  }
+
+  watch(
+    w.PushManager && w.PushManager.prototype,
+    'subscribe',
+    (args) => {
+      const options = args[0] || {};
+      return {
+        userVisibleOnly: !!options.userVisibleOnly,
+        ...(options.applicationServerKey ? keyOf(options.applicationServerKey) : {}),
+      };
+    },
+    (ok, seen, value) => report('push-subscribe', outcome(ok, seen, value))
+  );
+  const getSubscription = watch(
+    w.PushManager && w.PushManager.prototype,
+    'getSubscription',
+    () => ({}),
+    (ok, seen, value) =>
+      report('push-subscription', outcome(ok, seen, value, { has: !!value, host: value ? hostOf(value.endpoint) : undefined }))
+  );
+  const permissionState = watch(
+    w.PushManager && w.PushManager.prototype,
+    'permissionState',
+    () => ({}),
+    (ok, seen, value) => report('push-permission-state', outcome(ok, seen, value, { state: value }))
+  );
+  // What the page asks of its service worker (a service that sends push messages has the worker
+  // subscribe: the call is made in the worker, which this script cannot see). Only the kind of
+  // message, never what it holds.
+  watch(
+    w.ServiceWorker && w.ServiceWorker.prototype,
+    'postMessage',
+    (args) => {
+      const data = args[0];
+      const kind = data && typeof data === 'object' && typeof data.type === 'string' ? data.type.slice(0, 40) : 'other';
+      report('sw-post-message', { kind });
+      return {};
+    },
+    () => {}
+  );
+  // What the worker answers (only its kind). Listening this way does not start the page's message
+  // queue: a page that has not started it sees no more than before.
+  try {
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      const data = event.data;
+      const kind = data && typeof data === 'object' && typeof data.type === 'string' ? data.type.slice(0, 40) : 'other';
+      report('sw-reply', { kind });
+    });
+  } catch {}
+  // Only the questions about notifications and push: a page asks about many other things.
+  watch(
+    w.Permissions && w.Permissions.prototype,
+    'query',
+    (args) => {
+      const name = args[0] && args[0].name;
+      return name === 'notifications' || name === 'push' ? { name } : {};
+    },
+    (ok, seen, value) => {
+      if (seen.name) report('permissions-query', outcome(ok, seen, value, { state: value && value.state }));
+    }
+  );
+  watch(
+    w.ServiceWorkerContainer && w.ServiceWorkerContainer.prototype,
+    'register',
+    (args) => ({ scope: scopeOf(args) }),
+    (ok, seen, value) => report('sw-register', outcome(ok, seen, value))
+  );
+  watch(
+    w.Notification,
+    'requestPermission',
+    () => ({}),
+    (ok, seen, value) => report('notification-permission', ok ? { result: value } : { error: why(value) })
+  );
+
+  const pathOf = (url) => {
+    try {
+      return new URL(url).pathname;
+    } catch {
+      return undefined;
+    }
+  };
+  // Whether the page believes it is on screen: a hidden page may hold its notifications back.
+  const visibility = () =>
+    report('page-visibility', {
+      state: document.visibilityState === 'visible' ? 'visible' : 'hidden',
+      focus: document.hasFocus(),
+    });
+  document.addEventListener('visibilitychange', visibility);
+  w.addEventListener('focus', visibility);
+  w.addEventListener('blur', visibility);
+
+  // What the page could use and what it had set up already, once it has loaded.
+  const snapshot = async () => {
+    visibility();
+    const detail = {
+      permission: w.Notification ? w.Notification.permission : 'none',
+      notification: 'Notification' in w,
+      serviceWorker: 'serviceWorker' in navigator,
+      pushManager: 'PushManager' in w,
+    };
+    try {
+      const registrations = await Promise.race([
+        navigator.serviceWorker.getRegistrations(),
+        new Promise((resolve) => setTimeout(resolve, 3000, null)),
+      ]);
+      if (registrations) {
+        detail.registrations = registrations.length;
+        for (const registration of registrations.slice(0, 3)) {
+          const worker = registration.active || registration.waiting || registration.installing;
+          report('sw-registration', {
+            scope: pathOf(registration.scope) === '/' ? 'root' : 'path',
+            script: worker ? pathOf(worker.scriptURL) : undefined,
+            state: registration.active
+              ? 'active'
+              : registration.waiting
+                ? 'waiting'
+                : registration.installing
+                  ? 'installing'
+                  : 'none',
+          });
+        }
+        if (permissionState && registrations[0]) {
+          try {
+            detail.pushPermission = await permissionState.call(registrations[0].pushManager, {
+              userVisibleOnly: true,
+            });
+          } catch {}
+        }
+        if (getSubscription) {
+          let subscribed = 0;
+          for (const registration of registrations) {
+            if (await getSubscription.call(registration.pushManager)) subscribed++;
+          }
+          detail.subscribed = subscribed;
+        }
+      }
+    } catch {}
+    report('notification-support', detail);
+  };
+  const start = () => void snapshot().catch(() => {});
+  if (document.readyState === 'complete') start();
+  else w.addEventListener('load', start, { once: true });
+})();`;
+
 const install = (identity: Identity) => {
   void webFrame.executeJavaScript(script(identity, CLICK_EVENT, SHOWN_EVENT));
 };
+
+const pushTests = ipcRenderer.sendSync('account:probe-first-run') as
+  | { firstRun?: boolean; fake?: boolean }
+  | undefined;
+// Installed first, so that the page's own notification wrapper (below) sits on top of it.
+void webFrame.executeJavaScript(
+  probeScript(
+    PROBE_EVENT,
+    pushTests?.firstRun === true || pushTests?.fake === true,
+    pushTests?.fake === true
+  )
+);
+// What the probe saw goes to the app, which checks it and writes it in the diagnostics journal.
+window.addEventListener(PROBE_EVENT, (event) => {
+  const detail = (event as CustomEvent).detail;
+  if (typeof detail === 'string' && detail.length <= 1500) {
+    ipcRenderer.send('account:web-push-probe', detail);
+  }
+});
 
 let identity = readIdentity();
 identity.quiet = ipcRenderer.sendSync('account:is-quiet') === true;

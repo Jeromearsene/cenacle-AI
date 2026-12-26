@@ -416,7 +416,7 @@ const en = {
   'settings.wakeRemove': 'Remove the permission',
   'settings.diagnostics': 'Diagnostics',
   'settings.diagnosticsHint':
-    'Keeps the last 7 days of what the app decided about usage windows, scheduled messages and wake-ups, to find out why a message did not go out. It never holds message text.',
+    'Keeps the last 7 days of what the app decided about usage windows, scheduled messages and wake-ups, and of what service pages do about notifications, to find out why a message did not go out or a notification did not show. It never holds message text.',
   'settings.diagnosticsExport': 'Export the journal',
   'settings.diagnosticsSaved': 'Saved to {path} and copied to the clipboard.',
   'settings.diagnosticsCopied': 'Copied to the clipboard (the file could not be saved).',
@@ -499,6 +499,8 @@ const en = {
 
   // notification test (see src/main/notification-test.ts)
   'menu.testNotifications': 'Test notifications…',
+  'menu.pushFirstRun': 'Test: ask the site to subscribe to push (reload the account)',
+  'menu.pushFakeSubscription': 'Test: give the site a test push subscription (reload the account)',
   'notifTest.title': 'Notification test',
   'notifTest.nativeLabel': 'System notification (app):',
   'notifTest.webLabel': 'Web notification (active account):',
@@ -1001,7 +1003,7 @@ const fr: Record<MessageKey, string> = {
   'settings.wakeRemove': 'Retirer l’autorisation',
   'settings.diagnostics': 'Diagnostic',
   'settings.diagnosticsHint':
-    'Garde les 7 derniers jours de ce que l’application a décidé à propos des fenêtres d’utilisation, des messages programmés et des réveils, pour comprendre pourquoi un message n’est pas parti. Il ne contient jamais le texte des messages.',
+    'Garde les 7 derniers jours de ce que l’application a décidé à propos des fenêtres d’utilisation, des messages programmés et des réveils, et de ce que font les pages des services à propos des notifications, pour comprendre pourquoi un message n’est pas parti ou une notification ne s’est pas affichée. Il ne contient jamais le texte des messages.',
   'settings.diagnosticsExport': 'Exporter le journal',
   'settings.diagnosticsSaved': 'Enregistré dans {path} et copié dans le presse-papiers.',
   'settings.diagnosticsCopied':
@@ -1080,6 +1082,9 @@ const fr: Record<MessageKey, string> = {
   'context.inspect': 'Inspecter l’élément',
 
   'menu.testNotifications': 'Tester les notifications…',
+  'menu.pushFirstRun': 'Test : demander au site de s’abonner au push (recharge le compte)',
+  'menu.pushFakeSubscription':
+    'Test : donner au site un abonnement push de test (recharge le compte)',
   'notifTest.title': 'Test des notifications',
   'notifTest.nativeLabel': 'Notification système (app) :',
   'notifTest.webLabel': 'Notification web (compte actif) :',

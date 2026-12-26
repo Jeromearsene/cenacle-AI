@@ -216,6 +216,28 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
       res.end();
       return;
     }
+    // A service worker a test can register (it does nothing).
+    if (req.method === 'GET' && pathname === '/probe-sw.js') {
+      res.setHeader('content-type', 'text/javascript; charset=utf-8');
+      // Like a service that has its worker subscribe to push when the page asks it to.
+      res.end(`
+        self.addEventListener('push', () => {});
+        self.addEventListener('message', (event) => {
+          if (event.data && event.data.type === 'PUSH_REGISTRATION_CALL') {
+            event.waitUntil(
+              self.registration.pushManager
+                .subscribe({ userVisibleOnly: true, applicationServerKey: 'BDOU99-hZZZZ' })
+                .then(
+                  () => {},
+                  (error) => console.error('push registration failed: ' + error.name)
+                )
+                .then(() => event.source.postMessage({ type: 'PUSH_REGISTRATION_RESULT' }))
+            );
+          }
+        });
+      `);
+      return;
+    }
     if (req.method === 'GET' && pathname === '/chat/panel') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(PANEL_PAGE);

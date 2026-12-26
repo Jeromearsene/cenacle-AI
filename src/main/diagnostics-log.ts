@@ -1,5 +1,6 @@
 // A journal of what the app decided about usage windows, scheduled messages and the Mac's wake, so
-// that "it did not send" can be explained afterwards. Entries are kept for a week, saved in their
+// that "it did not send" can be explained afterwards (and, since it is the same tool, what service
+// pages do about notifications, to find out why none shows). Entries are kept for a week, saved in their
 // own file (not state.json: it is a log, not a setting), and exported as text by the user.
 //
 // What is written here may be pasted in a bug report: never the text of a message, never a
@@ -150,7 +151,7 @@ export function createDiagnosticsLog({
       const lines = [
         'Cénacle diagnostics journal',
         `Exported ${formatMoment(now())}. Entries older than ${Math.round(keepMs / 86400e3)} days are dropped.`,
-        'It holds what was decided about usage windows, scheduled messages and wake-ups.',
+        'It holds what was decided about usage windows, scheduled messages and wake-ups, and what service pages do about notifications.',
         'It never holds message text or conversation addresses.',
       ];
       for (const [key, value] of Object.entries(header)) lines.push(`${key}: ${value ?? 'none'}`);

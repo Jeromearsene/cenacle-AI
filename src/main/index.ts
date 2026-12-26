@@ -164,6 +164,13 @@ import {
   type Provider,
   providerOf,
 } from './providers';
+import {
+  createProbeLimiter,
+  PROBE_CHANNEL,
+  readProbeReport,
+  watchPushRequests,
+  watchServiceWorkerConsole,
+} from './push-probe';
 import { createQuotaTracker } from './quota';
 import { createResponseProbe, type ResponseProbe } from './response-probe';
 import { captureScript, parseCaptureOutcome } from './search-capture';
@@ -330,6 +337,11 @@ function requestLogOf(id: string): RequestLog {
 // Dev builds only: the session being recorded, if any (see session-recorder.ts). The probe reads
 // the shape of the answers through the page's debugger; it is null when that was not possible.
 const sessionRecorder = createSessionRecorder();
+// Notifications → Ask the site to subscribe (a test, see preload/service.ts): the pages are shown as
+// if the permission to notify had never been asked. Off at each launch; pages follow it when loaded.
+let pushFirstRun = false;
+// And the one that also gives them a push subscription of their own making (see preload/service.ts).
+let pushFakeSubscription = false;
 let recording: { id: string; probe: ResponseProbe | null; answers: string } | null = null;
 
 // The "claude-" prefix is historical (the tool only handled Claude): it names the session
@@ -340,8 +352,9 @@ const stateFile = () => path.join(app.getPath('userData'), 'state.json');
 
 // ------------------------------------------------------------------ diagnostics journal
 
-// What was decided about usage windows, scheduled messages and waking the Mac, kept for a week in
-// its own file and exported from the settings (see diagnostics-log.ts). Never the text of a message.
+// What was decided about usage windows, scheduled messages and waking the Mac, and what service
+// pages do about notifications, kept for a week in its own file and exported from the settings (see
+// diagnostics-log.ts). Never the text of a message.
 const journalFile = () => path.join(app.getPath('userData'), 'diagnostics.json');
 let journalTimer: NodeJS.Timeout | null = null;
 
@@ -364,6 +377,17 @@ const journal = createDiagnosticsLog({
     if (!journalTimer) journalTimer = setTimeout(writeJournal, 2000);
   },
 });
+
+// What service pages do about notifications and web push is journaled (see push-probe.ts); a page
+// that loops must not fill the journal, so each account gets a few entries a minute.
+const probeLimiter = createProbeLimiter();
+
+/** What a page, or the service worker of a page, reported (see push-probe.ts), for the journal. */
+function recordProbeReport(id: string, raw: unknown): void {
+  const report = readProbeReport(raw);
+  if (!report || !probeLimiter.allow(id)) return;
+  journal.record(report.event, who(id), report.detail);
+}
 
 // What a service says of its windows when it refuses a message (see limit-answer.ts), read through
 // the page's debugger. The weekly window is kept (the banner of the page does not give it); the
@@ -1319,6 +1343,19 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
         : undefined
     );
   }
+
+  // What the service asks of its server about notifications (a switch of its settings, a push key):
+  // method, address without identifiers, status, never a header or a body. For the diagnostics
+  // journal only; nothing changes for the page.
+  const origin = new URL(urlOf(acc)).origin;
+  watchPushRequests(session.fromPartition(partition), origin, (detail) => {
+    if (probeLimiter.allow(acc.id)) journal.record('notification-request', who(acc.id), detail);
+  });
+  // The worker of the service does its part of push (it subscribes when the page asks it to): when
+  // that fails, it says so in its console, which the journal keeps for push lines only.
+  watchServiceWorkerConsole(session.fromPartition(partition), origin, (raw) =>
+    recordProbeReport(acc.id, raw)
+  );
 
   const view = new WebContentsView({
     webPreferences: {
@@ -2773,12 +2810,23 @@ ipcMain.on('account:notification-shown', (event) => {
   const sender = senderAccount(event);
   if (!sender || !win || win.isDestroyed()) return;
   const seen = win.isFocused() && sender.view.getVisible();
+  if (probeLimiter.allow(sender.id)) {
+    journal.record('notification-shown', who(sender.id), { watched: seen });
+  }
   if (!unread.notify(sender.id, seen) || win.isFocused()) return;
   // Muted: the account is marked, but the user is not called back.
   const account = findAccount(sender.id);
   if (account && !allows(account, 'site')) return;
   if (isMac) app.dock?.bounce('informational');
   else win.flashFrame(true);
+});
+
+// What a service page does about notifications and web push (permission asked, service worker
+// registered, push subscription tried), read by the probe of the preload. Journaled to learn how
+// a service wants to reach the user when it has something to say; nothing changes for the page.
+ipcMain.on(PROBE_CHANNEL, (event, raw: unknown) => {
+  const sender = senderAccount(event);
+  if (sender) recordProbeReport(sender.id, raw);
 });
 
 // Click on a service notification: show its account and bring the app to the foreground.
@@ -2795,6 +2843,10 @@ ipcMain.on('account:notification-click', (event) => {
 
 // A service page that loads asks whether to hold back its notifications (the arguments it was
 // created with would be out of date after a change).
+ipcMain.on('account:probe-first-run', (event) => {
+  event.returnValue = { firstRun: pushFirstRun, fake: pushFakeSubscription };
+});
+
 ipcMain.on('account:is-quiet', (event) => {
   const acc = accountOfPage(event);
   event.returnValue = acc ? !allows(acc, 'site') : false;
@@ -3207,6 +3259,26 @@ function buildMenu(): void {
               id: 'test-notifications',
               label: t('menu.testNotifications'),
               click: () => void testNotifications(),
+            },
+            {
+              id: 'push-first-run',
+              label: t('menu.pushFirstRun'),
+              type: 'checkbox',
+              checked: pushFirstRun,
+              click: (item) => {
+                pushFirstRun = item.checked;
+                journal.record('push-first-run', undefined, { on: pushFirstRun });
+              },
+            },
+            {
+              id: 'push-fake-subscription',
+              label: t('menu.pushFakeSubscription'),
+              type: 'checkbox',
+              checked: pushFakeSubscription,
+              click: (item) => {
+                pushFakeSubscription = item.checked;
+                journal.record('push-fake-subscription', undefined, { on: pushFakeSubscription });
+              },
             },
             // Dev/maintenance tools for the global-search fixtures and the estimated reset time, not
             // meant for end users: left out of packaged builds (see search-capture.ts, send-capture.ts).

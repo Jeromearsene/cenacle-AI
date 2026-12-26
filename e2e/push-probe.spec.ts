@@ -36,6 +36,31 @@ test.describe('what a page reports about notifications', () => {
     });
   });
 
+  test('the shape of what a page sends about notifications is read, never a value', () => {
+    expect(
+      readProbeReport(
+        report('notification-body', {
+          what: 'POST request',
+          path: '/api/organizations/:id/device_check_token',
+          status: 200,
+          shape: 'token=str(163);platform=str(3);on=true;list=list(2)',
+          body: 'secret',
+        })
+      )
+    ).toEqual({
+      event: 'notification-body',
+      detail: {
+        what: 'POST request',
+        path: '/api/organizations/:id/device_check_token',
+        status: 200,
+        shape: 'token=str(163);platform=str(3);on=true;list=list(2)',
+      },
+    });
+    expect(
+      readProbeReport(report('notification-body', { shape: 'a{"x":"y"}' }))?.detail?.shape
+    ).toBe('a??x?:?y??');
+  });
+
   test('an event that is not listed is refused', () => {
     expect(readProbeReport(report('send-message', { text: 'hello' }))).toBeUndefined();
     expect(readProbeReport(report('__proto__', {}))).toBeUndefined();
@@ -522,6 +547,79 @@ test.describe('notifications and push in the diagnostics journal', () => {
     await expect.poll(() => journaled(userDataDir, 'sw-registration'), SAVED).not.toHaveLength(0);
     const [entry] = journaled(userDataDir, 'sw-registration');
     expect(entry?.detail).toEqual({ scope: 'root', script: '/probe-sw.js', state: 'active' });
+  });
+
+  test('the fields a page sends about its notification settings are journaled, not their values', async ({
+    launch,
+    service,
+    userDataDir,
+  }) => {
+    const { app } = await launch();
+    const [view] = await waitForServices(app, new URL(service.url).origin, 1);
+    const org = '3f2a1c9e-1111-4222-8333-444455556666';
+    await evalIn(
+      app,
+      view as number,
+      `fetch('/api/organizations/${org}/device_check_token', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: 'secret-token', platform: 'web', on: true, tags: ['a', 'b'] }),
+      }).then((response) => response.status)`
+    );
+
+    await expect.poll(() => journaled(userDataDir, 'notification-body'), SAVED).not.toHaveLength(0);
+    const [entry] = journaled(userDataDir, 'notification-body');
+    expect(entry?.detail).toEqual({
+      what: 'POST request',
+      path: '/api/organizations/:id/device_check_token',
+      status: 0,
+      shape: 'token=str(12);platform=str(3);on=true;tags=list(2);tags.item=str(1)',
+    });
+    const raw = fs.readFileSync(path.join(userDataDir, 'diagnostics.json'), 'utf8');
+    for (const secret of ['secret-token', org]) expect(raw).not.toContain(secret);
+  });
+
+  test('with the test on, a page finds the permission to ask for, then granted', async ({
+    launch,
+    service,
+    userDataDir,
+  }) => {
+    const { app } = await launch();
+    const origin = new URL(service.url).origin;
+    const [first] = await waitForServices(app, origin, 1);
+    const before = await evalIn<string>(app, first as number, 'Notification.permission');
+    await app.evaluate(({ Menu }) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById('push-first-run');
+      item?.click();
+    });
+    await evalIn(app, first as number, `setTimeout(() => location.reload(), 0), true`);
+
+    await expect
+      .poll(() => journaled(userDataDir, 'first-run-emulation'), SAVED)
+      .not.toHaveLength(0);
+    const [view] = await waitForServices(app, origin, 1);
+    expect(
+      await evalIn<string>(
+        app,
+        view as number,
+        `navigator.permissions.query({ name: 'notifications' }).then((status) => status.state)`
+      )
+    ).toBe('prompt');
+    expect(await evalIn<string>(app, view as number, 'Notification.permission')).toBe('default');
+    expect(await evalIn<string>(app, view as number, 'Notification.requestPermission()')).toBe(
+      'granted'
+    );
+    expect(await evalIn<string>(app, view as number, 'Notification.permission')).toBe('granted');
+    expect(
+      await evalIn<string>(
+        app,
+        view as number,
+        `navigator.permissions.query({ name: 'notifications' }).then((status) => status.state)`
+      )
+    ).toBe('granted');
+    expect(['granted', 'denied', 'default']).toContain(before);
+    // Not on until it is asked for: the entry of the menu is the only way to turn it on.
+    expect(journaled(userDataDir, 'push-first-run')[0]?.detail).toEqual({ on: true });
   });
 
   test('what the page asks of its service worker, and what it answers, is journaled', async ({

@@ -337,6 +337,9 @@ function requestLogOf(id: string): RequestLog {
 // Dev builds only: the session being recorded, if any (see session-recorder.ts). The probe reads
 // the shape of the answers through the page's debugger; it is null when that was not possible.
 const sessionRecorder = createSessionRecorder();
+// Notifications → Ask the site to subscribe (a test, see preload/service.ts): the pages are shown as
+// if the permission to notify had never been asked. Off at each launch; pages follow it when loaded.
+let pushFirstRun = false;
 let recording: { id: string; probe: ResponseProbe | null; answers: string } | null = null;
 
 // The "claude-" prefix is historical (the tool only handled Claude): it names the session
@@ -2838,6 +2841,10 @@ ipcMain.on('account:notification-click', (event) => {
 
 // A service page that loads asks whether to hold back its notifications (the arguments it was
 // created with would be out of date after a change).
+ipcMain.on('account:probe-first-run', (event) => {
+  event.returnValue = pushFirstRun;
+});
+
 ipcMain.on('account:is-quiet', (event) => {
   const acc = accountOfPage(event);
   event.returnValue = acc ? !allows(acc, 'site') : false;
@@ -3250,6 +3257,16 @@ function buildMenu(): void {
               id: 'test-notifications',
               label: t('menu.testNotifications'),
               click: () => void testNotifications(),
+            },
+            {
+              id: 'push-first-run',
+              label: t('menu.pushFirstRun'),
+              type: 'checkbox',
+              checked: pushFirstRun,
+              click: (item) => {
+                pushFirstRun = item.checked;
+                journal.record('push-first-run', undefined, { on: pushFirstRun });
+              },
             },
             // Dev/maintenance tools for the global-search fixtures and the estimated reset time, not
             // meant for end users: left out of packaged builds (see search-capture.ts, send-capture.ts).

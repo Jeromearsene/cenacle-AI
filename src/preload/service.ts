@@ -79,7 +79,7 @@ const script = (identity: Identity, clickEvent: string, shownEvent: string) => `
 // only whether each call worked, and a few plain facts (see src/main/push-probe.ts, which also
 // bounds whatever a page says). Runs in the page's main world, before its own scripts, and what
 // the page gets back is the same value or the same error.
-const probeScript = (probeEvent: string) => `(() => {
+const probeScript = (probeEvent: string, firstRun: boolean) => `(() => {
   const KEY = Symbol.for('cenacle.pushProbe');
   const w = window;
   if (Object.hasOwn(w, KEY)) return;
@@ -166,6 +166,100 @@ const probeScript = (probeEvent: string) => `(() => {
   };
   const outcome = (ok, seen, value, extra) =>
     ok ? { ok: true, ...seen, ...extra } : { ok: false, ...seen, error: why(value) };
+
+  // A test (Notifications → Ask the site to subscribe): the page sees what a browser shows before
+  // the permission was ever asked, "default" until the page asks and "granted" after, so that it
+  // goes through its own first steps to subscribe. Off, nothing here runs.
+  if (${firstRun}) {
+    let permission = 'default';
+    const shown = () => (permission === 'default' ? 'prompt' : permission);
+    try {
+      Object.defineProperty(w.Notification, 'permission', { get: () => permission, configurable: true });
+      w.Notification.requestPermission = function (callback) {
+        permission = 'granted';
+        if (typeof callback === 'function') {
+          try { callback(permission); } catch {}
+        }
+        return Promise.resolve(permission);
+      };
+      const query = w.Permissions && w.Permissions.prototype.query;
+      if (typeof query === 'function') {
+        w.Permissions.prototype.query = function (descriptor) {
+          const name = descriptor && descriptor.name;
+          if (name !== 'notifications' && name !== 'push') return query.call(this, descriptor);
+          const status = new EventTarget();
+          Object.defineProperties(status, {
+            state: { get: shown },
+            name: { value: name },
+            onchange: { value: null, writable: true },
+          });
+          return Promise.resolve(status);
+        };
+      }
+      if (w.PushManager && typeof w.PushManager.prototype.permissionState === 'function') {
+        w.PushManager.prototype.permissionState = () => Promise.resolve(shown());
+      }
+      // Later: the app has not yet started to listen when this script runs.
+      setTimeout(() => report('first-run-emulation', {}), 0);
+    } catch {}
+  }
+
+  // What a page sends and is answered about notifications and their settings, as the names of the
+  // fields and the kind of each value (a string by its length, a switch by its value), never a value
+  // that is text: how the page registers a device is what is looked for.
+  const shapeOf = (value, path, out, depth) => {
+    if (out.length >= 14 || depth > 4) return;
+    const name = path || 'body';
+    if (value === null) out.push(name + '=null');
+    else if (typeof value === 'string') out.push(name + '=str(' + Math.min(value.length, 999) + ')');
+    else if (typeof value === 'number') out.push(name + '=num');
+    else if (typeof value === 'boolean') out.push(name + '=' + value);
+    else if (Array.isArray(value)) {
+      out.push(name + '=list(' + Math.min(value.length, 99) + ')');
+      if (value.length > 0) shapeOf(value[0], name + '.item', out, depth + 1);
+    } else if (typeof value === 'object') {
+      for (const key of Object.keys(value).slice(0, 14)) {
+        const safe = /^[A-Za-z_][A-Za-z0-9_]{0,29}$/.test(key) ? key : '?';
+        shapeOf(value[key], path ? path + '.' + safe : safe, out, depth + 1);
+      }
+    }
+  };
+  const SHAPED = /device_check_token|notification|push|subscri|device/i;
+  const shaped = (what, where, status, text) => {
+    try {
+      const out = [];
+      shapeOf(JSON.parse(text), '', out, 0);
+      report('notification-body', {
+        what,
+        path: where,
+        status,
+        shape: out.join(';').slice(0, 300),
+      });
+    } catch {}
+  };
+  const realFetch = w.fetch;
+  if (typeof realFetch === 'function') {
+    w.fetch = function (input, init) {
+      let target = '';
+      let method = 'GET';
+      try {
+        const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.href);
+        if (url.origin === location.origin && SHAPED.test(url.pathname)) {
+          target = url.pathname.split('/').map((part) => (/[0-9]/.test(part) ? ':id' : part)).join('/');
+          method = String((init && init.method) || (typeof input === 'object' && input.method) || 'GET').toUpperCase();
+          if (init && typeof init.body === 'string') shaped(method + ' request', target, 0, init.body);
+        }
+      } catch {}
+      const result = realFetch.apply(this, arguments);
+      if (!target) return result;
+      return result.then((response) => {
+        try {
+          response.clone().text().then((text) => shaped(method + ' response', target, response.status, text), () => {});
+        } catch {}
+        return response;
+      });
+    };
+  }
 
   watch(
     w.PushManager && w.PushManager.prototype,
@@ -315,7 +409,9 @@ const install = (identity: Identity) => {
 };
 
 // Installed first, so that the page's own notification wrapper (below) sits on top of it.
-void webFrame.executeJavaScript(probeScript(PROBE_EVENT));
+void webFrame.executeJavaScript(
+  probeScript(PROBE_EVENT, ipcRenderer.sendSync('account:probe-first-run') === true)
+);
 // What the probe saw goes to the app, which checks it and writes it in the diagnostics journal.
 window.addEventListener(PROBE_EVENT, (event) => {
   const detail = (event as CustomEvent).detail;

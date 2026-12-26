@@ -99,6 +99,11 @@ const EVENTS: Record<string, Record<string, Check>> = {
   },
   // Whether the page believes it is on screen (a hidden page may hold its notifications back).
   'page-visibility': { state: oneOf('visible', 'hidden'), focus: flag },
+  // The test that makes the page believe it has never asked for the permission is on.
+  'first-run-emulation': {},
+  // The names of the fields of what a page sends and is answered about notifications, with the kind
+  // of each value (see preload/service.ts): "token=str(163);platform=str(3)".
+  'notification-body': { what: text(30), path: text(120), status: count, shape: text(300) },
   // What the page asks of its service worker, and what the worker answers: the kind of message
   // (its `type`), never what it holds. A service that sends push messages has its worker subscribe,
   // which a page cannot see.

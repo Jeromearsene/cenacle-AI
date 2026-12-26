@@ -622,6 +622,62 @@ test.describe('notifications and push in the diagnostics journal', () => {
     expect(journaled(userDataDir, 'push-first-run')[0]?.detail).toEqual({ on: true });
   });
 
+  test('with the second test on, a page that subscribes is given a subscription of the right shape', async ({
+    launch,
+    service,
+    userDataDir,
+  }) => {
+    const { app } = await launch();
+    const origin = new URL(service.url).origin;
+    const [first] = await waitForServices(app, origin, 1);
+    await app.evaluate(({ Menu }) => {
+      Menu.getApplicationMenu()?.getMenuItemById('push-fake-subscription')?.click();
+    });
+    await evalIn(app, first as number, `setTimeout(() => location.reload(), 0), true`);
+    await expect
+      .poll(() => journaled(userDataDir, 'first-run-emulation'), SAVED)
+      .not.toHaveLength(0);
+    expect(journaled(userDataDir, 'first-run-emulation')[0]?.detail).toEqual({ fake: true });
+
+    const [view] = await waitForServices(app, origin, 1);
+    const seen = JSON.parse(
+      await evalIn<string>(
+        app,
+        view as number,
+        `navigator.serviceWorker.register('/probe-sw.js')
+          .then(() => navigator.serviceWorker.ready)
+          .then(async (registration) => {
+            const key = 'BDOU99-hZZZZ';
+            const made = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+            const again = await registration.pushManager.getSubscription();
+            const json = made.toJSON();
+            return JSON.stringify({
+              same: again === made,
+              host: new URL(made.endpoint).hostname,
+              p256dh: made.getKey('p256dh').byteLength,
+              auth: made.getKey('auth').byteLength,
+              keys: Object.keys(json.keys),
+              expiration: made.expirationTime,
+              unsubscribed: await made.unsubscribe(),
+              after: await registration.pushManager.getSubscription(),
+            });
+          })`
+      )
+    );
+    expect(seen).toEqual({
+      same: true,
+      host: 'push.cenacle.invalid',
+      p256dh: 65,
+      auth: 16,
+      keys: ['p256dh', 'auth'],
+      expiration: null,
+      unsubscribed: true,
+      after: null,
+    });
+    await expect.poll(() => journaled(userDataDir, 'push-subscribe'), SAVED).not.toHaveLength(0);
+    expect(journaled(userDataDir, 'push-subscribe')[0]?.detail).toMatchObject({ ok: true });
+  });
+
   test('what the page asks of its service worker, and what it answers, is journaled', async ({
     launch,
     service,

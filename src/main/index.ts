@@ -340,6 +340,8 @@ const sessionRecorder = createSessionRecorder();
 // Notifications → Ask the site to subscribe (a test, see preload/service.ts): the pages are shown as
 // if the permission to notify had never been asked. Off at each launch; pages follow it when loaded.
 let pushFirstRun = false;
+// And the one that also gives them a push subscription of their own making (see preload/service.ts).
+let pushFakeSubscription = false;
 let recording: { id: string; probe: ResponseProbe | null; answers: string } | null = null;
 
 // The "claude-" prefix is historical (the tool only handled Claude): it names the session
@@ -2842,7 +2844,7 @@ ipcMain.on('account:notification-click', (event) => {
 // A service page that loads asks whether to hold back its notifications (the arguments it was
 // created with would be out of date after a change).
 ipcMain.on('account:probe-first-run', (event) => {
-  event.returnValue = pushFirstRun;
+  event.returnValue = { firstRun: pushFirstRun, fake: pushFakeSubscription };
 });
 
 ipcMain.on('account:is-quiet', (event) => {
@@ -3266,6 +3268,16 @@ function buildMenu(): void {
               click: (item) => {
                 pushFirstRun = item.checked;
                 journal.record('push-first-run', undefined, { on: pushFirstRun });
+              },
+            },
+            {
+              id: 'push-fake-subscription',
+              label: t('menu.pushFakeSubscription'),
+              type: 'checkbox',
+              checked: pushFakeSubscription,
+              click: (item) => {
+                pushFakeSubscription = item.checked;
+                journal.record('push-fake-subscription', undefined, { on: pushFakeSubscription });
               },
             },
             // Dev/maintenance tools for the global-search fixtures and the estimated reset time, not

@@ -500,6 +500,7 @@ const en = {
   // notification test (see src/main/notification-test.ts)
   'menu.testNotifications': 'Test notifications…',
   'menu.pushFirstRun': 'Test: ask the site to subscribe to push (reload the account)',
+  'menu.pushFakeSubscription': 'Test: give the site a test push subscription (reload the account)',
   'notifTest.title': 'Notification test',
   'notifTest.nativeLabel': 'System notification (app):',
   'notifTest.webLabel': 'Web notification (active account):',
@@ -1082,6 +1083,8 @@ const fr: Record<MessageKey, string> = {
 
   'menu.testNotifications': 'Tester les notifications…',
   'menu.pushFirstRun': 'Test : demander au site de s’abonner au push (recharge le compte)',
+  'menu.pushFakeSubscription':
+    'Test : donner au site un abonnement push de test (recharge le compte)',
   'notifTest.title': 'Test des notifications',
   'notifTest.nativeLabel': 'Notification système (app) :',
   'notifTest.webLabel': 'Notification web (compte actif) :',

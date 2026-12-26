@@ -79,7 +79,7 @@ const script = (identity: Identity, clickEvent: string, shownEvent: string) => `
 // only whether each call worked, and a few plain facts (see src/main/push-probe.ts, which also
 // bounds whatever a page says). Runs in the page's main world, before its own scripts, and what
 // the page gets back is the same value or the same error.
-const probeScript = (probeEvent: string, firstRun: boolean) => `(() => {
+const probeScript = (probeEvent: string, firstRun: boolean, fake: boolean) => `(() => {
   const KEY = Symbol.for('cenacle.pushProbe');
   const w = window;
   if (Object.hasOwn(w, KEY)) return;
@@ -200,7 +200,63 @@ const probeScript = (probeEvent: string, firstRun: boolean) => `(() => {
         w.PushManager.prototype.permissionState = () => Promise.resolve(shown());
       }
       // Later: the app has not yet started to listen when this script runs.
-      setTimeout(() => report('first-run-emulation', {}), 0);
+      setTimeout(() => report('first-run-emulation', { fake: ${fake} }), 0);
+    } catch {}
+  }
+
+  // A second test (Notifications → Give the site a test push subscription): where the page asks
+  // the browser to subscribe to push, it is given a subscription of the right shape, with its own
+  // keys and an address that leads nowhere, to see what the page does with one: the requests it then
+  // makes (the shape of what they hold is journaled) and whether it ends up setting the device up.
+  if (${fake}) {
+    try {
+      const encode = (bytes) =>
+        btoa(String.fromCharCode(...bytes)).split('+').join('-').split('/').join('_').split('=').join('');
+      const decode = (text) => {
+        const plain = text.split('-').join('+').split('_').join('/');
+        const raw = atob(plain + '='.repeat((4 - (plain.length % 4)) % 4));
+        return Uint8Array.from(raw, (c) => c.charCodeAt(0)).buffer;
+      };
+      const toBuffer = (key) =>
+        typeof key === 'string'
+          ? decode(key)
+          : ArrayBuffer.isView(key)
+            ? key.buffer.slice(key.byteOffset, key.byteOffset + key.byteLength)
+            : key;
+      const pushes = w.PushManager.prototype;
+      const getReal = pushes.getSubscription;
+      let current = null;
+      pushes.subscribe = async function (options) {
+        if (current) return current;
+        const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+        const p256dh = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+        const auth = crypto.getRandomValues(new Uint8Array(16));
+        const endpoint = 'https://push.cenacle.invalid/wpush/v2/' + encode(crypto.getRandomValues(new Uint8Array(24)));
+        const keyBuffer = options && options.applicationServerKey ? toBuffer(options.applicationServerKey) : null;
+        const made = Object.create(w.PushSubscription.prototype);
+        Object.defineProperties(made, {
+          endpoint: { value: endpoint, enumerable: true },
+          expirationTime: { value: null, enumerable: true },
+          options: { value: { userVisibleOnly: true, applicationServerKey: keyBuffer } },
+          getKey: {
+            value: (name) => (name === 'p256dh' ? p256dh.buffer.slice(0) : name === 'auth' ? auth.buffer.slice(0) : null),
+          },
+          toJSON: {
+            value: () => ({ endpoint, expirationTime: null, keys: { p256dh: encode(p256dh), auth: encode(auth) } }),
+          },
+          unsubscribe: {
+            value: () => {
+              current = null;
+              return Promise.resolve(true);
+            },
+          },
+        });
+        current = made;
+        return made;
+      };
+      pushes.getSubscription = function () {
+        return current ? Promise.resolve(current) : getReal.call(this);
+      };
     } catch {}
   }
 
@@ -225,6 +281,8 @@ const probeScript = (probeEvent: string, firstRun: boolean) => `(() => {
     }
   };
   const SHAPED = /device_check_token|notification|push|subscri|device/i;
+  // The servers a page registers a push address with: what it sends them is looked at like the rest.
+  const PUSH_HOSTS = /^(fcmregistrations|firebaseinstallations|fcm)\\.googleapis\\.com$/;
   const shaped = (what, where, status, text) => {
     try {
       const out = [];
@@ -244,8 +302,10 @@ const probeScript = (probeEvent: string, firstRun: boolean) => `(() => {
       let method = 'GET';
       try {
         const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.href);
-        if (url.origin === location.origin && SHAPED.test(url.pathname)) {
-          target = url.pathname.split('/').map((part) => (/[0-9]/.test(part) ? ':id' : part)).join('/');
+        const ours = url.origin === location.origin && SHAPED.test(url.pathname);
+        const theirs = url.protocol === 'https:' && PUSH_HOSTS.test(url.hostname);
+        if (ours || theirs) {
+          target = (theirs ? url.hostname : '') + url.pathname.split('/').map((part) => (/[0-9]/.test(part) || part.length > 24 ? ':id' : part)).join('/');
           method = String((init && init.method) || (typeof input === 'object' && input.method) || 'GET').toUpperCase();
           if (init && typeof init.body === 'string') shaped(method + ' request', target, 0, init.body);
         }
@@ -408,9 +468,16 @@ const install = (identity: Identity) => {
   void webFrame.executeJavaScript(script(identity, CLICK_EVENT, SHOWN_EVENT));
 };
 
+const pushTests = ipcRenderer.sendSync('account:probe-first-run') as
+  | { firstRun?: boolean; fake?: boolean }
+  | undefined;
 // Installed first, so that the page's own notification wrapper (below) sits on top of it.
 void webFrame.executeJavaScript(
-  probeScript(PROBE_EVENT, ipcRenderer.sendSync('account:probe-first-run') === true)
+  probeScript(
+    PROBE_EVENT,
+    pushTests?.firstRun === true || pushTests?.fake === true,
+    pushTests?.fake === true
+  )
 );
 // What the probe saw goes to the app, which checks it and writes it in the diagnostics journal.
 window.addEventListener(PROBE_EVENT, (event) => {

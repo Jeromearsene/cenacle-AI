@@ -19,7 +19,7 @@ cask "cenacle" do
 
   app "Cenacle.app"
 
-  # The app is signed ad hoc (no Apple Developer ID, no notarization). Gatekeeper would block the
+  # The app has no Apple Developer ID signature and is not notarized. Gatekeeper would block the
   # first launch of a quarantined copy, so the quarantine flag is removed after the install.
   postflight_steps do
     run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/Cenacle.app"]

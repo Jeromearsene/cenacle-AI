@@ -154,7 +154,7 @@ export interface ProbeLimiter {
  */
 export function createProbeLimiter({
   now = () => Date.now(),
-  perMinute = 30,
+  perMinute = 100,
 }: {
   now?: () => number;
   perMinute?: number;

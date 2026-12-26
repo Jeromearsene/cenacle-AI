@@ -208,7 +208,7 @@ const probeScript = (probeEvent: string, firstRun: boolean) => `(() => {
   // fields and the kind of each value (a string by its length, a switch by its value), never a value
   // that is text: how the page registers a device is what is looked for.
   const shapeOf = (value, path, out, depth) => {
-    if (out.length >= 14 || depth > 4) return;
+    if (out.length >= 40 || depth > 5) return;
     const name = path || 'body';
     if (value === null) out.push(name + '=null');
     else if (typeof value === 'string') out.push(name + '=str(' + Math.min(value.length, 999) + ')');
@@ -233,7 +233,7 @@ const probeScript = (probeEvent: string, firstRun: boolean) => `(() => {
         what,
         path: where,
         status,
-        shape: out.join(';').slice(0, 300),
+        shape: out.join(';').slice(0, 1000),
       });
     } catch {}
   };
@@ -415,7 +415,7 @@ void webFrame.executeJavaScript(
 // What the probe saw goes to the app, which checks it and writes it in the diagnostics journal.
 window.addEventListener(PROBE_EVENT, (event) => {
   const detail = (event as CustomEvent).detail;
-  if (typeof detail === 'string' && detail.length <= 1000) {
+  if (typeof detail === 'string' && detail.length <= 1500) {
     ipcRenderer.send('account:web-push-probe', detail);
   }
 });

@@ -103,7 +103,7 @@ const EVENTS: Record<string, Record<string, Check>> = {
   'first-run-emulation': {},
   // The names of the fields of what a page sends and is answered about notifications, with the kind
   // of each value (see preload/service.ts): "token=str(163);platform=str(3)".
-  'notification-body': { what: text(30), path: text(120), status: count, shape: text(300) },
+  'notification-body': { what: text(30), path: text(120), status: count, shape: text(1000) },
   // What the page asks of its service worker, and what the worker answers: the kind of message
   // (its `type`), never what it holds. A service that sends push messages has its worker subscribe,
   // which a page cannot see.
@@ -113,7 +113,7 @@ const EVENTS: Record<string, Record<string, Check>> = {
   'sw-console': { level: oneOf('warning', 'error'), text: text(160) },
 };
 
-const MAX_REPORT_LENGTH = 600;
+const MAX_REPORT_LENGTH = 1500;
 
 export interface ProbeReport {
   event: string;

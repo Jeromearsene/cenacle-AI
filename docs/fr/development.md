@@ -47,6 +47,7 @@ yarn typecheck   # TypeScript, processus principal + interface
 yarn check       # lint + typecheck
 yarn test:e2e    # construit l'app puis lance les tests de bout en bout
 yarn test:scripts # tests du dossier scripts/ (cask Homebrew, signature de dev)
+yarn branches:clean   # liste les branches fusionnées, locales et sur GitHub (--delete les supprime ; demande gh)
 yarn sign:electron   # macOS : signe l’Electron.app de `yarn dev` pour que les notifications s’affichent (lancé par `yarn install`)
 yarn screenshots  # compile l'app, puis reprend les captures de la doc et du site
 yarn animations   # compile l'app, puis enregistre les animations du README et du site
@@ -134,6 +135,7 @@ e2e/                               tests Playwright
 Casks/cenacle.rb                   cask Homebrew (ce dépôt est son propre tap)
 scripts/ci/                        relance les jobs de CI sans runner attribué par GitHub, avec ses tests
 scripts/dev/                       signe l'Electron.app de dev après l'installation pour que les notifications s'affichent, avec ses tests
+scripts/git/                       supprime les branches fusionnées, avec ses tests
 scripts/homebrew/                  met à jour le cask après une release, avec ses tests
 scripts/signing/                   signe les releases macOS avec le certificat auto-signé, avec ses tests
 scripts/screenshots/               reprend les captures, enregistre les animations

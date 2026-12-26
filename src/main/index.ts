@@ -131,6 +131,7 @@ import { dotDataUrl, type NotificationIdentity } from './account-notifications';
 import { dockIconFile, windowIconFile } from './app-icon';
 import { type AutoMessageTrace, createAutoMessage } from './auto-message';
 import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
+import { AUTOPUSH_URL } from './autopush';
 import { attachContextMenu } from './context-menu';
 import { bannerStart, createDiagnosticsLog, momentDetail } from './diagnostics-log';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
@@ -208,6 +209,14 @@ import {
   wakeTarget,
 } from './wake';
 import { createFakeRun, createRun, runNow } from './wake-run';
+import {
+  chatPath,
+  createWebPush,
+  isServerKey,
+  readContent,
+  type WebPush,
+  type WebPushStore,
+} from './web-push';
 
 // ------------------------------------------------------------------ constants
 
@@ -342,6 +351,9 @@ const sessionRecorder = createSessionRecorder();
 let pushFirstRun = false;
 // And the one that also gives them a push subscription of their own making (see preload/service.ts).
 let pushFakeSubscription = false;
+// And the one that has the app make the subscription for real, on a push service (see web-push.ts).
+let pushNative = false;
+let webPush: WebPush | undefined;
 let recording: { id: string; probe: ResponseProbe | null; answers: string } | null = null;
 
 // The "claude-" prefix is historical (the tool only handled Claude): it names the session
@@ -642,7 +654,14 @@ function setNotification(id: string | null, key: NotificationKey, shown: boolean
 }
 
 // A system notification about an account: its name and color dot, and a click that goes to it.
-function notifyAccount(acc: Account, kind: NotificationKind, title: string, body: string): void {
+function notifyAccount(
+  acc: Account,
+  kind: NotificationKind,
+  title: string,
+  body: string,
+  /** What the click does besides showing the account. */
+  then?: () => void
+): void {
   if (!Notification.isSupported() || !allows(acc, kind)) return;
   const id = acc.id;
   const n = new Notification({
@@ -657,6 +676,7 @@ function notifyAccount(acc: Account, kind: NotificationKind, title: string, body
       win.focus();
     }
     selectAccount(id);
+    then?.();
   });
   n.show();
 }
@@ -2843,8 +2863,81 @@ ipcMain.on('account:notification-click', (event) => {
 
 // A service page that loads asks whether to hold back its notifications (the arguments it was
 // created with would be out of date after a change).
+// The push messages that arrive for the accounts (see web-push.ts): a notification of the account,
+// as the page's own would be, unless the page is the one being looked at.
+const webPushFile = () => path.join(app.getPath('userData'), 'web-push.json');
+
+function startWebPush(): WebPush {
+  webPush ??= createWebPush({
+    url: (!app.isPackaged && process.env.CENACLE_AUTOPUSH_URL) || AUTOPUSH_URL,
+    load: () => {
+      try {
+        return JSON.parse(fs.readFileSync(webPushFile(), 'utf8')) as WebPushStore;
+      } catch {
+        return undefined;
+      }
+    },
+    save: (store) => {
+      try {
+        fs.writeFileSync(webPushFile(), JSON.stringify(store), { mode: 0o600 });
+      } catch {
+        /* the subscriptions are made again at the next sign of life of the page */
+      }
+    },
+    onMessage: (id, plain) => onPushMessage(id, plain),
+    onProblem: (what) => journal.record('push-problem', undefined, { what }),
+  });
+  webPush.start();
+  return webPush;
+}
+
+function onPushMessage(id: string, plain: Buffer | null): void {
+  const acc = findAccount(id);
+  const view = views.get(id);
+  if (!acc || !view) return;
+  const origin = new URL(view.webContents.getURL()).origin;
+  const content = plain ? readContent(plain, origin) : undefined;
+  journal.record('push-received', who(id), {
+    bytes: plain?.length ?? 0,
+    readable: content !== undefined,
+    title: Boolean(content?.title),
+    body: Boolean(content?.body),
+    chat: Boolean(content?.chat),
+    ...(content?.shape ? { shape: content.shape } : {}),
+  });
+  if (!content || !win || win.isDestroyed()) return;
+  const seen = win.isFocused() && view.getVisible();
+  if (seen) return;
+  unread.notify(id, false);
+  notifyAccount(acc, 'site', content.title ?? t('push.fallbackTitle'), content.body ?? '', () => {
+    const path = chatPath(content.chat, origin);
+    if (path && !view.webContents.isDestroyed())
+      void view.webContents.loadURL(new URL(path, origin).href);
+  });
+  if (!win.isFocused() && allows(acc, 'site')) {
+    if (isMac) app.dock?.bounce('informational');
+    else win.flashFrame(true);
+  }
+}
+
+// The page of an account asks for a push subscription (see probeScript in preload/service.ts).
+ipcMain.handle('account:push-subscribe', async (event, key: unknown) => {
+  const sender = senderAccount(event as unknown as IpcMainEvent);
+  if (!sender || !pushNative || !isServerKey(key)) return null;
+  try {
+    const made = await startWebPush().subscribe(sender.id, key);
+    journal.record('push-subscribed', who(sender.id), { host: new URL(made.endpoint).hostname });
+    return made;
+  } catch (error) {
+    journal.record('push-problem', who(sender.id), {
+      what: error instanceof Error ? error.message.slice(0, 60) : 'subscribe failed',
+    });
+    return null;
+  }
+});
+
 ipcMain.on('account:probe-first-run', (event) => {
-  event.returnValue = { firstRun: pushFirstRun, fake: pushFakeSubscription };
+  event.returnValue = { firstRun: pushFirstRun, fake: pushFakeSubscription, native: pushNative };
 });
 
 ipcMain.on('account:is-quiet', (event) => {
@@ -3271,6 +3364,18 @@ function buildMenu(): void {
               },
             },
             {
+              id: 'push-native',
+              label: t('menu.pushNative'),
+              type: 'checkbox',
+              checked: pushNative,
+              click: (item) => {
+                pushNative = item.checked;
+                if (pushNative) startWebPush();
+                else webPush?.stop();
+                journal.record('push-native', undefined, { on: pushNative });
+              },
+            },
+            {
               id: 'push-fake-subscription',
               label: t('menu.pushFakeSubscription'),
               type: 'checkbox',
@@ -3460,6 +3565,7 @@ if (!app.requestSingleInstanceLock()) {
     powerMonitor.on('resume', () => {
       journal.record('power-resume');
       quota.resume();
+      webPush?.reconnect();
     });
     // A Mac woken for a window may not say it woke (the screen can stay off): while one is
     // planned, the timers are checked against the clock now and then too.
@@ -3492,6 +3598,7 @@ if (!app.requestSingleInstanceLock()) {
     const planned = wakePlanner.current();
     if (planned !== null) runWakeNow(cancelCommand(planned));
     closeHiddenPages();
+    webPush?.stop();
   });
   app.on('window-all-closed', () => app.quit());
 }

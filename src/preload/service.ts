@@ -79,7 +79,12 @@ const script = (identity: Identity, clickEvent: string, shownEvent: string) => `
 // only whether each call worked, and a few plain facts (see src/main/push-probe.ts, which also
 // bounds whatever a page says). Runs in the page's main world, before its own scripts, and what
 // the page gets back is the same value or the same error.
-const probeScript = (probeEvent: string, firstRun: boolean, fake: boolean) => `(() => {
+const probeScript = (
+  probeEvent: string,
+  firstRun: boolean,
+  fake: boolean,
+  native: boolean
+) => `(() => {
   const KEY = Symbol.for('cenacle.pushProbe');
   const w = window;
   if (Object.hasOwn(w, KEY)) return;
@@ -208,7 +213,7 @@ const probeScript = (probeEvent: string, firstRun: boolean, fake: boolean) => `(
   // the browser to subscribe to push, it is given a subscription of the right shape, with its own
   // keys and an address that leads nowhere, to see what the page does with one: the requests it then
   // makes (the shape of what they hold is journaled) and whether it ends up setting the device up.
-  if (${fake}) {
+  if (${fake} || ${native}) {
     try {
       const encode = (bytes) =>
         btoa(String.fromCharCode(...bytes)).split('+').join('-').split('/').join('_').split('=').join('');
@@ -226,13 +231,45 @@ const probeScript = (probeEvent: string, firstRun: boolean, fake: boolean) => `(
       const pushes = w.PushManager.prototype;
       const getReal = pushes.getSubscription;
       let current = null;
+      // The app makes a subscription (an address on a push service, keys that stay in the app) when
+      // the page asks for one: the question goes to the preload, which asks the app.
+      const ask = (key) =>
+        new Promise((resolve) => {
+          const id = String(Math.random()).slice(2);
+          const done = (value) => {
+            w.removeEventListener(${JSON.stringify(`${probeEvent}:subscribed`)}, on);
+            clearTimeout(timer);
+            resolve(value);
+          };
+          const on = (event) => {
+            try {
+              const answer = JSON.parse(event.detail);
+              if (answer.id === id) done(answer.result);
+            } catch {}
+          };
+          const timer = setTimeout(() => done(null), 25000);
+          w.addEventListener(${JSON.stringify(`${probeEvent}:subscribed`)}, on);
+          w.dispatchEvent(new CustomEvent(${JSON.stringify(`${probeEvent}:subscribe`)}, { detail: JSON.stringify({ id, key }) }));
+        });
       pushes.subscribe = async function (options) {
         if (current) return current;
-        const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
-        const p256dh = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
-        const auth = crypto.getRandomValues(new Uint8Array(16));
-        const endpoint = 'https://push.cenacle.invalid/wpush/v2/' + encode(crypto.getRandomValues(new Uint8Array(24)));
         const keyBuffer = options && options.applicationServerKey ? toBuffer(options.applicationServerKey) : null;
+        let p256dh;
+        let auth;
+        let endpoint;
+        if (${native}) {
+          const given = keyBuffer ? encode(new Uint8Array(keyBuffer)) : '';
+          const answer = await ask(given);
+          if (!answer) throw new DOMException('Registration failed - push service not available', 'AbortError');
+          endpoint = answer.endpoint;
+          p256dh = new Uint8Array(decode(answer.p256dh));
+          auth = new Uint8Array(decode(answer.auth));
+        } else {
+          const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+          p256dh = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+          auth = crypto.getRandomValues(new Uint8Array(16));
+          endpoint = 'https://push.cenacle.invalid/wpush/v2/' + encode(crypto.getRandomValues(new Uint8Array(24)));
+        }
         const made = Object.create(w.PushSubscription.prototype);
         Object.defineProperties(made, {
           endpoint: { value: endpoint, enumerable: true },
@@ -469,16 +506,38 @@ const install = (identity: Identity) => {
 };
 
 const pushTests = ipcRenderer.sendSync('account:probe-first-run') as
-  | { firstRun?: boolean; fake?: boolean }
+  | { firstRun?: boolean; fake?: boolean; native?: boolean }
   | undefined;
 // Installed first, so that the page's own notification wrapper (below) sits on top of it.
 void webFrame.executeJavaScript(
   probeScript(
     PROBE_EVENT,
-    pushTests?.firstRun === true || pushTests?.fake === true,
-    pushTests?.fake === true
+    pushTests?.firstRun === true || pushTests?.fake === true || pushTests?.native === true,
+    pushTests?.fake === true,
+    pushTests?.native === true
   )
 );
+// A page that is given subscriptions by the app (see probeScript) asks for one through here.
+window.addEventListener(`${PROBE_EVENT}:subscribe`, (event) => {
+  const detail = (event as CustomEvent).detail;
+  if (typeof detail !== 'string' || detail.length > 400) return;
+  let asked: { id?: unknown; key?: unknown };
+  try {
+    asked = JSON.parse(detail);
+  } catch {
+    return;
+  }
+  if (typeof asked.id !== 'string' || typeof asked.key !== 'string') return;
+  const id = asked.id.slice(0, 40);
+  const reply = (result: unknown) =>
+    window.dispatchEvent(
+      new CustomEvent(`${PROBE_EVENT}:subscribed`, { detail: JSON.stringify({ id, result }) })
+    );
+  ipcRenderer.invoke('account:push-subscribe', asked.key).then(
+    (result) => reply(result ?? null),
+    () => reply(null)
+  );
+});
 // What the probe saw goes to the app, which checks it and writes it in the diagnostics journal.
 window.addEventListener(PROBE_EVENT, (event) => {
   const detail = (event as CustomEvent).detail;

@@ -120,7 +120,7 @@ test.describe('what a page reports about notifications', () => {
       '"push-subscribe"',
       JSON.stringify({ detail: {} }),
       JSON.stringify({ event: 7 }),
-      report('push-subscribe', {}).padEnd(601, ' '),
+      report('push-subscribe', {}).padEnd(1501, ' '),
     ]) {
       expect(readProbeReport(raw)).toBeUndefined();
     }

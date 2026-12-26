@@ -231,9 +231,12 @@ const en = {
   'settings.editShortcut': 'Change the shortcut',
   'settings.editShortcutOf': 'Change the shortcut: {name}',
   'settings.accountsHint': 'Name, color and what belongs to each account. Changes apply at once.',
-  'settings.relaunchOnly': 'Only {services} accounts can greet by themselves.',
+  'settings.relaunchOnly': 'Only {services} accounts can resume or greet by themselves.',
+  'settings.resumeLabel': 'Resume after an interruption',
+  'settings.resumeDefaultOption': 'Default ({mode})',
   'settings.relaunchNoAccount': 'Add a {services} account to use it.',
   'settings.relaunchHow': 'See how it works',
+  'settings.howItWorks': 'How it works, and good to know',
   'settings.relaunchOff': 'Off: the next window starts with your next message.',
   'settings.relaunchAt': 'Next greeting around {time}, when the current window ends.',
   'settings.relaunchWaiting':
@@ -289,10 +292,9 @@ const en = {
   'settings.sendScheduled':
     'A message you write ahead of time with the ◷ button at the top of a Claude account. It goes out once, in the conversation the account was showing when you scheduled it (a new one if it showed none). It is managed from that header, not from here.',
   'settings.sendResume':
-    'When the limit cuts an answer short, the conversation is resumed with a short message once the quota is back. Set below: Cénacle can ask you first, or do it by itself.',
+    'When the limit cuts an answer short, the conversation is resumed with a short message once the quota is back. Set in the Resume tab: Cénacle can ask you first, or do it by itself.',
   'settings.sendGreeting':
-    'The setting of the account below: a short “Hello” opens the next window, so that the 5 hours start again without you.',
-  'settings.resumeTitle': 'Resume after an interruption',
+    'The setting of each account, in the Greeting tab: a short “Hello” opens the next window, so that the 5 hours start again without you.',
   'settings.resumeIntro':
     'When the usage limit cuts an answer short, Cénacle can write in the same conversation as soon as the quota is back, so that Claude carries on.',
   'settings.resumeDefault': 'By default',
@@ -352,7 +354,7 @@ const en = {
   'notif.groupQuota': 'Usage limit',
   'notif.groupSends': 'Automatic messages',
   'notif.groupServices': 'Services',
-  'settings.notifScope': 'Account being set',
+  'settings.accountPicker': 'Account being set',
   'settings.notifAllAccounts': 'All accounts',
   'settings.notifCustom': 'Has choices of its own',
   'settings.notifOfApp': 'Cénacle’s notifications',
@@ -812,9 +814,12 @@ const fr: Record<MessageKey, string> = {
   'settings.editShortcutOf': 'Modifier le raccourci : {name}',
   'settings.accountsHint':
     'Nom, couleur et réglages propres à chaque compte. Les changements sont immédiats.',
-  'settings.relaunchOnly': 'Seuls les comptes {services} peuvent saluer seuls.',
+  'settings.relaunchOnly': 'Seuls les comptes {services} peuvent reprendre ou saluer seuls.',
+  'settings.resumeLabel': 'Reprise après interruption',
+  'settings.resumeDefaultOption': 'Défaut ({mode})',
   'settings.relaunchNoAccount': 'Ajoute un compte {services} pour l’utiliser.',
   'settings.relaunchHow': 'Voir comment ça marche',
+  'settings.howItWorks': 'Comment ça marche, et bon à savoir',
   'settings.relaunchOff': 'Désactivée : la prochaine fenêtre commencera à ton prochain message.',
   'settings.relaunchAt': 'Prochaine salutation vers {time}, à la fin de la fenêtre en cours.',
   'settings.relaunchWaiting':
@@ -871,10 +876,9 @@ const fr: Record<MessageKey, string> = {
   'settings.sendScheduled':
     'Un message que tu écris à l’avance avec le bouton ◷ en haut d’un compte Claude. Il part une seule fois, dans la discussion que le compte affichait quand tu l’as programmé (une nouvelle s’il n’en affichait aucune). Il se gère depuis cet en-tête, pas d’ici.',
   'settings.sendResume':
-    'Quand la limite coupe une réponse, la discussion reprend avec un court message dès que le quota revient. Réglage ci-dessous : Cénacle peut te demander d’abord, ou le faire tout seul.',
+    'Quand la limite coupe une réponse, la discussion reprend avec un court message dès que le quota revient. Réglage dans l’onglet Reprise : Cénacle peut te demander d’abord, ou le faire tout seul.',
   'settings.sendGreeting':
-    'Le réglage du compte ci-dessous : un court «\u00a0Bonjour\u00a0» ouvre la fenêtre suivante, pour que les 5 heures repartent sans toi.',
-  'settings.resumeTitle': 'Reprise après une interruption',
+    'Le réglage de chaque compte, dans l’onglet Salutation : un court «\u00a0Bonjour\u00a0» ouvre la fenêtre suivante, pour que les 5 heures repartent sans toi.',
   'settings.resumeIntro':
     'Quand la limite d’utilisation coupe une réponse, Cénacle peut écrire dans la même discussion dès que le quota revient, pour que Claude continue.',
   'settings.resumeDefault': 'Par défaut',
@@ -934,7 +938,7 @@ const fr: Record<MessageKey, string> = {
   'notif.groupQuota': 'Quota',
   'notif.groupSends': 'Envois automatiques',
   'notif.groupServices': 'Sites',
-  'settings.notifScope': 'Compte réglé',
+  'settings.accountPicker': 'Compte réglé',
   'settings.notifAllAccounts': 'Tous les comptes',
   'settings.notifCustom': 'Réglages propres à ce compte',
   'settings.notifOfApp': 'Notifications de Cénacle',

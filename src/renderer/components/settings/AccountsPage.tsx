@@ -1,77 +1,134 @@
-import { useRef } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
+import type { ResumeMode } from '../../../shared/resume';
 import type { Account, PublicState } from '../../../shared/types';
 import { useT } from '../../i18n';
 import { api } from '../../use-multi';
 import { AccountBadge } from '../AccountBadge';
 import { ColorSwatches } from '../ColorSwatches';
+import { AccountPicker } from './AccountPicker';
 import { accountKinds, KIND_TITLES } from './NotificationsPage';
 import { LINK_CLASS, type Navigate } from './parts';
 import { RelaunchSwitch, relaunchable } from './RelaunchSwitch';
+import { RESUME_MODES } from './ResumeSection';
 
-/** One card per account: its name, its color, and what belongs to it alone. */
+/** The accounts one at a time: picked at the top, then its name, its color and what is its own. */
 export function AccountsPage({ state, navigate }: { state: PublicState; navigate: Navigate }) {
   const t = useT();
+  const [picked, setPicked] = useState<string>();
+  // Nothing picked yet, or an account removed meanwhile: the first one.
+  const account = state.accounts.find((a) => a.id === picked) ?? state.accounts[0];
+  return (
+    <>
+      <h3 class="sr-only">{t('settings.accounts')}</h3>
+      {account ? (
+        <>
+          <AccountPicker state={state} picked={account.id} onPick={setPicked} />
+          {/* a new element for each account: no field keeps what was typed for another one */}
+          <AccountSettings key={account.id} state={state} account={account} navigate={navigate} />
+        </>
+      ) : (
+        <p class="m-0 text-muted">{t('settings.accountsHint')}</p>
+      )}
+    </>
+  );
+}
+
+/** Everything that belongs to one account. */
+function AccountSettings({
+  state,
+  account,
+  navigate,
+}: {
+  state: PublicState;
+  account: Account;
+  navigate: Navigate;
+}) {
+  const t = useT();
+  const provider = state.providers.find((p) => p.id === account.provider);
   const { accounts: capable, services } = relaunchable(state);
   return (
-    <section>
-      <h3 class="m-0 text-[14px] font-semibold text-ink">{t('settings.accounts')}</h3>
-      <p class="mt-0.5 mb-2.5 text-muted">{t('settings.accountsHint')}</p>
-      <ul class="accounts-settings m-0 flex list-none flex-col gap-3 p-0">
-        {state.accounts.map((acc) => {
-          const provider = state.providers.find((p) => p.id === acc.provider);
-          return (
-            <li key={acc.id} class="rounded-[10px] border border-line px-3.5 py-3">
-              <div class="flex items-center gap-2.5">
-                <AccountBadge
-                  label={provider?.label ?? acc.provider}
-                  icon={provider?.icon}
-                  color={acc.color}
+    <div class="account-settings flex flex-col gap-4">
+      <div class="rounded-[10px] border border-line px-3.5 py-3">
+        <div class="flex items-center gap-2.5">
+          <AccountBadge
+            label={provider?.label ?? account.provider}
+            icon={provider?.icon}
+            color={account.color}
+          />
+          <NameField id={account.id} name={account.name} />
+          <span class="flex-none text-[11px] text-muted">
+            {provider?.label ?? account.provider}
+          </span>
+        </div>
+        <div class="mt-3 pl-8">
+          <ColorSwatches
+            colors={state.palette}
+            columns={state.palette.length}
+            value={account.color}
+            label={t('settings.accountColor', { name: account.name })}
+            optionLabel={(n) => t('account.colorOption', { n })}
+            onPick={(color) => void api.setAccountColor(account.id, color)}
+          />
+        </div>
+      </div>
+
+      <section>
+        <h4 class="mt-0 mb-2 text-[12px] font-semibold text-ink">{t('settings.automation')}</h4>
+        <div class="rounded-[10px] border border-line px-1">
+          {capable.includes(account) ? (
+            <>
+              <ResumeRow state={state} account={account} />
+              <div class="border-t border-line py-1">
+                <RelaunchSwitch
+                  state={state}
+                  account={account}
+                  title={t('settings.autoGreeting')}
                 />
-                <NameField id={acc.id} name={acc.name} />
-                <span class="flex-none text-[11px] text-muted">
-                  {provider?.label ?? acc.provider}
-                </span>
-              </div>
-              <div class="mt-3 pl-8">
-                <ColorSwatches
-                  colors={state.palette}
-                  columns={state.palette.length}
-                  value={acc.color}
-                  label={t('settings.accountColor', { name: acc.name })}
-                  optionLabel={(n) => t('account.colorOption', { n })}
-                  onPick={(color) => void api.setAccountColor(acc.id, color)}
-                />
-                <div class="mt-2.5 border-t border-line pt-1.5">
-                  {capable.includes(acc) ? (
-                    <>
-                      <div class="-mx-2.5">
-                        <RelaunchSwitch
-                          state={state}
-                          account={acc}
-                          title={t('settings.autoGreeting')}
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        class={LINK_CLASS}
-                        onClick={() => navigate('automation')}
-                      >
-                        {t('settings.relaunchHow')}
-                      </button>
-                    </>
-                  ) : (
-                    <p class="m-0 text-[11px] text-muted">
-                      {t('settings.relaunchOnly', { services })}
-                    </p>
-                  )}
+                <div class="px-2.5 pb-1">
+                  <button
+                    type="button"
+                    class={LINK_CLASS}
+                    onClick={() => navigate('automation', undefined, undefined, 'greeting')}
+                  >
+                    {t('settings.relaunchHow')}
+                  </button>
                 </div>
-                <NotificationSummary state={state} account={acc} navigate={navigate} />
               </div>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+            </>
+          ) : (
+            <p class="m-0 px-2.5 py-3 text-muted">{t('settings.relaunchOnly', { services })}</p>
+          )}
+        </div>
+      </section>
+
+      <NotificationSummary state={state} account={account} navigate={navigate} />
+    </div>
+  );
+}
+
+/** What this account does when the usage limit cuts an answer short. */
+function ResumeRow({ state, account }: { state: PublicState; account: Account }) {
+  const t = useT();
+  const common = t(`resume.mode.${state.resume.mode}`).toLocaleLowerCase(state.locale);
+  return (
+    <label class="flex items-center gap-3 px-2.5 py-2.5">
+      <span class="min-w-0 flex-1 font-medium text-ink">{t('settings.resumeLabel')}</span>
+      <select
+        class="h-7 flex-none cursor-pointer rounded-[7px] border border-line bg-bg px-2 text-[12px] text-ink focus-visible:outline-2 focus-visible:outline-accent"
+        value={account.resumeMode ?? 'default'}
+        onChange={(e) => {
+          const mode = e.currentTarget.value;
+          void api.setResumeMode(account.id, mode === 'default' ? null : (mode as ResumeMode));
+        }}
+      >
+        <option value="default">{t('settings.resumeDefaultOption', { mode: common })}</option>
+        {RESUME_MODES.map((mode) => (
+          <option key={mode} value={mode}>
+            {t(`resume.mode.${mode}`)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -97,22 +154,22 @@ function NotificationSummary({
       ? t('settings.notifAccountOff')
       : t('settings.notifOwnList', { list });
   return (
-    <div class="mt-2.5 flex items-center gap-2.5 border-t border-line pt-2">
-      <span class="min-w-0 flex-1">
-        <span class="block font-medium text-ink">{t('settings.notifications')}</span>
-        <span class="block text-[11px] text-muted" data-testid={`notif-summary-${account.id}`}>
+    <section>
+      <h4 class="mt-0 mb-2 text-[12px] font-semibold text-ink">{t('settings.notifications')}</h4>
+      <div class="flex items-center gap-2.5 rounded-[10px] border border-line px-3.5 py-3">
+        <span class="min-w-0 flex-1 text-muted" data-testid={`notif-summary-${account.id}`}>
           {summary}
         </span>
-      </span>
-      <button
-        type="button"
-        class={LINK_CLASS}
-        aria-label={t('settings.notifEditOf', { name: account.name })}
-        onClick={() => navigate('notifications', undefined, account.id)}
-      >
-        {t(own ? 'settings.notifChange' : 'settings.notifCustomize')}
-      </button>
-    </div>
+        <button
+          type="button"
+          class={LINK_CLASS}
+          aria-label={t('settings.notifEditOf', { name: account.name })}
+          onClick={() => navigate('notifications', undefined, account.id)}
+        >
+          {t(own ? 'settings.notifChange' : 'settings.notifCustomize')}
+        </button>
+      </div>
+    </section>
   );
 }
 

@@ -2,11 +2,12 @@ import { effectiveResumeMode, MAX_RESUME_TEXT, type ResumeMode } from '../../../
 import type { PublicState } from '../../../shared/types';
 import { useT } from '../../i18n';
 import { api } from '../../use-multi';
+import { AccountBadge } from '../AccountBadge';
 import { SegmentedControl } from '../SegmentedControl';
-import { Section, Subtitle } from './parts';
+import { Subtitle } from './parts';
 import { relaunchable } from './RelaunchSwitch';
 
-const MODES: readonly ResumeMode[] = ['off', 'propose', 'auto'];
+export const RESUME_MODES: readonly ResumeMode[] = ['off', 'propose', 'auto'];
 const HELP = {
   off: 'settings.resumeHelpOff',
   propose: 'settings.resumeHelpPropose',
@@ -23,7 +24,8 @@ export function ResumeSection({ state }: { state: PublicState }) {
   const mode = state.resume.mode;
   const label = (m: ResumeMode) => t(`resume.mode.${m}`);
   return (
-    <Section title={t('settings.resumeTitle')} hint={t('settings.resumeIntro')}>
+    <div>
+      <p class="mt-0 mb-2.5 text-muted">{t('settings.resumeIntro')}</p>
       {accounts.length === 0 ? (
         <p class="m-0 text-muted">{t('settings.resumeNoAccount', { services })}</p>
       ) : (
@@ -31,7 +33,7 @@ export function ResumeSection({ state }: { state: PublicState }) {
           <SegmentedControl
             label={t('settings.resumeDefault')}
             value={mode}
-            options={MODES.map((m) => ({ value: m, label: label(m) }))}
+            options={RESUME_MODES.map((m) => ({ value: m, label: label(m) }))}
             onChange={(m) => void api.setResumeMode(null, m)}
           />
           <p class="mt-1.5 mb-0 text-[11px] text-muted" data-testid="resume-help">
@@ -65,22 +67,23 @@ export function ResumeSection({ state }: { state: PublicState }) {
             {accounts.map((account) => {
               const own = account.resumeMode;
               const effective = effectiveResumeMode(own, mode);
+              const provider = state.providers.find((p) => p.id === account.provider);
               return (
                 <div key={account.id} class="flex items-center gap-2.5 px-2.5 py-1.5">
-                  <span
-                    aria-hidden="true"
-                    class="size-2.5 shrink-0 rounded-full"
-                    style={{ background: account.color }}
+                  <AccountBadge
+                    label={provider?.label ?? account.provider}
+                    icon={provider?.icon}
+                    color={account.color}
                   />
                   <span class="min-w-0 flex-1 truncate font-medium">{account.name}</span>
-                  <div class="w-[290px] flex-none" data-effective={effective}>
+                  <div class="min-w-[290px] flex-none" data-effective={effective}>
                     <SegmentedControl
                       label={t('settings.resumeAccountLabel', { name: account.name })}
                       hideLabel
                       value={own ?? 'default'}
                       options={[
                         { value: 'default', label: t('resume.mode.default') },
-                        ...MODES.map((m) => ({ value: m, label: label(m) })),
+                        ...RESUME_MODES.map((m) => ({ value: m, label: label(m) })),
                       ]}
                       onChange={(m) =>
                         void api.setResumeMode(account.id, m === 'default' ? null : m)
@@ -94,6 +97,6 @@ export function ResumeSection({ state }: { state: PublicState }) {
           <p class="mt-2 mb-0 text-[11px] text-muted">{t('settings.resumeNote')}</p>
         </>
       )}
-    </Section>
+    </div>
   );
 }

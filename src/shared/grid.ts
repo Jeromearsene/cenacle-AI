@@ -441,10 +441,15 @@ export function syncGrid(
   grid: GridNode | null,
   ids: string[],
   activeId: string,
-  area: Area
+  area: Area,
+  // Other kinds of leaf a grid can hold besides an account (today, a pinned conversation — see
+  // shared/pinned.ts) — kept rather than pruned away, but never picked as `activeId` and never
+  // part of a from-scratch `arrangeGrid` (one of these never appears on its own; it is dragged
+  // on deliberately, same as an account outside the grid already).
+  extraLeafIds: string[] = []
 ): { grid: GridNode | null; activeId: string } {
-  const synced = pruneTo(grid, new Set(ids)) ?? arrangeGrid(ids, area);
-  const inGrid = leaves(synced);
+  const synced = pruneTo(grid, new Set([...ids, ...extraLeafIds])) ?? arrangeGrid(ids, area);
+  const inGrid = leaves(synced).filter((id) => ids.includes(id));
   const first = inGrid[0];
   return { grid: synced, activeId: first && !inGrid.includes(activeId) ? first : activeId };
 }

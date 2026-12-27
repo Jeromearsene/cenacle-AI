@@ -5,6 +5,7 @@ import type { Locale } from './i18n';
 import type { SavedLayout } from './layouts';
 import type { ResourceUsage } from './metrics';
 import type { AccountNotifications, NotificationKey, NotificationSettings } from './notifications';
+import type { PinnedConversation } from './pinned';
 import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
 import type { ArmedResume, ResumeMode, ResumeStage } from './resume';
 import type { SearchResultEvent, SearchTarget } from './search';
@@ -83,6 +84,8 @@ export interface PersistedState {
   providerIcons: Record<string, string>;
   /** The grid mode layout; null until it is first shown (then every account is in it). */
   grid: GridNode | null;
+  /** The pinned conversations (see shared/pinned.ts), in the order they were pinned. */
+  pinned: PinnedConversation[];
   /** The library of saved grid layouts, in the order the user sees it. */
   layouts: SavedLayout[];
   /** The layout saved or shown last: the one a changed grid can be written back to. */
@@ -148,6 +151,9 @@ export interface ProviderInfo {
   autoSend?: true;
   /** The usage limit of this service's accounts is followed. */
   usageBanner?: true;
+  /** This service's own search has no stable, direct URL to a result (see shared/pinned.ts): a
+   * conversation of its accounts can never be pinned. Only Perplexity, for now. */
+  noPin?: true;
 }
 
 /** What the interface receives from the main process. */
@@ -173,6 +179,8 @@ export interface PublicState {
   /** The grid tree (grid mode only) and the area its cells are drawn in. */
   grid: GridNode | null;
   area: Area;
+  /** The pinned conversations (see shared/pinned.ts), in the order they were pinned. */
+  pinned: PinnedConversation[];
   /** The saved grid layouts (see shared/layouts.ts). */
   layouts: SavedLayout[];
   /** The layout saved or shown last (see `layoutStatus`). */
@@ -295,11 +303,14 @@ export interface MultiApi {
   setLayout(mode: Layout): Promise<void>;
   /** Filters and groups the accounts of the sidebar (kept between launches). */
   setAccountView(view: AccountView): Promise<void>;
-  /** Drops an account on a cell of the grid: next to it (an edge) or in its place (center). */
-  placeAccount(id: string, targetId: string, zone: DropZone): Promise<void>;
+  /**
+   * Drops a leaf — an account or a pinned conversation (see shared/pinned.ts) — on a cell of the
+   * grid: next to it (an edge) or in its place (center).
+   */
+  placeLeaf(id: string, targetId: string, zone: DropZone): Promise<void>;
   /** Equal sizes for the whole grid, or for the split found at `path`. */
   equalizeGrid(path?: number[]): Promise<void>;
-  /** Takes an account out of the grid (it stays in the sidebar). */
+  /** Takes a leaf — an account or a pinned conversation — out of the grid (it stays in the sidebar). */
   removeFromGrid(id: string): Promise<void>;
   /** Sets the share of child `index` of the split found at `path`. */
   resizeGrid(path: number[], index: number, size: number): Promise<void>;
@@ -375,6 +386,19 @@ export interface MultiApi {
    * person may have kept typing since). False if it could not be opened at all.
    */
   openSearchHit(accountId: string, target: SearchTarget, query: string): Promise<boolean>;
+  /**
+   * Pins a conversation found by search, within its own account's session (see
+   * shared/pinned.ts) — the id of the new pin, or null when it couldn't be (the account is gone,
+   * the target isn't a direct `url` one — Perplexity's search has none — or the library is full).
+   */
+  addPinned(accountId: string, title: string, target: SearchTarget): Promise<string | null>;
+  /**
+   * Pins the conversation an account's own page is on right now, the same way `addPinned` pins
+   * one found by search. Null for the same reasons, or if that account's page has none open.
+   */
+  pinActiveConversation(accountId: string): Promise<string | null>;
+  /** Un-pins a conversation — also out of the grid, if it was dragged there. False if not found. */
+  removePinned(id: string): Promise<boolean>;
   /** The account switcher: what its panel shows (null when it is closed). */
   getSwitcherPanel(): Promise<SwitcherPanel | null>;
   onSwitcherPanel(cb: (panel: SwitcherPanel | null) => void): () => void;

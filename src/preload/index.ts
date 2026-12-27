@@ -38,7 +38,7 @@ const api: MultiApi = {
     ipcRenderer.invoke('accounts:moveGroup', providerId, targetId, after),
   setLayout: (mode: Layout) => ipcRenderer.invoke('layout:set', mode),
   setAccountView: (view) => ipcRenderer.invoke('view:set', view),
-  placeAccount: (id, targetId, zone) => ipcRenderer.invoke('grid:place', id, targetId, zone),
+  placeLeaf: (id, targetId, zone) => ipcRenderer.invoke('grid:place', id, targetId, zone),
   equalizeGrid: (path) => ipcRenderer.invoke('grid:equalize', path),
   removeFromGrid: (id) => ipcRenderer.invoke('grid:remove', id),
   resizeGrid: (path, index, size) => ipcRenderer.invoke('grid:resize', path, index, size),
@@ -116,6 +116,10 @@ const api: MultiApi = {
   },
   openSearchHit: (accountId: string, target: SearchTarget, query: string) =>
     ipcRenderer.invoke('search:open', accountId, target, query),
+  addPinned: (accountId: string, title: string, target: SearchTarget) =>
+    ipcRenderer.invoke('pins:add', accountId, title, target),
+  pinActiveConversation: (accountId: string) => ipcRenderer.invoke('pins:pinActive', accountId),
+  removePinned: (id: string) => ipcRenderer.invoke('pins:remove', id),
 };
 
 contextBridge.exposeInMainWorld('multi', api);

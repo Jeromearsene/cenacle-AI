@@ -1,5 +1,5 @@
 import { Fragment } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { stepSlot } from '../../shared/account-order';
 import { providersInUse, visibleAccounts } from '../../shared/provider-view';
 import { clampSidebarW, SIDEBAR_MAX_W, SIDEBAR_MIN_W } from '../../shared/sidebar';
@@ -13,10 +13,12 @@ import { AddAccount } from './AddAccount';
 import { CenacleMark, EqualizeIcon, SidebarIcon } from './icons';
 import { LayoutSwitcher } from './LayoutSwitcher';
 import { LayoutToggle } from './LayoutToggle';
+import { PinnedItem } from './PinnedItem';
 import { ProviderFilter } from './ProviderFilter';
 import { ProviderGroupHead } from './ProviderGroupHead';
 import { ResourceUsagePanel } from './ResourceUsagePanel';
 import { SettingsButton } from './Settings';
+import { SidebarSection } from './SidebarSection';
 
 interface Props {
   state: PublicState;
@@ -31,7 +33,10 @@ interface Props {
   settingsHint: string | null;
   /** A press on an account: it may turn into a drag onto the grid. */
   onDragStart: (id: string, event: PointerEvent) => void;
-  /** The account being dragged, if any: the list shows where it would land. */
+  /** A press on a pinned conversation (see shared/pinned.ts): it may turn into a drag onto the
+   * grid, same as an account's, but never a reorder — the pinned list has none of its own yet. */
+  onPinDragStart: (id: string, event: PointerEvent) => void;
+  /** The account or pin being dragged, if any: the list shows where it would land. */
   drag: DragState | null;
   settingsOpen: boolean;
   onToggleSettings: () => void;
@@ -58,6 +63,7 @@ export function Sidebar({
   layoutHint,
   settingsHint,
   onDragStart,
+  onPinDragStart,
   drag,
   settingsOpen,
   onToggleSettings,
@@ -67,6 +73,10 @@ export function Sidebar({
   resizing,
 }: Props) {
   const t = useT();
+  // Collapsed state of the "Spaces" and "Pinned" sections: kept only for the session, not saved
+  // (see SidebarSection's own comment).
+  const [spacesCollapsed, setSpacesCollapsed] = useState(false);
+  const [pinnedCollapsed, setPinnedCollapsed] = useState(false);
   // The width asked by the last key press. The window answers a little later, and a held key
   // repeats faster: a press must start from where the previous one went, not from the width
   // still drawn, or the presses made in between are lost.
@@ -130,70 +140,97 @@ export function Sidebar({
           onSort={(next) => void api.setAccountView({ filter, sort: next })}
         />
       )}
-      <nav
-        id="accounts"
-        aria-label={t('sidebar.accounts')}
-        class="flex flex-col gap-0.5 overflow-y-auto"
+      <SidebarSection
+        label={t('sidebar.spaces')}
+        count={listed.length}
+        collapsed={spacesCollapsed}
+        onToggle={() => setSpacesCollapsed((v) => !v)}
       >
-        {listed.map((acc, i) => (
-          <Fragment key={acc.id}>
-            {grouped && acc.provider !== listed[i - 1]?.provider && (
-              <ProviderGroupHead
-                id={acc.provider}
-                label={providerLabel(acc.provider)}
-                icon={state.providers.find((p) => p.id === acc.provider)?.icon}
-                count={listed.filter((a) => a.provider === acc.provider).length}
-                movable={groups.length > 1}
-                dragging={groupDrag?.id === acc.provider}
-                dropBefore={
-                  groupDrag?.target?.id === acc.provider && groupDrag.target.after === false
-                }
-                onDragStart={(e) => startGroupDrag(acc.provider, e)}
+        <nav
+          id="accounts"
+          aria-label={t('sidebar.accounts')}
+          class="flex flex-col gap-0.5 overflow-y-auto"
+        >
+          {listed.map((acc, i) => (
+            <Fragment key={acc.id}>
+              {grouped && acc.provider !== listed[i - 1]?.provider && (
+                <ProviderGroupHead
+                  id={acc.provider}
+                  label={providerLabel(acc.provider)}
+                  icon={state.providers.find((p) => p.id === acc.provider)?.icon}
+                  count={listed.filter((a) => a.provider === acc.provider).length}
+                  movable={groups.length > 1}
+                  dragging={groupDrag?.id === acc.provider}
+                  dropBefore={
+                    groupDrag?.target?.id === acc.provider && groupDrag.target.after === false
+                  }
+                  onDragStart={(e) => startGroupDrag(acc.provider, e)}
+                  onMove={(step) => {
+                    const target = groups[groups.indexOf(acc.provider) + step];
+                    return target ? api.moveGroup(acc.provider, target, step === 1) : undefined;
+                  }}
+                />
+              )}
+              <AccountItem
+                account={acc}
+                providerLabel={providerLabel(acc.provider)}
+                providerIcon={state.providers.find((p) => p.id === acc.provider)?.icon}
+                shortcut={shortcutOf(acc.id)}
+                active={acc.id === state.activeId}
+                unread={unreadIds.has(acc.id)}
+                scheduled={acc.id in state.scheduled}
+                resume={state.resumes[acc.id]}
+                relaunch={canRelaunch.has(acc.provider) ? acc.autoGreeting === true : undefined}
+                outsideGrid={state.layout === 'grid' && !gridIds.has(acc.id)}
+                gridCells={state.layout === 'grid' && gridIds.has(acc.id) ? state.rects : undefined}
+                onDragStart={(e) => onDragStart(acc.id, e)}
+                dragging={drag?.id === acc.id || groupDrag?.id === acc.provider}
+                dropEdge={dropEdgeOf(acc, listed[i + 1])}
                 onMove={(step) => {
-                  const target = groups[groups.indexOf(acc.provider) + step];
-                  return target ? api.moveGroup(acc.provider, target, step === 1) : undefined;
+                  const slot = stepSlot(state.accounts, listed, sort, acc.id, step);
+                  return slot ? api.moveAccount(acc.id, slot.targetId, slot.after) : undefined;
+                }}
+                removable={state.accounts.length > 1}
+                editing={renamingId === acc.id}
+                quota={state.quotas[acc.id]}
+                session={state.sessions[acc.id]}
+                now={now}
+                locale={state.locale}
+                palette={state.palette}
+                onStartRename={() => setRenamingId(acc.id)}
+                onCancelEdit={() => setRenamingId(null)}
+                onEdit={({ name, color }) => {
+                  setRenamingId(null);
+                  const clean = name.trim();
+                  if (clean && clean !== acc.name) void api.renameAccount(acc.id, clean);
+                  if (color !== acc.color) void api.setAccountColor(acc.id, color);
                 }}
               />
-            )}
-            <AccountItem
-              account={acc}
-              providerLabel={providerLabel(acc.provider)}
-              providerIcon={state.providers.find((p) => p.id === acc.provider)?.icon}
-              shortcut={shortcutOf(acc.id)}
-              active={acc.id === state.activeId}
-              unread={unreadIds.has(acc.id)}
-              scheduled={acc.id in state.scheduled}
-              resume={state.resumes[acc.id]}
-              relaunch={canRelaunch.has(acc.provider) ? acc.autoGreeting === true : undefined}
-              outsideGrid={state.layout === 'grid' && !gridIds.has(acc.id)}
-              gridCells={state.layout === 'grid' && gridIds.has(acc.id) ? state.rects : undefined}
-              onDragStart={(e) => onDragStart(acc.id, e)}
-              dragging={drag?.id === acc.id || groupDrag?.id === acc.provider}
-              dropEdge={dropEdgeOf(acc, listed[i + 1])}
-              onMove={(step) => {
-                const slot = stepSlot(state.accounts, listed, sort, acc.id, step);
-                return slot ? api.moveAccount(acc.id, slot.targetId, slot.after) : undefined;
-              }}
-              removable={state.accounts.length > 1}
-              editing={renamingId === acc.id}
-              quota={state.quotas[acc.id]}
-              session={state.sessions[acc.id]}
-              now={now}
-              locale={state.locale}
-              palette={state.palette}
-              onStartRename={() => setRenamingId(acc.id)}
-              onCancelEdit={() => setRenamingId(null)}
-              onEdit={({ name, color }) => {
-                setRenamingId(null);
-                const clean = name.trim();
-                if (clean && clean !== acc.name) void api.renameAccount(acc.id, clean);
-                if (color !== acc.color) void api.setAccountColor(acc.id, color);
-              }}
-            />
-          </Fragment>
-        ))}
-      </nav>
+            </Fragment>
+          ))}
+        </nav>
+      </SidebarSection>
       <AddAccount providers={state.providers} />
+      {state.pinned.length > 0 && (
+        <SidebarSection
+          label={t('sidebar.pinned')}
+          count={state.pinned.length}
+          collapsed={pinnedCollapsed}
+          onToggle={() => setPinnedCollapsed((v) => !v)}
+        >
+          <div class="flex flex-col gap-0.5 overflow-y-auto">
+            {state.pinned.map((pin) => (
+              <PinnedItem
+                key={pin.id}
+                pin={pin}
+                accountColor={state.accounts.find((a) => a.id === pin.accountId)?.color}
+                onDragStart={(e) => onPinDragStart(pin.id, e)}
+                dragging={drag?.id === pin.id}
+              />
+            ))}
+          </div>
+        </SidebarSection>
+      )}
       <div class="flex-1" />
       {state.layout === 'grid' && state.rects.length > 1 && (
         <button

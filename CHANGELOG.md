@@ -1,5 +1,11 @@
 # cenacle-ai
 
+## 1.2.1
+
+### Patch Changes
+
+- [#292](https://github.com/Jeromearsene/cenacle-AI/pull/292) [`872d888`](https://github.com/Jeromearsene/cenacle-AI/commit/872d8881113cd2239ed0aaebed5c2fc0e165e000) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - macOS: releases are signed with the same self-signed certificate from one version to the next, so Homebrew stops reporting a changed signer at each upgrade (it does one last time when you move to this version).
+
 ## 1.2.0
 
 ### Minor Changes

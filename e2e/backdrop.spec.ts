@@ -95,3 +95,62 @@ test('a single cell has no outline: there is no neighbour to tell it from', asyn
   const { cells } = await veil(sidebar, 'search-backdrop');
   await expect(cells).toHaveCount(0);
 });
+
+/**
+ * How many points of the cell outlines that cross the open dialog are painted on top of it.
+ * The outlines ignore the pointer, so they are made hit-testable for the time of the check:
+ * `elementFromPoint` then answers with what is painted there.
+ */
+const outlinesOverDialog = (sidebar: Page) =>
+  sidebar.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    const box = dialog.getBoundingClientRect();
+    const outlines = [...document.querySelectorAll<HTMLElement>('[data-testid="backdrop-cell"]')];
+    let crossing = 0;
+    let over = 0;
+    for (const outline of outlines) {
+      outline.style.pointerEvents = 'auto';
+      const r = outline.getBoundingClientRect();
+      // The middle of the 1px left and right borders, at the height of the dialog's center.
+      const y = box.top + box.height / 2;
+      for (const x of [r.left + 0.5, r.right - 0.5]) {
+        if (x <= box.left + 1 || x >= box.right - 1) continue;
+        crossing += 1;
+        if (!dialog.contains(document.elementFromPoint(x, y))) over += 1;
+      }
+      outline.style.pointerEvents = '';
+    }
+    return { crossing, over };
+  });
+
+test.describe('the outlines of the cells stay under the dialogs', () => {
+  const expectUnder = async (sidebar: Page) => {
+    await expect(sidebar.getByRole('dialog')).toBeVisible();
+    const { crossing, over } = await outlinesOverDialog(sidebar);
+    // The two borders on each side of the gutter run through a centered dialog.
+    expect(crossing).toBe(2);
+    expect(over).toBe(0);
+  };
+
+  test('the search panel', async ({ launch }) => {
+    const { app, sidebar } = await gridOfTwo(launch);
+    await openSearch(app);
+    await expectUnder(sidebar);
+  });
+
+  test('the scheduling dialog', async ({ launch }) => {
+    const { sidebar } = await gridOfTwo(launch);
+    await heads(sidebar).first().getByRole('button', { name: 'Schedule a message' }).click();
+    await expectUnder(sidebar);
+  });
+
+  test('the dialog that saves a layout', async ({ launch }) => {
+    const { sidebar } = await gridOfTwo(launch);
+    await sidebar.locator('.layout-switcher').click();
+    await sidebar
+      .getByTestId('layout-menu')
+      .getByRole('button', { name: '+ Save the grid…' })
+      .click();
+    await expectUnder(sidebar);
+  });
+});

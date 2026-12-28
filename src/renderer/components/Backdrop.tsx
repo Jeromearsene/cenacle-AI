@@ -31,9 +31,11 @@ export function Backdrop({ rects, testId, class: layout = '', children, ...handl
       onClick={handlers.onClick}
       onPointerDown={handlers.onPointerDown}
     >
-      {/* A single cell has no neighbour to tell it from: there is nothing to outline. */}
+      {/* A single cell has no neighbour to tell it from: there is nothing to outline.
+          The outlines go below the children (-z-10): a positioned layer would otherwise be painted
+          over a dialog that is not positioned itself, and run across it. */}
       {rects.length > 1 && (
-        <div aria-hidden="true" class="pointer-events-none absolute inset-0">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10">
           {rects.map((r) => (
             <div
               key={r.id}

@@ -347,9 +347,11 @@ function requestLogOf(id: string): RequestLog {
 // Dev builds only: the session being recorded, if any (see session-recorder.ts). The probe reads
 // the shape of the answers through the page's debugger; it is null when that was not possible.
 const sessionRecorder = createSessionRecorder();
-// View → Development → "Test: ask the site to subscribe to push": the pages are shown as if the
-// permission to notify had never been asked, so that a service goes through its own steps to
-// subscribe (see preload/service.ts). Off at each launch; pages follow it when loaded.
+// View → Development → "Test: ask the site to subscribe to push": the pages of every account are
+// shown as if the permission to notify had never been asked, so that a service goes through its own
+// steps to subscribe (see preload/service.ts), even where the app already holds a subscription.
+// Off at each launch; pages follow it when loaded. An account the app holds no subscription for
+// is shown that way anyway (see `account:probe-first-run`).
 let pushFirstRun = false;
 // The push subscriptions of the accounts (see web-push.ts), once there is one.
 let webPush: WebPush | undefined;
@@ -2923,8 +2925,9 @@ function onPushMessage(id: string, received: PushReceived): void {
     content?.body ?? (content ? '' : t('push.fallbackBody')),
     () => {
       const path = chatPath(content?.chat, origin);
-      if (path && !view.webContents.isDestroyed())
-        void view.webContents.loadURL(new URL(path, origin).href);
+      const open = Boolean(path) && !view.webContents.isDestroyed();
+      journal.record('push-opened', who(id), { chat: Boolean(path), loaded: open });
+      if (path && open) void view.webContents.loadURL(new URL(path, origin).href);
     }
   );
   if (!win.isFocused() && allows(acc, 'site')) {
@@ -2951,9 +2954,12 @@ ipcMain.handle('account:push-subscribe', async (event, key: unknown) => {
 
 ipcMain.on('account:probe-first-run', (event) => {
   const acc = accountOfPage(event);
+  const native = Boolean(acc && providerOf(acc.provider).webPush);
+  // A page that has no subscription of ours believes the permission was never asked: that is what
+  // makes it subscribe when the user switches its notifications on, whatever it saw before.
   event.returnValue = {
-    firstRun: pushFirstRun,
-    native: Boolean(acc && providerOf(acc.provider).webPush),
+    firstRun: pushFirstRun || (native && !webPush?.has(acc?.id ?? '')),
+    native,
   };
 });
 

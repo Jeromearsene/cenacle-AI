@@ -31,6 +31,9 @@ test.describe('push subscriptions made by the app', () => {
       const { app } = await launch({ env: { CENACLE_AUTOPUSH_URL: fake.url } });
       const origin = new URL(service.url).origin;
       const [view] = await waitForServices(app, origin, 1);
+      // Without a subscription of the app, the page is told the permission was never asked: that
+      // is what makes a Claude page subscribe when notifications are switched on.
+      expect(await evalIn<string>(app, view as number, 'Notification.permission')).toBe('default');
 
       const seen = JSON.parse(
         await evalIn<string>(
@@ -88,6 +91,15 @@ test.describe('push subscriptions made by the app', () => {
         secret
       );
       expect(journaled(userDataDir, 'push-subscribed')[0]?.detail).toEqual({ host: 'push.test' });
+
+      // Once the app holds the subscription, a page that loads again sees the permission granted.
+      await evalIn(app, view as number, 'setTimeout(() => location.reload(), 0), true');
+      await expect
+        .poll(async () => {
+          const [again] = await waitForServices(app, origin, 1);
+          return evalIn<string>(app, again as number, 'Notification.permission').catch(() => '');
+        }, SAVED)
+        .toBe('granted');
     } finally {
       await fake.close();
     }

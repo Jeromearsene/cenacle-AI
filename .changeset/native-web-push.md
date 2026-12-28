@@ -1,5 +1,5 @@
 ---
-'cenacle-ai': patch
+'cenacle-ai': minor
 ---
 
-A test in **View → Development** ("Test: receive the site's push notifications") has the app make the push subscription of a service itself, on Mozilla's push service, instead of the browser (Electron has none): the page is given an address and keys, the app keeps a connection to the push service, reads what the service pushes there and shows a system notification with the account's name and color dot, as the service's own notification would. It is off at every launch.
+Claude's own notifications now reach Cénacle: when an answer is finished in an account you are not looking at, a system notification shows the conversation's title and the start of the reply, with the account's name and color dot, and clicking it opens the conversation. Electron has no push service, so the app makes Claude's page's push subscription itself on Mozilla's push service and keeps a connection to it (nothing is connected until a Claude page subscribes). They follow the "Notifications from the services" switch of the notification settings, for every account or for one.

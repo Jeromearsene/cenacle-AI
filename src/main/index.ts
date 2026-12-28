@@ -347,13 +347,11 @@ function requestLogOf(id: string): RequestLog {
 // Dev builds only: the session being recorded, if any (see session-recorder.ts). The probe reads
 // the shape of the answers through the page's debugger; it is null when that was not possible.
 const sessionRecorder = createSessionRecorder();
-// Notifications → Ask the site to subscribe (a test, see preload/service.ts): the pages are shown as
-// if the permission to notify had never been asked. Off at each launch; pages follow it when loaded.
+// View → Development → "Test: ask the site to subscribe to push": the pages are shown as if the
+// permission to notify had never been asked, so that a service goes through its own steps to
+// subscribe (see preload/service.ts). Off at each launch; pages follow it when loaded.
 let pushFirstRun = false;
-// And the one that also gives them a push subscription of their own making (see preload/service.ts).
-let pushFakeSubscription = false;
-// And the one that has the app make the subscription for real, on a push service (see web-push.ts).
-let pushNative = false;
+// The push subscriptions of the accounts (see web-push.ts), once there is one.
 let webPush: WebPush | undefined;
 let recording: { id: string; probe: ResponseProbe | null; answers: string } | null = null;
 
@@ -2369,6 +2367,7 @@ async function removeAccount(id: string): Promise<boolean> {
   if (response !== 0) return false;
 
   destroyView(id);
+  webPush?.forget(id);
   quota.forget(id);
   windowGaps.forget(id);
   autoMessage.cancel(id);
@@ -2907,7 +2906,9 @@ function onPushMessage(id: string, received: PushReceived): void {
     title: Boolean(content?.title),
     body: Boolean(content?.body),
     chat: Boolean(content?.chat),
-    ...(content?.shape ? { shape: content.shape } : {}),
+    ...(content?.shape ? { shape: content.shape.slice(0, 190) } : {}),
+    ...(content?.data ? { data: content.data } : {}),
+    ...(content?.inner ? { inner: content.inner } : {}),
   });
   if (!win || win.isDestroyed()) return;
   const seen = win.isFocused() && view.getVisible();
@@ -2933,14 +2934,14 @@ function onPushMessage(id: string, received: PushReceived): void {
 
 // The page of an account asks for a push subscription (see probeScript in preload/service.ts).
 ipcMain.handle('account:push-subscribe', async (event, key: unknown) => {
-  const sender = senderAccount(event as unknown as IpcMainEvent);
-  if (!sender || !pushNative || !isServerKey(key)) return null;
+  const acc = accountOfPage(event as unknown as IpcMainEvent);
+  if (!acc || !providerOf(acc.provider).webPush || !isServerKey(key)) return null;
   try {
-    const made = await startWebPush().subscribe(sender.id, key);
-    journal.record('push-subscribed', who(sender.id), { host: new URL(made.endpoint).hostname });
+    const made = await startWebPush().subscribe(acc.id, key);
+    journal.record('push-subscribed', who(acc.id), { host: new URL(made.endpoint).hostname });
     return made;
   } catch (error) {
-    journal.record('push-problem', who(sender.id), {
+    journal.record('push-problem', who(acc.id), {
       what: error instanceof Error ? error.message.slice(0, 60) : 'subscribe failed',
     });
     return null;
@@ -2948,7 +2949,11 @@ ipcMain.handle('account:push-subscribe', async (event, key: unknown) => {
 });
 
 ipcMain.on('account:probe-first-run', (event) => {
-  event.returnValue = { firstRun: pushFirstRun, fake: pushFakeSubscription, native: pushNative };
+  const acc = accountOfPage(event);
+  event.returnValue = {
+    firstRun: pushFirstRun,
+    native: Boolean(acc && providerOf(acc.provider).webPush),
+  };
 });
 
 ipcMain.on('account:is-quiet', (event) => {
@@ -3374,28 +3379,6 @@ function buildMenu(): void {
                 journal.record('push-first-run', undefined, { on: pushFirstRun });
               },
             },
-            {
-              id: 'push-native',
-              label: t('menu.pushNative'),
-              type: 'checkbox',
-              checked: pushNative,
-              click: (item) => {
-                pushNative = item.checked;
-                if (pushNative) startWebPush();
-                else webPush?.stop();
-                journal.record('push-native', undefined, { on: pushNative });
-              },
-            },
-            {
-              id: 'push-fake-subscription',
-              label: t('menu.pushFakeSubscription'),
-              type: 'checkbox',
-              checked: pushFakeSubscription,
-              click: (item) => {
-                pushFakeSubscription = item.checked;
-                journal.record('push-fake-subscription', undefined, { on: pushFakeSubscription });
-              },
-            },
             // Dev/maintenance tools for the global-search fixtures and the estimated reset time, not
             // meant for end users: left out of packaged builds (see search-capture.ts, send-capture.ts).
             ...(app.isPackaged
@@ -3571,6 +3554,8 @@ if (!app.requestSingleInstanceLock()) {
     quota.restore(state.usage);
     launching = false;
     noteAccounts('launch');
+    // The accounts that have a push subscription hear again from their service at once.
+    if (fs.existsSync(webPushFile())) startWebPush();
     // A computer that sleeps leaves the usage timers late: check them as soon as it wakes.
     powerMonitor.on('suspend', () => journal.record('power-suspend'));
     powerMonitor.on('resume', () => {

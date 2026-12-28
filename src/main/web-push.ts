@@ -169,6 +169,9 @@ export interface PushContent {
   chat?: string;
   /** Which fields there were, by name only: to learn what a service sends. */
   shape: string;
+  /** The fields of its `data` and of the text inside it, each with the kind of its value (never the value). */
+  data: string;
+  inner: string;
 }
 
 const clean = (value: unknown, max: number): string | undefined =>
@@ -203,6 +206,34 @@ const fieldNames = (value: unknown, out: Set<string>, depth: number): void => {
     if (depth < 2) fieldNames(inner, out, depth + 1);
   }
 };
+
+// What a value is, not what it says: enough to tell where a service puts a conversation.
+const kindOf = (value: unknown): string => {
+  if (value === null) return 'null';
+  if (typeof value === 'boolean') return 'bool';
+  if (typeof value === 'number') return 'num';
+  if (Array.isArray(value)) return 'list';
+  if (typeof value === 'object') return 'obj';
+  if (typeof value !== 'string') return '?';
+  if (UUID.test(value)) return 'uuid';
+  if (/\/chat\/[0-9a-fA-F-]{8,}/.test(value)) return 'chat';
+  if (/^https?:\/\//.test(value)) return 'url';
+  if (value.startsWith('/')) return 'path';
+  if (value === 'true' || value === 'false') return 'bool';
+  if (/^[0-9]+$/.test(value)) return 'num';
+  if (value.startsWith('{') || value.startsWith('[')) return 'json';
+  return 'str';
+};
+
+const kinds = (object: Record<string, unknown> | undefined): string =>
+  Object.entries(object ?? {})
+    .slice(0, 30)
+    .map(
+      ([name, value]) =>
+        `${/^[A-Za-z_][A-Za-z0-9_]{0,29}$/.test(name) ? name : '?'}=${kindOf(value)}`
+    )
+    .join(' ')
+    .slice(0, 190);
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -264,7 +295,11 @@ export function readContent(plain: Uint8Array, origin: string): PushContent | un
   const names = new Set<string>();
   fieldNames(root, names, 0);
   fieldNames(inner(data), names, 1);
-  const content: PushContent = { shape: [...names].join(' ').slice(0, 400) };
+  const content: PushContent = {
+    shape: [...names].join(' ').slice(0, 400),
+    data: kinds(data),
+    inner: kinds(inner(data)),
+  };
   const title = clean(find('title'), 200);
   const body = clean(find('body'), 300);
   const chat = findChat(places, origin);

@@ -185,6 +185,26 @@ test.describe('what a message says', () => {
     expect(read({ data: { payload: JSON.stringify({ a: 1 }) } })?.shape).toBe('data payload a');
   });
 
+  test('the kind of every field is kept as a hint of where the conversation is, never its value', () => {
+    const id = '3f2a1c9e-1111-4222-8333-444455556666';
+    const content = read({
+      data: {
+        account_uuid: id,
+        hub_chat: 'true',
+        title: 'secret words',
+        link: 'https://claude.ai/x',
+        path: '/x',
+        count: 3,
+        payload: JSON.stringify({ conversation: id, nested: { a: 1 } }),
+      },
+    });
+    expect(content?.data).toBe(
+      'account_uuid=uuid hub_chat=bool title=str link=url path=path count=num payload=json'
+    );
+    expect(content?.inner).toBe('conversation=uuid nested=obj');
+    expect(`${content?.data} ${content?.inner}`).not.toContain('secret');
+  });
+
   test('what is not an object, or not JSON, gives nothing', () => {
     expect(readContent(Buffer.from('plain text'), origin)).toBeUndefined();
     expect(readContent(Buffer.from('[1,2]'), origin)).toBeUndefined();

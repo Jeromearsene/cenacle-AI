@@ -79,12 +79,7 @@ const script = (identity: Identity, clickEvent: string, shownEvent: string) => `
 // only whether each call worked, and a few plain facts (see src/main/push-probe.ts, which also
 // bounds whatever a page says). Runs in the page's main world, before its own scripts, and what
 // the page gets back is the same value or the same error.
-const probeScript = (
-  probeEvent: string,
-  firstRun: boolean,
-  fake: boolean,
-  native: boolean
-) => `(() => {
+const probeScript = (probeEvent: string, firstRun: boolean, native: boolean) => `(() => {
   const KEY = Symbol.for('cenacle.pushProbe');
   const w = window;
   if (Object.hasOwn(w, KEY)) return;
@@ -205,15 +200,15 @@ const probeScript = (
         w.PushManager.prototype.permissionState = () => Promise.resolve(shown());
       }
       // Later: the app has not yet started to listen when this script runs.
-      setTimeout(() => report('first-run-emulation', { fake: ${fake} }), 0);
+      setTimeout(() => report('first-run-emulation', {}), 0);
     } catch {}
   }
 
-  // A second test (Notifications → Give the site a test push subscription): where the page asks
-  // the browser to subscribe to push, it is given a subscription of the right shape, with its own
-  // keys and an address that leads nowhere, to see what the page does with one: the requests it then
-  // makes (the shape of what they hold is journaled) and whether it ends up setting the device up.
-  if (${fake} || ${native}) {
+  // A service that has push (see webPush in providers.ts) is given its subscriptions by the app:
+  // where its page asks the browser to subscribe, it gets an address on a push service and keys
+  // that stay in the app (Electron has no push service of its own). The question goes to the
+  // preload, which asks the app.
+  if (${native}) {
     try {
       const encode = (bytes) =>
         btoa(String.fromCharCode(...bytes)).split('+').join('-').split('/').join('_').split('=').join('');
@@ -230,9 +225,8 @@ const probeScript = (
             : key;
       const pushes = w.PushManager.prototype;
       const getReal = pushes.getSubscription;
+      const subscribeReal = pushes.subscribe;
       let current = null;
-      // The app makes a subscription (an address on a push service, keys that stay in the app) when
-      // the page asks for one: the question goes to the preload, which asks the app.
       const ask = (key) =>
         new Promise((resolve) => {
           const id = String(Math.random()).slice(2);
@@ -252,24 +246,16 @@ const probeScript = (
           w.dispatchEvent(new CustomEvent(${JSON.stringify(`${probeEvent}:subscribe`)}, { detail: JSON.stringify({ id, key }) }));
         });
       pushes.subscribe = async function (options) {
+        // Not a push manager: the browser's own refusal, as it is.
+        if (!(this instanceof w.PushManager)) return subscribeReal.call(this, options);
         if (current) return current;
         const keyBuffer = options && options.applicationServerKey ? toBuffer(options.applicationServerKey) : null;
-        let p256dh;
-        let auth;
-        let endpoint;
-        if (${native}) {
-          const given = keyBuffer ? encode(new Uint8Array(keyBuffer)) : '';
-          const answer = await ask(given);
-          if (!answer) throw new DOMException('Registration failed - push service not available', 'AbortError');
-          endpoint = answer.endpoint;
-          p256dh = new Uint8Array(decode(answer.p256dh));
-          auth = new Uint8Array(decode(answer.auth));
-        } else {
-          const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
-          p256dh = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
-          auth = crypto.getRandomValues(new Uint8Array(16));
-          endpoint = 'https://push.cenacle.invalid/wpush/v2/' + encode(crypto.getRandomValues(new Uint8Array(24)));
-        }
+        const given = keyBuffer ? encode(new Uint8Array(keyBuffer)) : '';
+        const answer = await ask(given);
+        if (!answer) throw new DOMException('Registration failed - push service not available', 'AbortError');
+        const endpoint = answer.endpoint;
+        const p256dh = new Uint8Array(decode(answer.p256dh));
+        const auth = new Uint8Array(decode(answer.auth));
         const made = Object.create(w.PushSubscription.prototype);
         Object.defineProperties(made, {
           endpoint: { value: endpoint, enumerable: true },
@@ -506,16 +492,11 @@ const install = (identity: Identity) => {
 };
 
 const pushTests = ipcRenderer.sendSync('account:probe-first-run') as
-  | { firstRun?: boolean; fake?: boolean; native?: boolean }
+  | { firstRun?: boolean; native?: boolean }
   | undefined;
 // Installed first, so that the page's own notification wrapper (below) sits on top of it.
 void webFrame.executeJavaScript(
-  probeScript(
-    PROBE_EVENT,
-    pushTests?.firstRun === true || pushTests?.fake === true || pushTests?.native === true,
-    pushTests?.fake === true,
-    pushTests?.native === true
-  )
+  probeScript(PROBE_EVENT, pushTests?.firstRun === true, pushTests?.native === true)
 );
 // A page that is given subscriptions by the app (see probeScript) asks for one through here.
 window.addEventListener(`${PROBE_EVENT}:subscribe`, (event) => {

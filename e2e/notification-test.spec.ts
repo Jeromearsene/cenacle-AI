@@ -138,8 +138,6 @@ test.describe('View → Development submenu', () => {
       'resource-usage',
       'test-notifications',
       'push-first-run',
-      'push-native',
-      'push-fake-subscription',
       'capture-search-dom',
       'capture-send-requests',
       'capture-conversation-dom',

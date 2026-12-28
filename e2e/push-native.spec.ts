@@ -30,14 +30,6 @@ test.describe('push subscriptions made by the app', () => {
     try {
       const { app } = await launch({ env: { CENACLE_AUTOPUSH_URL: fake.url } });
       const origin = new URL(service.url).origin;
-      const [first] = await waitForServices(app, origin, 1);
-      await app.evaluate(({ Menu }) => {
-        Menu.getApplicationMenu()?.getMenuItemById('push-native')?.click();
-      });
-      await evalIn(app, first as number, `setTimeout(() => location.reload(), 0), true`);
-      await expect
-        .poll(() => journaled(userDataDir, 'first-run-emulation'), SAVED)
-        .not.toHaveLength(0);
       const [view] = await waitForServices(app, origin, 1);
 
       const seen = JSON.parse(
@@ -101,23 +93,26 @@ test.describe('push subscriptions made by the app', () => {
     }
   });
 
-  test('without the test, the page is told that no push service is there', async ({
+  test('a connection to the push service is made at launch when subscriptions were made before', async ({
     launch,
-    service,
+    userDataDir,
   }) => {
-    const { app } = await launch();
-    const [view] = await waitForServices(app, new URL(service.url).origin, 1);
-    const outcome = await evalIn<string>(
-      app,
-      view as number,
-      `navigator.serviceWorker.register('/probe-sw.js')
-        .then(() => navigator.serviceWorker.ready)
-        .then((registration) =>
-          registration.pushManager
-            .subscribe({ userVisibleOnly: true, applicationServerKey: ${JSON.stringify(SERVER_KEY)} })
-            .then(() => 'subscribed', (error) => error.name)
-        )`
-    );
-    expect(outcome).not.toBe('subscribed');
+    const fake = await startFakeAutopush();
+    try {
+      fs.writeFileSync(
+        path.join(userDataDir, 'web-push.json'),
+        JSON.stringify({ uaid: 'u-1', subscriptions: {} })
+      );
+      await launch({ env: { CENACLE_AUTOPUSH_URL: fake.url } });
+      await expect.poll(() => fake.connections, SAVED).toBe(1);
+      await expect
+        .poll(() => fake.received[0], SAVED)
+        .toMatchObject({
+          messageType: 'hello',
+          uaid: 'u-1',
+        });
+    } finally {
+      await fake.close();
+    }
   });
 });

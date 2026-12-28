@@ -172,6 +172,8 @@ export interface PushContent {
   /** The fields of its `data` and of the text inside it, each with the kind of its value (never the value). */
   data: string;
   inner: string;
+  /** The same for the `request` inside that text, where Claude keeps what the message is about. */
+  request: string;
 }
 
 const clean = (value: unknown, max: number): string | undefined =>
@@ -237,15 +239,20 @@ const kinds = (object: Record<string, unknown> | undefined): string =>
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-// Some services put the message's own fields in a JSON text inside it (`data.payload`).
-const inner = (place: Record<string, unknown> | undefined): Record<string, unknown> | undefined => {
-  const text = place?.payload;
-  if (typeof text !== 'string' || text.length > 20_000 || !text.startsWith('{')) return undefined;
+// An object written as a text.
+const json = (text: string): Record<string, unknown> | undefined => {
+  if (text.length > 20_000 || !text.startsWith('{')) return undefined;
   try {
     return asObject(JSON.parse(text));
   } catch {
     return undefined;
   }
+};
+
+// Some services put the message's own fields in a JSON text inside it (`data.payload`).
+const inner = (place: Record<string, unknown> | undefined): Record<string, unknown> | undefined => {
+  const text = place?.payload;
+  return typeof text === 'string' ? json(text) : undefined;
 };
 
 // The conversation a message is about: an address of the service itself in the usual fields or in
@@ -258,13 +265,32 @@ function findChat(places: Array<Record<string, unknown>>, origin: string): strin
     }
   }
   for (const place of places) {
-    for (const [name, value] of Object.entries(place)) {
-      if (typeof value !== 'string') continue;
+    const chat = searchChat(place, origin, 0);
+    if (chat) return chat;
+  }
+  return undefined;
+}
+
+// Any text that is a conversation of the service, or the id of a conversation named as such, in
+// the object and in the objects (or JSON texts) inside it.
+function searchChat(
+  object: Record<string, unknown>,
+  origin: string,
+  depth: number
+): string | undefined {
+  for (const [name, value] of Object.entries(object).slice(0, 40)) {
+    if (typeof value === 'string') {
       const chat = chatPath(value, origin);
       if (chat) return chat;
       if (/^(conversation|chat)_?(uuid|id)$/i.test(name) && UUID.test(value))
         return `/chat/${value}`;
     }
+  }
+  if (depth >= 3) return undefined;
+  for (const value of Object.values(object).slice(0, 40)) {
+    const nested = asObject(value) ?? (typeof value === 'string' ? json(value) : undefined);
+    const chat = nested ? searchChat(nested, origin, depth + 1) : undefined;
+    if (chat) return chat;
   }
   return undefined;
 }
@@ -299,6 +325,7 @@ export function readContent(plain: Uint8Array, origin: string): PushContent | un
     shape: [...names].join(' ').slice(0, 400),
     data: kinds(data),
     inner: kinds(inner(data)),
+    request: kinds(asObject(inner(data)?.request)),
   };
   const title = clean(find('title'), 200);
   const body = clean(find('body'), 300);

@@ -205,6 +205,26 @@ test.describe('what a message says', () => {
     expect(`${content?.data} ${content?.inner}`).not.toContain('secret');
   });
 
+  test('a conversation is found inside the request of the message too', () => {
+    const id = '3f2a1c9e-1111-4222-8333-444455556666';
+    const content = read({
+      data: {
+        title: 'T',
+        payload: JSON.stringify({
+          service: 'notify',
+          method: 'send',
+          request: { meta: { conversation_uuid: id }, kind: 'completion' },
+        }),
+      },
+    });
+    expect(content?.chat).toBe(`/chat/${id}`);
+    expect(content?.request).toBe('meta=obj kind=str');
+    // an id that is not named as a conversation is not taken for one
+    expect(
+      read({ data: { payload: JSON.stringify({ request: { user_uuid: id } }) } })?.chat
+    ).toBeUndefined();
+  });
+
   test('what is not an object, or not JSON, gives nothing', () => {
     expect(readContent(Buffer.from('plain text'), origin)).toBeUndefined();
     expect(readContent(Buffer.from('[1,2]'), origin)).toBeUndefined();

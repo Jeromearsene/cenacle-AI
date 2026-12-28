@@ -108,6 +108,9 @@ src/main/response-probe.ts         reads the shape of JSON / event-stream / prot
 src/main/json-shape.ts             shape of a JSON answer, for the session recorder
 src/main/proto-shape.ts            shape of a protobuf answer, for the session recorder
 src/main/notification-test.ts      dev tool: "Test notifications"
+src/main/web-push.ts               the push subscriptions the app makes for service pages, and what a push says
+src/main/autopush.ts               connection to Mozilla's push service (WebSocket, Electron-free)
+src/main/web-push-crypto.ts        keys and decryption of Web Push messages (aes128gcm and aesgcm)
 src/preload/index.ts               minimal bridge to the interface (contextBridge)
 src/preload/service.ts             preload of service pages: exposes nothing; dresses up notifications, reads the usage banner, keeps the side panel closed
 src/shared/grid.ts                 grid layout tree: drops, resizing, geometry (pure, tested)

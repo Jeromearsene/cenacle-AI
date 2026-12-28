@@ -127,8 +127,9 @@ test.describe('the outlines of the cells stay under the dialogs', () => {
   const expectUnder = async (sidebar: Page) => {
     await expect(sidebar.getByRole('dialog')).toBeVisible();
     const { crossing, over } = await outlinesOverDialog(sidebar);
-    // The two borders on each side of the gutter run through a centered dialog.
-    expect(crossing).toBe(2);
+    // At least the two borders on each side of the gutter run through a centered dialog. In a
+    // narrow window (the Windows runner) the dialog also reaches an outer border of the grid.
+    expect(crossing).toBeGreaterThanOrEqual(2);
     expect(over).toBe(0);
   };
 

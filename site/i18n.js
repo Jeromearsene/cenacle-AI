@@ -114,6 +114,8 @@ export const messages = {
     a3: 'Notifications, copy and paste, full screen and the microphone. Camera, screen capture and location are refused.',
     a4t: 'Usage per account',
     a4: 'The Development menu shows the memory and CPU of each account, refreshed every 2 seconds.',
+    a5t: 'Pin a conversation',
+    a5: 'Keep a single conversation from an account pinned to the sidebar, and drag it onto the grid like an account.',
 
     // Privacy
     privacyEyebrow: 'Privacy',
@@ -309,6 +311,8 @@ export const messages = {
     a3: 'Notifications, copier-coller, plein écran et micro. Caméra, capture d’écran et localisation sont refusées.',
     a4t: 'Consommation par compte',
     a4: 'Le menu Développement affiche la mémoire et le CPU de chaque compte, actualisés toutes les 2 secondes.',
+    a5t: 'Épingler une conversation',
+    a5: 'Gardez une conversation précise d’un compte épinglée dans la barre latérale, et glissez-la dans la grille comme un compte.',
 
     privacyEyebrow: 'Confidentialité',
     privacyTitle: 'Vos conversations ne passent jamais par nous',

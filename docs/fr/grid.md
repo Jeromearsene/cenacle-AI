@@ -18,6 +18,8 @@ En mode **Grille**, chaque compte est une case avec son en-tête. Au départ ell
 - Un nouveau compte est ajouté à la grille s'il y a la place.
 - **Focus** : la case qui a le focus est entourée d'un cadre de la couleur de son compte (plus foncé quand la couleur ne se détache pas assez des espaces entre les cases), avec un en-tête teinté, un ruban de cette couleur sur son bord haut et un nom en gras ; les en-têtes des autres cases s'effacent. La barre de quota, quand le compte en a une, longe le bord bas de l'en-tête. Le cadre glisse vers la case suivante quand le focus change. Avec une seule case, il n'y a pas de cadre.
 
+Une [conversation épinglée](usage.md#conversations-épinglées) peut être glissée sur la grille de la même façon qu'un compte, depuis la barre latérale ou un en-tête de case, et retirée de la même façon aussi (le ✕ ne fait que la sortir de la grille ; elle reste épinglée). Contrairement à un compte, elle n'est jamais le compte actif, et n'est jamais ajoutée à la grille toute seule : seulement en l'y glissant toi-même.
+
 Les changements d'organisation, et de focus, se font en douceur plutôt que d'un coup (sauf si le système demande de réduire les animations).
 
 ![Glissement d'un compte sur une case : la case est surlignée et propose l'échange](../images/fr-grid-drag.png)

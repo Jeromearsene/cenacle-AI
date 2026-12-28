@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { type Autopush, createAutopush, type PushMessage } from './autopush';
 import {
   createSubscriptionKeys,
-  decryptMessage,
+  decryptPush,
   fromBase64Url,
   type SubscriptionKeys,
 } from './web-push-crypto';
@@ -35,11 +35,25 @@ export interface SubscriptionInfo {
   auth: string;
 }
 
+/** What came for an account: the message if it could be read, and how it came, without its content. */
+export interface PushReceived {
+  /** The message; null when it carried nothing or could not be read. */
+  plain: Buffer | null;
+  /** The coding the service named (`aes128gcm`, `aesgcm`), if it did. */
+  encoding?: string;
+  /** The size of what was delivered (encrypted), 0 when nothing was. */
+  bytes: number;
+  /** The names of the headers that came with it. */
+  headers: string[];
+  /** Why it could not be read, if it could not. */
+  problem?: string;
+}
+
 export interface WebPushOptions {
   load: () => WebPushStore | undefined;
   save: (store: WebPushStore) => void;
-  /** A message came for an account; `plain` is null when it carried nothing readable. */
-  onMessage: (accountId: string, plain: Buffer | null) => void;
+  /** A message came for an account. */
+  onMessage: (accountId: string, received: PushReceived) => void;
   onProblem?: (what: string) => void;
   url?: string;
   newSocket?: Parameters<typeof createAutopush>[0]['newSocket'];
@@ -97,15 +111,21 @@ export function createWebPush(options: WebPushOptions): WebPush {
         return;
       }
       const [accountId, sub] = found;
-      let plain: Buffer | null = null;
-      if (message.data && (message.encoding === undefined || message.encoding === 'aes128gcm')) {
+      const received: PushReceived = {
+        plain: null,
+        bytes: message.data?.length ?? 0,
+        headers: Object.keys(message.headers).slice(0, 8),
+        ...(message.encoding ? { encoding: message.encoding.slice(0, 16) } : {}),
+      };
+      if (message.data) {
         try {
-          plain = decryptMessage(message.data, sub.keys);
-        } catch {
+          received.plain = decryptPush(message.data, message.headers, sub.keys);
+        } catch (error) {
+          received.problem = error instanceof Error ? error.message.slice(0, 40) : 'unreadable';
           options.onProblem?.('a message could not be read');
         }
       }
-      options.onMessage(accountId, plain);
+      options.onMessage(accountId, received);
     },
   });
 

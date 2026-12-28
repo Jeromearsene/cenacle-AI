@@ -213,6 +213,7 @@ import {
   chatPath,
   createWebPush,
   isServerKey,
+  type PushReceived,
   readContent,
   type WebPush,
   type WebPushStore,
@@ -2884,36 +2885,46 @@ function startWebPush(): WebPush {
         /* the subscriptions are made again at the next sign of life of the page */
       }
     },
-    onMessage: (id, plain) => onPushMessage(id, plain),
+    onMessage: (id, received) => onPushMessage(id, received),
     onProblem: (what) => journal.record('push-problem', undefined, { what }),
   });
   webPush.start();
   return webPush;
 }
 
-function onPushMessage(id: string, plain: Buffer | null): void {
+function onPushMessage(id: string, received: PushReceived): void {
   const acc = findAccount(id);
   const view = views.get(id);
   if (!acc || !view) return;
   const origin = new URL(view.webContents.getURL()).origin;
-  const content = plain ? readContent(plain, origin) : undefined;
+  const content = received.plain ? readContent(received.plain, origin) : undefined;
   journal.record('push-received', who(id), {
-    bytes: plain?.length ?? 0,
+    bytes: received.bytes,
+    ...(received.encoding ? { encoding: received.encoding } : {}),
+    headers: received.headers.join(' '),
+    ...(received.problem ? { problem: received.problem } : {}),
     readable: content !== undefined,
     title: Boolean(content?.title),
     body: Boolean(content?.body),
     chat: Boolean(content?.chat),
     ...(content?.shape ? { shape: content.shape } : {}),
   });
-  if (!content || !win || win.isDestroyed()) return;
+  if (!win || win.isDestroyed()) return;
   const seen = win.isFocused() && view.getVisible();
   if (seen) return;
   unread.notify(id, false);
-  notifyAccount(acc, 'site', content.title ?? t('push.fallbackTitle'), content.body ?? '', () => {
-    const path = chatPath(content.chat, origin);
-    if (path && !view.webContents.isDestroyed())
-      void view.webContents.loadURL(new URL(path, origin).href);
-  });
+  // A push that could not be read still means the service has something to show.
+  notifyAccount(
+    acc,
+    'site',
+    content?.title ?? t('push.fallbackTitle'),
+    content?.body ?? (content ? '' : t('push.fallbackBody')),
+    () => {
+      const path = chatPath(content?.chat, origin);
+      if (path && !view.webContents.isDestroyed())
+        void view.webContents.loadURL(new URL(path, origin).href);
+    }
+  );
   if (!win.isFocused() && allows(acc, 'site')) {
     if (isMac) app.dock?.bounce('informational');
     else win.flashFrame(true);

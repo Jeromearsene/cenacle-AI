@@ -47,7 +47,8 @@ test.describe('subscriptions made here', () => {
             ? (JSON.parse(fs.readFileSync(file, 'utf8')) as WebPushStore)
             : undefined,
         save: (store) => fs.writeFileSync(file, JSON.stringify(store)),
-        onMessage: (id, plain) => got.push([id, plain ? plain.toString('utf8') : null]),
+        onMessage: (id, received) =>
+          got.push([id, received.plain ? received.plain.toString('utf8') : null]),
       });
     const push = make();
     const first = await push.subscribe('acc-1', key);

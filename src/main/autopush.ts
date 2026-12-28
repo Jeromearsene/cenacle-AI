@@ -22,6 +22,8 @@ export interface PushMessage {
   data?: Buffer;
   /** The content coding the server names, e.g. "aes128gcm". */
   encoding?: string;
+  /** The headers it names (`encoding`, `encryption`, `crypto_key`), names in lower case with `_`. */
+  headers: Record<string, string>;
 }
 
 interface Socket {
@@ -219,8 +221,13 @@ export function createAutopush(options: AutopushOptions): Autopush {
           const version = typeof parsed.version === 'string' ? parsed.version : '';
           if (!channelID) return;
           const headers = asObject(parsed.headers);
-          const message: PushMessage = { channelID, version };
+          const message: PushMessage = { channelID, version, headers: {} };
           if (typeof parsed.data === 'string') message.data = Buffer.from(parsed.data, 'base64url');
+          for (const [name, value] of Object.entries(headers ?? {}).slice(0, 12)) {
+            if (typeof value === 'string' && value.length <= 600) {
+              message.headers[name.toLowerCase().replace(/-/g, '_')] = value;
+            }
+          }
           if (typeof headers?.encoding === 'string') message.encoding = headers.encoding;
           let code = 100;
           try {

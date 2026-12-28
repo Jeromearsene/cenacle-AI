@@ -149,3 +149,148 @@ export function encryptMessage(
   header[20] = senderPublic.length;
   return Buffer.concat([header, senderPublic, ...records]);
 }
+
+// ------------------------------------------------------------- the older coding, "aesgcm"
+// (draft-ietf-webpush-encryption-04): the salt and the sender's key are not in the body but in two
+// headers, and each record starts with two bytes that say how much padding follows.
+
+const AUTH_INFO = Buffer.from('Content-Encoding: auth\0', 'latin1');
+const lengthPrefixed = (key: Uint8Array): Buffer => {
+  const length = Buffer.alloc(2);
+  length.writeUInt16BE(key.length);
+  return Buffer.concat([length, key]);
+};
+
+/** The value of a parameter of a header such as `dh=...;p256ecdsa=...` or `salt=...;rs=4096`. */
+export function headerParam(header: string | undefined, name: string): string | undefined {
+  for (const part of (header ?? '').split(/[;,]/)) {
+    const [key, ...rest] = part.trim().split('=');
+    if (key === name) return rest.join('=');
+  }
+  return undefined;
+}
+
+function aesgcmKeys(
+  secret: Uint8Array,
+  auth: Uint8Array,
+  receiverPublic: Uint8Array,
+  senderPublic: Uint8Array,
+  salt: Uint8Array
+): { cek: Buffer; nonce: Buffer } {
+  const ikm = Buffer.from(hkdfSync('sha256', secret, auth, AUTH_INFO, 32));
+  const context = Buffer.concat([
+    Buffer.from('P-256\0', 'latin1'),
+    lengthPrefixed(receiverPublic),
+    lengthPrefixed(senderPublic),
+  ]);
+  const info = (label: string) =>
+    Buffer.concat([Buffer.from(`Content-Encoding: ${label}\0`, 'latin1'), context]);
+  return {
+    cek: Buffer.from(hkdfSync('sha256', ikm, salt, info('aesgcm'), 16)),
+    nonce: Buffer.from(hkdfSync('sha256', ikm, salt, info('nonce'), 12)),
+  };
+}
+
+/** Reads a message in the "aesgcm" coding, given its `Encryption` and `Crypto-Key` headers. */
+export function decryptAesgcm(
+  body: Uint8Array,
+  headers: { encryption?: string; cryptoKey?: string },
+  keys: SubscriptionKeys
+): Buffer {
+  const saltText = headerParam(headers.encryption, 'salt');
+  const dh = headerParam(headers.cryptoKey, 'dh');
+  if (!saltText || !dh) throw new Error('missing salt or key');
+  const salt = fromBase64Url(saltText);
+  const senderPublic = fromBase64Url(dh);
+  const rs = Number(headerParam(headers.encryption, 'rs') ?? 4096);
+  if (salt.length !== 16 || senderPublic.length !== 65 || !(rs >= 1 && rs <= 1 << 20)) {
+    throw new Error('unexpected header');
+  }
+  const ecdh = createECDH(CURVE);
+  ecdh.setPrivateKey(fromBase64Url(keys.privateKey));
+  const { cek, nonce } = aesgcmKeys(
+    ecdh.computeSecret(senderPublic),
+    fromBase64Url(keys.auth),
+    fromBase64Url(keys.publicKey),
+    senderPublic,
+    salt
+  );
+  const data = Buffer.from(body);
+  const parts: Buffer[] = [];
+  const size = rs + TAG;
+  for (let at = 0, index = 0; at < data.length; at += size, index++) {
+    const record = data.subarray(at, Math.min(at + size, data.length));
+    if (record.length <= TAG) throw new Error('record too short');
+    const decipher = createDecipheriv('aes-128-gcm', cek, recordNonce(nonce, index));
+    decipher.setAuthTag(record.subarray(record.length - TAG));
+    const plain = Buffer.concat([
+      decipher.update(record.subarray(0, record.length - TAG)),
+      decipher.final(),
+    ]);
+    if (plain.length < 2) throw new Error('bad padding');
+    const pad = plain.readUInt16BE(0);
+    if (2 + pad > plain.length || plain.subarray(2, 2 + pad).some((byte) => byte !== 0)) {
+      throw new Error('bad padding');
+    }
+    parts.push(plain.subarray(2 + pad));
+  }
+  return Buffer.concat(parts);
+}
+
+/** The other side of `decryptAesgcm`, for tests: the body and the two headers. */
+export function encryptAesgcm(
+  plaintext: Uint8Array,
+  receiver: { publicKey: string; auth: string },
+  options: { padding?: number; recordSize?: number } = {}
+): { body: Buffer; encryption: string; cryptoKey: string } {
+  const sender = createECDH(CURVE);
+  sender.generateKeys();
+  const senderPublic = sender.getPublicKey();
+  const receiverPublic = fromBase64Url(receiver.publicKey);
+  const salt = randomBytes(16);
+  const { cek, nonce } = aesgcmKeys(
+    sender.computeSecret(receiverPublic),
+    fromBase64Url(receiver.auth),
+    receiverPublic,
+    senderPublic,
+    salt
+  );
+  const recordSize = options.recordSize ?? 4096;
+  const pad = options.padding ?? 0;
+  const room = recordSize - 2 - pad;
+  const input = Buffer.from(plaintext);
+  const records: Buffer[] = [];
+  for (let at = 0, index = 0; at === 0 || at < input.length; at += room, index++) {
+    const head = Buffer.alloc(2 + pad);
+    head.writeUInt16BE(pad);
+    const cipher = createCipheriv('aes-128-gcm', cek, recordNonce(nonce, index));
+    const sealed = Buffer.concat([
+      cipher.update(Buffer.concat([head, input.subarray(at, at + room)])),
+      cipher.final(),
+    ]);
+    records.push(Buffer.concat([sealed, cipher.getAuthTag()]));
+  }
+  return {
+    body: Buffer.concat(records),
+    encryption: `salt=${toBase64Url(salt)};rs=${recordSize}`,
+    cryptoKey: `dh=${toBase64Url(senderPublic)}`,
+  };
+}
+
+/** What a push service hands over, whichever coding it is in. */
+export function decryptPush(
+  body: Uint8Array,
+  headers: Record<string, string>,
+  keys: SubscriptionKeys
+): Buffer {
+  const encoding = headers.encoding;
+  if (encoding === undefined || encoding === 'aes128gcm') return decryptMessage(body, keys);
+  if (encoding === 'aesgcm') {
+    return decryptAesgcm(
+      body,
+      { encryption: headers.encryption, cryptoKey: headers.crypto_key },
+      keys
+    );
+  }
+  throw new Error('unsupported coding');
+}

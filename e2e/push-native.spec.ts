@@ -83,7 +83,14 @@ test.describe('push subscriptions made by the app', () => {
       await expect.poll(() => journaled(userDataDir, 'push-received'), SAVED).not.toHaveLength(0);
       const [entry] = journaled(userDataDir, 'push-received');
       expect(entry?.account).toMatch(/\(claude\) #/);
-      expect(entry?.detail).toMatchObject({ readable: true, title: true, body: true, chat: false });
+      expect(entry?.detail).toMatchObject({
+        readable: true,
+        title: true,
+        body: true,
+        chat: false,
+        encoding: 'aes128gcm',
+        headers: 'encoding',
+      });
       expect(String(entry?.detail?.shape)).toBe(
         'notification;notification.title;notification.body;data'
       );

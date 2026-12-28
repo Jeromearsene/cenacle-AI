@@ -50,6 +50,7 @@ test.describe('the client of the push service', () => {
     expect(messages[0]?.channelID).toBe('chan-1');
     expect(messages[0]?.data?.toString()).toBe('secret');
     expect(messages[0]?.encoding).toBe('aes128gcm');
+    expect(messages[0]?.headers).toEqual({ encoding: 'aes128gcm' });
     await until(() => fake.received.some((m) => m.messageType === 'ack'));
     expect(fake.received.find((m) => m.messageType === 'ack')).toEqual({
       messageType: 'ack',

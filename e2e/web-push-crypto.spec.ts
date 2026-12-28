@@ -2,9 +2,13 @@ import { expect, test } from '@playwright/test';
 import {
   contentKeys,
   createSubscriptionKeys,
+  decryptAesgcm,
   decryptMessage,
+  decryptPush,
+  encryptAesgcm,
   encryptMessage,
   fromBase64Url,
+  headerParam,
   toBase64Url,
 } from '../src/main/web-push-crypto';
 
@@ -77,5 +81,44 @@ test.describe('web push encryption', () => {
     // (600 bytes in records of 111 bytes of content each)
     expect(decryptMessage(body, keys).toString()).toBe(text);
     expect(decryptMessage(encryptMessage(Buffer.alloc(0), keys), keys).length).toBe(0);
+  });
+
+  test('the older "aesgcm" coding is read, with its padding and several records', async () => {
+    const keys = createSubscriptionKeys();
+    const sent = encryptAesgcm(Buffer.from('{"title":"Hi"}'), keys, { padding: 5 });
+    const headers = { encryption: sent.encryption, cryptoKey: sent.cryptoKey };
+    expect(decryptAesgcm(sent.body, headers, keys).toString()).toBe('{"title":"Hi"}');
+    const text = 'abcdefghij'.repeat(40);
+    const many = encryptAesgcm(Buffer.from(text), keys, { recordSize: 100 });
+    expect(
+      decryptAesgcm(
+        many.body,
+        { encryption: many.encryption, cryptoKey: many.cryptoKey },
+        keys
+      ).toString()
+    ).toBe(text);
+    expect(() => decryptAesgcm(sent.body, headers, createSubscriptionKeys())).toThrow();
+    expect(() => decryptAesgcm(sent.body, { encryption: sent.encryption }, keys)).toThrow(
+      'missing'
+    );
+  });
+
+  test('a push is read in whichever coding the service names, and an unknown one is refused', async () => {
+    const keys = createSubscriptionKeys();
+    const modern = encryptMessage(Buffer.from('one'), keys);
+    expect(decryptPush(modern, {}, keys).toString()).toBe('one');
+    expect(decryptPush(modern, { encoding: 'aes128gcm' }, keys).toString()).toBe('one');
+    const old = encryptAesgcm(Buffer.from('two'), keys);
+    expect(
+      decryptPush(
+        old.body,
+        { encoding: 'aesgcm', encryption: old.encryption, crypto_key: old.cryptoKey },
+        keys
+      ).toString()
+    ).toBe('two');
+    expect(() => decryptPush(modern, { encoding: 'other' }, keys)).toThrow('unsupported');
+    expect(headerParam('dh=abc;p256ecdsa=def', 'p256ecdsa')).toBe('def');
+    expect(headerParam('salt=x, rs=4096', 'rs')).toBe('4096');
+    expect(headerParam(undefined, 'dh')).toBeUndefined();
   });
 });

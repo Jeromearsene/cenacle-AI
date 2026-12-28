@@ -193,15 +193,50 @@ export function chatPath(target: unknown, origin: string): string | undefined {
   }
 }
 
-const fieldNames = (value: unknown, prefix: string, out: string[], depth: number): void => {
+// The names of the fields of a message, each once (a value is never kept): to learn what a service
+// sends, in as few characters as the journal allows.
+const fieldNames = (value: unknown, out: Set<string>, depth: number): void => {
   const object = asObject(value);
-  if (!object || out.length >= 30) return;
-  for (const [name, inner] of Object.entries(object).slice(0, 20)) {
-    const safe = /^[A-Za-z_][A-Za-z0-9_]{0,29}$/.test(name) ? name : '?';
-    out.push(prefix + safe);
-    if (depth < 2) fieldNames(inner, `${prefix}${safe}.`, out, depth + 1);
+  if (!object || out.size >= 40) return;
+  for (const [name, inner] of Object.entries(object).slice(0, 25)) {
+    out.add(/^[A-Za-z_][A-Za-z0-9_]{0,29}$/.test(name) ? name : '?');
+    if (depth < 2) fieldNames(inner, out, depth + 1);
   }
 };
+
+const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+// Some services put the message's own fields in a JSON text inside it (`data.payload`).
+const inner = (place: Record<string, unknown> | undefined): Record<string, unknown> | undefined => {
+  const text = place?.payload;
+  if (typeof text !== 'string' || text.length > 20_000 || !text.startsWith('{')) return undefined;
+  try {
+    return asObject(JSON.parse(text));
+  } catch {
+    return undefined;
+  }
+};
+
+// The conversation a message is about: an address of the service itself in the usual fields or in
+// any text of the message, or else the id of a conversation named as such.
+function findChat(places: Array<Record<string, unknown>>, origin: string): string | undefined {
+  for (const name of ['targetUrl', 'click_action', 'link', 'url']) {
+    for (const place of places) {
+      const chat = chatPath(place[name], origin);
+      if (chat) return chat;
+    }
+  }
+  for (const place of places) {
+    for (const [name, value] of Object.entries(place)) {
+      if (typeof value !== 'string') continue;
+      const chat = chatPath(value, origin);
+      if (chat) return chat;
+      if (/^(conversation|chat)_?(uuid|id)$/i.test(name) && UUID.test(value))
+        return `/chat/${value}`;
+    }
+  }
+  return undefined;
+}
 
 /**
  * What a push message says, whichever of the usual places a service puts it in (the message itself,
@@ -217,19 +252,22 @@ export function readContent(plain: Uint8Array, origin: string): PushContent | un
   }
   const root = asObject(parsed);
   if (!root) return undefined;
+  const data = asObject(root.data);
   const places = [
     asObject(root.notification),
-    asObject(root.data),
-    asObject(asObject(root.data)?.notification),
+    data,
+    inner(data),
+    asObject(data?.notification),
     root,
   ].filter((place): place is Record<string, unknown> => place !== undefined);
   const find = (name: string) => places.map((place) => place[name]).find((v) => v !== undefined);
-  const names: string[] = [];
-  fieldNames(root, '', names, 0);
-  const content: PushContent = { shape: names.join(';').slice(0, 400) };
+  const names = new Set<string>();
+  fieldNames(root, names, 0);
+  fieldNames(inner(data), names, 1);
+  const content: PushContent = { shape: [...names].join(' ').slice(0, 400) };
   const title = clean(find('title'), 200);
   const body = clean(find('body'), 300);
-  const chat = chatPath(find('targetUrl') ?? find('click_action') ?? find('link'), origin);
+  const chat = findChat(places, origin);
   if (title) content.title = title;
   if (body) content.body = body;
   if (chat) content.chat = chat;

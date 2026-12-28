@@ -91,9 +91,7 @@ test.describe('push subscriptions made by the app', () => {
         encoding: 'aes128gcm',
         headers: 'encoding',
       });
-      expect(String(entry?.detail?.shape)).toBe(
-        'notification;notification.title;notification.body;data'
-      );
+      expect(String(entry?.detail?.shape)).toBe('notification title body data');
       expect(fs.readFileSync(path.join(userDataDir, 'diagnostics.json'), 'utf8')).not.toContain(
         secret
       );

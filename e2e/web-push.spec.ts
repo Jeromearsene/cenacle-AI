@@ -168,8 +168,21 @@ test.describe('what a message says', () => {
       data: { title: 'secret title', odd: { x: 1 } },
       'a b': 1,
     });
-    expect(content?.shape).toBe('from;data;data.title;data.odd;data.odd.x;?');
+    expect(content?.shape).toBe('from data title odd x ?');
     expect(content?.shape).not.toContain('secret');
+  });
+
+  test('the conversation is found in the fields a service uses, in a text inside the message, or by its id', () => {
+    const id = '3f2a1c9e-1111-4222-8333-444455556666';
+    expect(read({ data: { url: `/chat/${id}` } })?.chat).toBe(`/chat/${id}`);
+    expect(
+      read({ data: { payload: JSON.stringify({ targetUrl: `${origin}/chat/${id}` }) } })?.chat
+    ).toBe(`/chat/${id}`);
+    expect(read({ data: { conversation_uuid: id, other: 'x' } })?.chat).toBe(`/chat/${id}`);
+    expect(read({ data: { conversationUuid: id } })?.chat).toBe(`/chat/${id}`);
+    expect(read({ data: { chat_id: 'not-a-uuid' } })?.chat).toBeUndefined();
+    expect(read({ data: { hub_chat: 'true', account_uuid: id } })?.chat).toBeUndefined();
+    expect(read({ data: { payload: JSON.stringify({ a: 1 }) } })?.shape).toBe('data payload a');
   });
 
   test('what is not an object, or not JSON, gives nothing', () => {

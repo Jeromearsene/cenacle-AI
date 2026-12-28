@@ -112,7 +112,7 @@ export function AccountItem({
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
       data-account-id={account.id}
       title={accountTitle}
-      class={`account group relative flex cursor-pointer flex-col justify-center rounded-[7px] px-2 hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${active ? 'active bg-active' : ''} ${outsideGrid ? 'outside' : ''} ${dragging ? 'dragging opacity-40' : ''}`}
+      class={`account group relative flex cursor-pointer flex-col justify-center rounded-[7px] px-2 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${active ? 'active bg-active' : 'hover:bg-hover'} ${outsideGrid ? 'outside' : ''} ${dragging ? 'dragging opacity-40' : ''}`}
       onPointerDown={(e) => {
         // A press on the buttons or the rename field stays a plain click.
         if (!editing && !(e.target as Element).closest('button, input')) onDragStart(e);

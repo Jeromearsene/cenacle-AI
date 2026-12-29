@@ -111,6 +111,9 @@ src/main/response-probe.ts         lit la forme des réponses JSON / flux d'év�
 src/main/json-shape.ts             forme d'une réponse JSON, pour l'enregistreur de session
 src/main/proto-shape.ts            forme d'une réponse protobuf, pour l'enregistreur de session
 src/main/notification-test.ts      outil de dev : « Tester les notifications »
+src/main/web-push.ts               les abonnements push que l'app fait pour les pages de service, et ce que dit un push
+src/main/autopush.ts               connexion au service push de Mozilla (WebSocket, sans Electron)
+src/main/web-push-crypto.ts        clés et déchiffrement des messages Web Push (aes128gcm et aesgcm)
 src/preload/index.ts               pont minimal vers l'interface (contextBridge)
 src/preload/service.ts             preload des pages de service : n'expose rien ; habille les notifications, lit le bandeau de limite, garde le panneau latéral fermé
 src/shared/grid.ts                 arbre de la grille : dépôts, redimensionnement, géométrie (pur, testé)

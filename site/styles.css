@@ -1143,8 +1143,8 @@ svg {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 52px;
-  padding: 0 10px;
+  min-height: 52px;
+  padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--panel);
@@ -1162,6 +1162,17 @@ svg {
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The start of the reply, as the system notification shows it. */
+.toast small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .avatar {

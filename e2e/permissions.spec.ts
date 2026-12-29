@@ -57,7 +57,9 @@ test.describe('permissions seen by a service page', () => {
         `navigator.permissions.query({ name: ${JSON.stringify(name)} }).then((r) => r.state)`
       );
     await expect.poll(() => state('microphone')).toBe('granted');
-    await expect.poll(() => state('notifications')).toBe('granted');
+    // Granted, but a Claude page the app holds no push subscription for is shown as one that was
+    // never asked, which reads 'prompt' (see `account:probe-first-run`); the policy itself is above.
+    await expect.poll(() => state('notifications')).toMatch(/^(granted|prompt)$/);
     await expect.poll(() => state('camera')).toBe('denied');
     await expect.poll(() => state('geolocation')).toBe('denied');
   });

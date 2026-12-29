@@ -112,9 +112,11 @@ test.describe('notification test: the page', () => {
     const [id] = await waitForServices(app, new URL(service.url).origin, 1);
     const raw = await evalIn(app, id as number, webProbeScript('Test', 'body', 300));
     const outcome = parseWebOutcome(raw);
-    // The permission policy grants notifications; what the system then does with the
-    // notification (a banner or not) depends on the machine, so any of these events will do.
-    expect(outcome.permission).toBe('granted');
+    // The permission policy grants notifications; a Claude page the app holds no push subscription
+    // for is shown as if it had never been asked (so it subscribes when notifications are switched
+    // on), which reads 'default'. What the system then does with the notification (a banner or not)
+    // depends on the machine, so any of these events will do.
+    expect(['granted', 'default']).toContain(outcome.permission);
     expect(['show', 'error', 'timeout']).toContain(outcome.event);
   });
 });
@@ -137,6 +139,7 @@ test.describe('View → Development submenu', () => {
       'Developer tools (active account)',
       'resource-usage',
       'test-notifications',
+      'push-first-run',
       'capture-search-dom',
       'capture-send-requests',
       'capture-conversation-dom',

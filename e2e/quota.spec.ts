@@ -858,12 +858,50 @@ test('limit reached: pill, countdown and hourglass bar in the sidebar', async ({
   await evalIn(app, id as number, showBanner(`You are out of free messages until ${clockIn(2)}.`));
   await expect(sidebar.locator('.account .quota-pill')).toHaveText('Full');
   await expect(sidebar.locator('.account .quota-bar')).toBeVisible();
-  // the time of the reset, and the time left in a pill of its own
+  // the time of the reset, then the time left as plain text
   await expect(sidebar.locator('.account .quota-at')).toContainText('back at');
-  await expect(sidebar.locator('.account .quota-left')).toHaveText(/^in \d/);
+  await expect(sidebar.locator('.account .quota-left')).toHaveText(/^· in \d/);
   const now = Number(await sidebar.locator('.account .quota-bar').getAttribute('aria-valuenow'));
   expect(now).toBeGreaterThan(30);
   expect(now).toBeLessThan(50);
+});
+
+test('limit reached: the pill ends the reset line, and the hover buttons take the marks place', async ({
+  launch,
+  service,
+}) => {
+  const { app, sidebar } = await launch();
+  const [id] = await waitForServices(app, service.url, 1);
+  // two accounts: the grid gives each row its drawing of the grid
+  await addAccount(sidebar, 'ChatGPT');
+  await sidebar.getByRole('radio', { name: 'Grid' }).click();
+  await evalIn(app, id as number, showBanner(`You are out of free messages until ${clockIn(2)}.`));
+
+  const row = sidebar.locator('#accounts .account').first();
+  const pill = row.locator('.quota-detail .quota-pill');
+  await expect(pill).toHaveText('Full');
+  const box = async (selector: string) => {
+    const found = await row.locator(selector).boundingBox();
+    if (!found) throw new Error(`${selector} is not shown`);
+    return found;
+  };
+  const line = await box('.quota-detail');
+  const end = await box('.quota-pill');
+  expect(end.x + end.width).toBeCloseTo(line.x + line.width, 0);
+
+  await sidebar.mouse.move(0, 0);
+  const rest = await box('.quota-pill');
+  await expect(row.locator('[data-testid="grid-place"]')).toBeVisible();
+  await row.hover();
+  await expect(row.locator('.actions')).toBeVisible();
+  await expect(row.locator('[data-testid="grid-place"]')).toBeHidden();
+  expect(await box('.quota-pill')).toEqual(rest);
+  const buttons = await box('.actions');
+  expect(buttons.x + buttons.width).toBeCloseTo(line.x + line.width, 0);
+
+  // the middle of the first line is still the account, not one of the buttons
+  await row.click({ position: { x: line.width / 2 + 8, y: 18 } });
+  await expect(row).toHaveAttribute('aria-current', 'true');
 });
 
 test('limit reached: the reset line and the bar start under the logo', async ({
@@ -1133,7 +1171,7 @@ test('the first message after a reset opens a window and shows the next reset', 
   await page(reply('d', true));
   await expect(sidebar.locator('.account .session-detail')).toBeVisible();
   await expect(sidebar.locator('.account .session-at')).toContainText('resets ≈');
-  await expect(sidebar.locator('.account .session-left')).toHaveText(/^in 5 h 0\d$/);
+  await expect(sidebar.locator('.account .session-left')).toHaveText(/^· in 5 h 0\d$/);
   const percent = Number(
     await sidebar.locator('.account .session-bar').getAttribute('aria-valuenow')
   );
@@ -1197,7 +1235,7 @@ test('the estimated window and the end of a limit survive a restart of the app',
   const third = await launch({ lang: 'fr' });
   await expect(third.sidebar.locator('.account .session-at')).toHaveText(text ?? '');
   const left = third.sidebar.locator('.account .session-left');
-  await expect(left).toHaveText(/^dans (5 h 0\d|4 h 5\d)$/);
+  await expect(left).toHaveText(/^· dans (5 h 0\d|4 h 5\d)$/);
 });
 
 // A window that ended is known from the state saved at the last launch: no need to wait for a reset.

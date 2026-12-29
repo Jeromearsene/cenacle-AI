@@ -103,6 +103,9 @@ export function AccountItem({
     ]
       .filter(Boolean)
       .join('\n') || undefined;
+  // A shortcut being shown hides the hover buttons, so nothing has to make room for them.
+  const giveWay = shortcut ? '' : 'group-focus-within:hidden group-hover:hidden';
+
   return (
     // biome-ignore lint/a11y/useSemanticElements: the row contains other buttons (rename, delete); a nested <button> would be invalid
     <div
@@ -173,7 +176,7 @@ export function AccountItem({
               aria-label={t(resume === 'armed' ? 'resume.mark' : 'resume.proposedMark')}
               title={t(resume === 'armed' ? 'resume.mark' : 'resume.proposedMark')}
               data-testid={resume === 'armed' ? 'resume-mark' : 'resume-proposed-mark'}
-              class={`relative grid size-[18px] flex-none place-items-center ${resume === 'proposed' ? 'text-proposal-ink' : 'text-accent-ink'}`}
+              class={`relative grid size-[18px] flex-none place-items-center ${resume === 'proposed' ? 'text-proposal-ink' : 'text-accent-ink'} ${giveWay}`}
             >
               <ResumeIcon />
               {resume === 'proposed' && (
@@ -182,38 +185,37 @@ export function AccountItem({
             </span>
           )}
           {relaunch && scheduled !== true && resume !== 'armed' && resume !== 'proposed' && (
-            // The hover buttons below hold the same icon, pressed: the mark gives way to them,
-            // unless a shortcut is shown (the buttons are hidden then).
+            // The hover buttons hold the same icon, pressed.
             <span
               role="img"
               aria-label={t('relaunch.mark')}
               title={t('relaunch.mark')}
               data-testid="relaunch-mark"
-              class={`grid size-[18px] flex-none place-items-center text-accent ${shortcut ? '' : 'group-focus-within:hidden group-hover:hidden'}`}
+              class={`grid size-[18px] flex-none place-items-center text-accent ${giveWay}`}
             >
               <RelaunchIcon />
             </span>
           )}
-          {gridCells && <GridPlaceMark cells={gridCells} id={account.id} color={account.color} />}
+          {gridCells && (
+            <span class={`flex flex-none ${giveWay}`}>
+              <GridPlaceMark cells={gridCells} id={account.id} color={account.color} />
+            </span>
+          )}
           {unread && (
             <span
               role="img"
               aria-label={t('account.unread')}
               title={t('account.unread')}
-              class="unread-dot size-[7px] flex-none rounded-full bg-accent"
+              class={`unread-dot size-[7px] flex-none rounded-full bg-accent ${giveWay}`}
             />
           )}
-          {shortcut ? (
+          {shortcut && (
             <kbd class="shortcut flex-none rounded-full border border-line bg-bg px-2 font-sans text-[11px] font-medium text-muted">
               {shortcut}
             </kbd>
-          ) : (
-            quota && (
-              <span class="flex-none group-focus-within:hidden group-hover:hidden">
-                <QuotaPill info={quota} now={now} t={t} locale={locale} />
-              </span>
-            )
           )}
+          {/* They take the place of the marks, at the far end: nothing slides under the pointer, and
+            the middle of the row still opens the account. */}
           <span
             class={`actions gap-0.5 ${shortcut ? 'hidden' : 'hidden group-focus-within:flex group-hover:flex'}`}
           >
@@ -242,10 +244,11 @@ export function AccountItem({
             <span class="quota-at">
               {t('quota.backAt', { time: formatTime(quota.resetsAt, locale) })}
             </span>
-            <span
-              class={`quota-left whitespace-nowrap rounded-full px-1.5 py-px font-medium tabular-nums ${tone.pill}`}
-            >
-              {t('quota.left', { left: formatRemaining(quota.resetsAt - now) })}
+            <span class="quota-left whitespace-nowrap tabular-nums">
+              · {t('quota.left', { left: formatRemaining(quota.resetsAt - now) })}
+            </span>
+            <span class="ml-auto">
+              <QuotaPill info={quota} now={now} t={t} locale={locale} />
             </span>
           </span>
           <QuotaBar info={quota} now={now} class="h-1" />
@@ -255,8 +258,8 @@ export function AccountItem({
         <div class="session-detail flex flex-col gap-1.5 pb-1.5">
           <span class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-quota-est">
             <SessionAt session={session} now={now} t={t} locale={locale} />
-            <span class="session-left whitespace-nowrap rounded-full bg-quota-est/10 px-1.5 py-px font-medium tabular-nums">
-              {t('quota.left', { left: formatRemaining(session.resetsAt - now) })}
+            <span class="session-left whitespace-nowrap tabular-nums">
+              · {t('quota.left', { left: formatRemaining(session.resetsAt - now) })}
             </span>
           </span>
           <SessionBar session={session} now={now} class="h-1" />

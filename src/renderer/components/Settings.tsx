@@ -262,7 +262,9 @@ export function Settings({
             {page === 'layouts' && <LayoutsPage state={state} onShown={onClose} />}
             {page === 'accounts' && <AccountsPage state={state} navigate={navigate} />}
             {page === 'automation' && <AutomationPage state={state} initial={subject} />}
-            {page === 'notifications' && <NotificationsPage state={state} initial={account} />}
+            {page === 'notifications' && (
+              <NotificationsPage state={state} initial={account} onShown={onClose} />
+            )}
             {page === 'shortcuts' && <ShortcutsPage state={state} focused={shortcut} />}
             {page === 'diagnostics' && <DiagnosticsPage />}
           </div>

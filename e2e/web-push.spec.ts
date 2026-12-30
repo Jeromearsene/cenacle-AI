@@ -57,6 +57,8 @@ test.describe('subscriptions made here', () => {
     expect(Buffer.from(first.auth, 'base64url')).toHaveLength(16);
     expect(fake.received.find((m) => m.messageType === 'register')?.key).toBe(key);
     expect(push.has('acc-1')).toBe(true);
+    // Nothing has come yet.
+    expect(push.subscribed()).toEqual({ 'acc-1': { lastAt: null } });
     // The same key again: the same subscription, with nothing asked of the service.
     const registers = fake.received.filter((m) => m.messageType === 'register').length;
     expect(await push.subscribe('acc-1', key)).toEqual(first);
@@ -78,6 +80,11 @@ test.describe('subscriptions made here', () => {
     });
     await until(() => got.length === 1);
     expect(got[0]).toEqual(['acc-1', '{"title":"Hi"}']);
+    // The moment a message last came is kept with the subscription.
+    const lastAt = push.subscribed()['acc-1']?.lastAt;
+    expect(lastAt).toBeGreaterThan(Date.now() - 60_000);
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8')) as WebPushStore;
+    expect(saved.subscriptions['acc-1']?.lastAt).toBe(lastAt);
 
     // One that is not for these keys is told as unreadable, not lost.
     const wrong = encryptMessage(Buffer.from('x'), {

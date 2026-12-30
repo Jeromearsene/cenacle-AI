@@ -1639,16 +1639,19 @@ function publicState(): PublicState {
     localeOverride: state.localeOverride,
     theme: state.theme,
     palette: PALETTE,
-    providers: Object.values(PROVIDERS).map(({ id, label, autoSend, usageBanner }) => {
-      const icon = bundledIcons[id] ?? state.providerIcons[id];
-      return {
-        id,
-        label,
-        ...(icon ? { icon } : {}),
-        ...(autoSend ? { autoSend: true as const } : {}),
-        ...(usageBanner ? { usageBanner: true as const } : {}),
-      };
-    }),
+    providers: Object.values(PROVIDERS).map(
+      ({ id, label, autoSend, usageBanner, webPush: push }) => {
+        const icon = bundledIcons[id] ?? state.providerIcons[id];
+        return {
+          id,
+          label,
+          ...(icon ? { icon } : {}),
+          ...(autoSend ? { autoSend: true as const } : {}),
+          ...(usageBanner ? { usageBanner: true as const } : {}),
+          ...(push ? { webPush: true as const } : {}),
+        };
+      }
+    ),
     accounts: state.accounts,
     activeId: state.activeId,
     unread: unread.ids(),
@@ -1693,6 +1696,7 @@ function publicState(): PublicState {
     },
     resume: { mode: state.resumeMode, text: state.resumeText },
     notifications: state.notifications,
+    push: webPush?.subscribed() ?? {},
   };
 }
 
@@ -2894,6 +2898,8 @@ function startWebPush(): WebPush {
 }
 
 function onPushMessage(id: string, received: PushReceived): void {
+  // The settings say when a message last came.
+  notify();
   const acc = findAccount(id);
   const view = views.get(id);
   if (!acc || !view) return;
@@ -2943,6 +2949,7 @@ ipcMain.handle('account:push-subscribe', async (event, key: unknown) => {
   try {
     const made = await startWebPush().subscribe(acc.id, key);
     journal.record('push-subscribed', who(acc.id), { host: new URL(made.endpoint).hostname });
+    notify();
     return made;
   } catch (error) {
     journal.record('push-problem', who(acc.id), {

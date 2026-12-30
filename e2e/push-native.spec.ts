@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { encryptMessage } from '../src/main/web-push-crypto';
 import { startFakeAutopush } from './fake-autopush';
-import { evalIn, expect, test, waitForServices } from './fixtures';
+import { evalIn, expect, openSettings, test, waitForServices } from './fixtures';
 
 function journaled(userDataDir: string, event: string) {
   try {
@@ -28,9 +28,15 @@ test.describe('push subscriptions made by the app', () => {
   }) => {
     const fake = await startFakeAutopush();
     try {
-      const { app } = await launch({ env: { CENACLE_AUTOPUSH_URL: fake.url } });
+      const { app, sidebar } = await launch({ env: { CENACLE_AUTOPUSH_URL: fake.url } });
       const origin = new URL(service.url).origin;
       const [view] = await waitForServices(app, origin, 1);
+
+      // The settings tell which accounts the service's own notifications reach.
+      const panel = await openSettings(sidebar, 'notifications');
+      const status = panel.getByTestId('push-status');
+      await expect(status).toHaveAttribute('data-state', 'todo');
+      await expect(status).toContainText('Still to do');
       // Without a subscription of the app, the page is told the permission was never asked: that
       // is what makes a Claude page subscribe when notifications are switched on.
       expect(await evalIn<string>(app, view as number, 'Notification.permission')).toBe('default');
@@ -58,6 +64,16 @@ test.describe('push subscriptions made by the app', () => {
       ) as { endpoint: string; p256dh: string; auth: string; same: boolean };
       const register = fake.received.find((m) => m.messageType === 'register');
       expect(register?.key).toBe(SERVER_KEY);
+      await expect(status).toHaveAttribute('data-state', 'done');
+      await expect(status).toContainText('Set up for all 1 accounts');
+      // The account itself says no message came yet.
+      await panel
+        .getByRole('radiogroup', { name: 'Account being set' })
+        .getByRole('radio')
+        .nth(1)
+        .click();
+      await expect(status).toHaveAttribute('data-state', 'on');
+      await expect(status).toContainText('None received yet');
       expect(seen.endpoint).toBe(`https://push.test/wpush/v2/${String(register?.channelID)}`);
       expect(seen.same).toBe(true);
       expect(Buffer.from(seen.p256dh, 'base64url')).toHaveLength(65);
@@ -76,6 +92,7 @@ test.describe('push subscriptions made by the app', () => {
         headers: { encoding: 'aes128gcm' },
       });
       await expect.poll(() => journaled(userDataDir, 'push-received'), SAVED).not.toHaveLength(0);
+      await expect(status).toContainText('Last one received');
       const [entry] = journaled(userDataDir, 'push-received');
       expect(entry?.account).toMatch(/\(claude\) #/);
       expect(entry?.detail).toMatchObject({

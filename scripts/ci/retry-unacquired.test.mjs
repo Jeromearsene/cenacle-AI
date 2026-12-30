@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { decide, isUnacquired, MAX_ATTEMPTS, retryUnacquired, run } from './retry-unacquired.mjs';
+import {
+  decide,
+  isUnacquired,
+  MAX_ATTEMPTS,
+  releaseTag,
+  retryUnacquired,
+  run,
+} from './retry-unacquired.mjs';
 
 const REPO = 'Jeromearsene/cenacle-ai';
 
@@ -319,4 +326,70 @@ test('retryUnacquired: a release run again by hand during the wait is left alone
     assert.deepEqual(decision, { retry: false, reason: 'it was run again during the wait' });
     assert.deepEqual(rerunCalls(calls), []);
   }
+});
+
+test('releaseTag: read from the installer jobs that ran', () => {
+  const jobs = [
+    job(1, 'Version or tag', 'success'),
+    job(2, 'Installers (macos-latest, v1.3.0)', 'cancelled'),
+  ];
+  assert.equal(releaseTag(jobs), 'v1.3.0');
+  assert.equal(releaseTag([job(1, 'Installers (macos-latest, )', 'skipped')]), null);
+  assert.equal(releaseTag([job(1, 'Version or tag', 'cancelled')]), null);
+});
+
+/** A release at its last attempt, with `issues` already open. POSTed issues are kept. */
+function spentRelease(issues = [], attempt = MAX_ATTEMPTS) {
+  const state = releaseState(attempt);
+  state.jobs = [job(20, 'Installers (macos-latest, v1.3.0)', 'cancelled')];
+  const fake = fakeApi(state);
+  const opened = [];
+  const api = async (path, options = {}) => {
+    if (path.startsWith(`repos/${REPO}/issues?`)) return issues;
+    if (path === `repos/${REPO}/issues` && options.method === 'POST') {
+      opened.push(options.body);
+      return { number: 7 };
+    }
+    return fake.api(path, options);
+  };
+  return { api, opened, state, calls: fake.calls };
+}
+
+test('retryUnacquired: a release with no attempt left gets an issue with its tag', async () => {
+  const { api, opened, calls } = spentRelease();
+  const decision = await retryUnacquired({ api, repo: REPO, runId: 4242 });
+  assert.equal(decision.retry, false);
+  assert.match(decision.reason, /opened issue #7 for v1\.3\.0/);
+  assert.equal(opened.length, 1);
+  assert.equal(opened[0].title, 'Release v1.3.0 needs to be run again');
+  assert.match(opened[0].body, /tag `v1\.3\.0`/);
+  assert.deepEqual(rerunCalls(calls), []);
+});
+
+test('retryUnacquired: no second issue for the same tag, and none in a dry run', async () => {
+  const known = spentRelease([{ number: 3, title: 'Release v1.3.0 needs to be run again' }]);
+  const first = await retryUnacquired({ api: known.api, repo: REPO, runId: 4242 });
+  assert.match(first.reason, /issue #3 is already open/);
+  assert.deepEqual(known.opened, []);
+
+  const dry = spentRelease();
+  const second = await retryUnacquired({ api: dry.api, repo: REPO, runId: 4242, dryRun: true });
+  assert.match(second.reason, /would open an issue for v1\.3\.0/);
+  assert.deepEqual(dry.opened, []);
+});
+
+test('retryUnacquired: no issue with attempts left, for a CI run or a real failure', async () => {
+  const early = spentRelease([], MAX_ATTEMPTS - 1);
+  await retryUnacquired({ api: early.api, repo: REPO, runId: 4242, sleep: fakeSleep().sleep });
+  assert.deepEqual(early.opened, []);
+
+  const ci = spentRelease();
+  ci.state.run.name = 'CI';
+  await retryUnacquired({ api: ci.api, repo: REPO, runId: 4242 });
+  assert.deepEqual(ci.opened, []);
+
+  const broken = spentRelease();
+  broken.state.annotations = { 20: ['Process completed with exit code 1'] };
+  await retryUnacquired({ api: broken.api, repo: REPO, runId: 4242 });
+  assert.deepEqual(broken.opened, []);
 });

@@ -6,13 +6,14 @@
 // there is to do. This script does it, but only when it is sure that this is the only thing that
 // went wrong; anything else (a test that failed, a run cancelled by hand or by a newer push) is
 // left for a person to look at. A release is not run again at once: the runners need time to free
-// up, so the script waits first (see RELEASE_WAIT_MINUTES).
+// up, so the script waits first (see RELEASE_WAIT_MINUTES). When the attempts of a release are
+// spent, it opens an issue with the tag to run by hand.
 //
 //   node scripts/ci/retry-unacquired.mjs --run 123456789 [--attempt 1] [--dry-run]
 //
 // It is started by .github/workflows/retry-unacquired.yml when a CI or Release run ends badly.
-// GITHUB_TOKEN (or GH_TOKEN) is needed, with the `actions: write` and `checks: read` permissions;
-// GITHUB_REPOSITORY (owner/name) tells which repository, or pass --repo. `--dry-run` only says
+// GITHUB_TOKEN (or GH_TOKEN) is needed, with the `actions: write`, `checks: read` and
+// `issues: write` permissions; GITHUB_REPOSITORY (owner/name) tells which repository, or pass --repo. `--dry-run` only says
 // what it would do.
 
 import { appendFile } from 'node:fs/promises';
@@ -75,9 +76,43 @@ export function decide({ attempt, jobs, annotations, headIsCurrent = true }) {
   };
 }
 
+/**
+ * The tag a release run was building, read from the names of its installer jobs, "Installers
+ * (macos-latest, v1.2.3)" (see release.yml): a manual run does not give its inputs to the API.
+ * null when the run built nothing.
+ */
+export function releaseTag(jobs) {
+  for (const job of jobs) {
+    const match = /^Installers \([^,()]+, (v\d+\.\d+\.\d+)\)$/.exec(job.name);
+    if (match && job.conclusion !== 'skipped') return match[1];
+  }
+  return null;
+}
+
+/** Opens an issue asking to run a release by hand, unless one is already open. */
+async function reportSpentRelease({ api, repo, tag, workflowRun, lost, dryRun }) {
+  const title = `Release ${tag} needs to be run again`;
+  // Those this workflow opened: a short list, whatever the number of issues of the repository.
+  const open = await api(
+    `repos/${repo}/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100`
+  );
+  const existing = open.find((issue) => issue.title === title);
+  if (existing) return `issue #${existing.number} is already open for ${tag}`;
+  if (dryRun) return `would open an issue for ${tag}`;
+  const body = [
+    `The release run got no runner and its ${MAX_ATTEMPTS} attempts are spent: ${workflowRun.html_url}`,
+    '',
+    `Jobs without a runner: ${lost.map((job) => job.name).join(', ')}.`,
+    '',
+    `Run it by hand (Actions > Release > Run workflow) with the tag \`${tag}\`, then close this issue.`,
+  ].join('\n');
+  const issue = await api(`repos/${repo}/issues`, { method: 'POST', body: { title, body } });
+  return `opened issue #${issue.number} for ${tag}`;
+}
+
 /** GitHub REST API, with a token if there is one. `fetchImpl` is injectable for the tests. */
 export function makeApi({ token, fetchImpl = fetch }) {
-  return async function api(path, { method = 'GET' } = {}) {
+  return async function api(path, { method = 'GET', body } = {}) {
     const response = await fetchImpl(`https://api.github.com/${path}`, {
       method,
       headers: {
@@ -86,6 +121,7 @@ export function makeApi({ token, fetchImpl = fetch }) {
         'user-agent': 'cenacle-retry-unacquired',
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
+      ...(body ? { body: JSON.stringify(body) } : {}),
     });
     if (!response.ok) {
       const error = new Error(`${method} ${path} answered ${response.status}`);
@@ -156,6 +192,18 @@ export async function retryUnacquired({
     !(await isHeadCurrent(api, repo, workflowRun))
   ) {
     decision = decide({ attempt: asked, jobs, annotations, headIsCurrent: false });
+  }
+
+  // No attempt left for a release that still lacks runners: somebody has to know.
+  if (workflowRun.name === RELEASE_WORKFLOW && asked >= MAX_ATTEMPTS) {
+    const lost = jobs.filter(
+      (job) => FAILED.has(job.conclusion) && isUnacquired(annotations.get(job.id) ?? [])
+    );
+    const tag = releaseTag(jobs);
+    if (lost.length > 0 && tag) {
+      const report = await reportSpentRelease({ api, repo, tag, workflowRun, lost, dryRun });
+      return { retry: false, reason: `${decision.reason}; ${report}` };
+    }
   }
 
   if (decision.retry && !dryRun) {

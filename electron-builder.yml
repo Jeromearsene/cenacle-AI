@@ -21,6 +21,8 @@ publish:
   repo: cenacle-AI
   # Only describes where updates come from (and writes latest*.yml): the installers are uploaded
   # by the release workflow, which runs `yarn dist --publish never`.
+# macOS: signs the app again with the release certificate, when there is one.
+afterSign: scripts/signing/sign-mac.mjs
 
 mac:
   category: public.app-category.productivity
@@ -30,6 +32,7 @@ mac:
   # (tested). Hardened runtime is off because, with an ad-hoc signature, it makes macOS reject
   # Electron's own pre-signed frameworks (electron-builder's documentation). This is not a
   # Developer ID signature: macOS still warns at the first launch and cannot auto-update the app.
+  # Releases replace this signature with the project's self-signed certificate (afterSign).
   identity: "-"
   hardenedRuntime: false
   target:

@@ -158,17 +158,39 @@ jobs:
         run: xvfb-run --auto-servernum yarn test:e2e --shard=${{ matrix.shard }}
 
       # The release workflow builds the macOS app as "Cenacle.app" (see release.yml). Checks that
-      # it packages that way and that the bundle comes out validly signed (ad hoc). Once is
-      # enough: only the first shard does it.
-      - name: Check the macOS packaging (name and ad-hoc signature)
+      # it packages that way and signs as a release does, with a throwaway certificate: a later
+      # build must satisfy the requirement of an earlier one (what Homebrew checks on upgrade),
+      # and the app must start. Once is enough: only the first shard does it.
+      - name: Check the macOS packaging (name and signature)
         if: runner.os == 'macOS' && startsWith(matrix.shard, '1/')
         env:
           # electron-builder skips signing on pull requests so that a certificate is never
-          # exposed to them; here the signature is ad hoc, there is no certificate or secret.
+          # exposed to them; this one is made here and thrown away, no secret is involved.
           CSC_FOR_PULL_REQUEST: "true"
         run: |
+          sh scripts/signing/create-mac-cert.sh "$RUNNER_TEMP/signing" >/dev/null
+          export MAC_SIGN_P12="$(base64 < "$RUNNER_TEMP/signing/cenacle-signing.p12")"
+          export MAC_SIGN_P12_PASSWORD="$(cat "$RUNNER_TEMP/signing/password.txt")"
           yarn dist:dir -c.productName=Cenacle
-          codesign --verify --deep --strict --verbose=2 release/mac*/Cenacle.app
+          app="$(echo release/mac*/Cenacle.app)"
+          codesign --verify --deep --strict --verbose=2 "$app"
+
+          requirement="$(codesign -d -r- "$app" 2>/dev/null | sed -n 's/^designated => //p')"
+          echo "Requirement: $requirement"
+          test -n "$requirement"
+
+          # Stands for the next version: same certificate, different content.
+          next="$RUNNER_TEMP/next/Cenacle.app"
+          mkdir -p "$RUNNER_TEMP/next"
+          cp -R "$app" "$next"
+          echo next > "$next/Contents/Resources/next.txt"
+          node scripts/signing/sign-mac.mjs "$next"
+          codesign --verify --deep --strict -R="$requirement" "$next"
+
+          open "$next"
+          sleep 15
+          pgrep -x Cenacle >/dev/null
+          pkill -x Cenacle || true
 
       - name: Upload test results on failure
         if: failure()

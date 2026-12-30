@@ -36,7 +36,7 @@ A free plan here, a work account there, a personal one on the side. Cénacle put
 - **Isolated sessions**: each account has its own cookies and storage. Sign in once, it is remembered.
 - **A grid you arrange yourself**: drag and drop accounts to build rows and columns, swap them, resize them. The layout is kept between launches, and you can save several under a name, each with its own shortcut and one click away in the sidebar ([more](docs/grid.md#saved-layouts)).
 - **Usage limits at a glance**: when Claude says you are close to your limit, the account shows a pill, the time it comes back and an hourglass, and you get a notification when it is usable again.
-- **Notifications you can tell apart**: the account's name and color on every notification; a click brings you to the right account.
+- **Claude's own notifications, on the right account**: when an answer is finished in an account you are not looking at, you get the notification Claude would show in a browser (conversation title, start of the reply) with the account's name and color; a click brings you to it ([more](docs/usage.md#the-basics)).
 - **Fast to drive**: ⌘1…⌘9 to jump to an account, Ctrl+Tab to cycle (hold it to see the accounts). Hidden accounts keep running, so a long answer is not interrupted.
 - **Global search**: find a conversation across every account at once, as you type (⌘⇧F / Ctrl+Shift+F) ([more](docs/usage.md#global-search)).
 - **Pin a conversation**: keep one of an account's own conversations within reach in the sidebar, and arrange it on the grid like an account ([more](docs/usage.md#pinned-conversations)).

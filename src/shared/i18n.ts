@@ -382,6 +382,14 @@ const en = {
   'settings.notifOnlyFor':
     'The usage limit and automatic messages only exist for {services} accounts.',
   'settings.notifKeeps': 'A hidden banner keeps the dot in the sidebar and the app badge.',
+  'settings.pushTitle': 'Reception in the app',
+  'settings.pushOn': 'Set up. Last one received: {when}.',
+  'settings.pushOnNone': 'Set up. None received yet.',
+  'settings.pushOff':
+    'Not set up. In this account, open Claude’s notification settings, switch “Completed replies” off, wait a couple of seconds, then switch it on again.',
+  'settings.pushOpen': 'Open the account',
+  'settings.pushSummary': 'Set up for {done} of {total} accounts. Still to do: {names}.',
+  'settings.pushSummaryAll': 'Set up for all {total} accounts.',
   'settings.notifLikeOthers': 'Same as the other accounts',
   'settings.notifOwnList': 'Its own choice for: {list}',
   'settings.notifCustomize': 'Customize',
@@ -426,7 +434,7 @@ const en = {
   'settings.wakeRemove': 'Remove the permission',
   'settings.diagnostics': 'Diagnostics',
   'settings.diagnosticsHint':
-    'Keeps the last 7 days of what the app decided about usage windows, scheduled messages and wake-ups, to find out why a message did not go out. It never holds message text.',
+    'Keeps the last 7 days of what the app decided about usage windows, scheduled messages and wake-ups, and of what service pages do about notifications, to find out why a message did not go out or a notification did not show. It never holds message text.',
   'settings.diagnosticsExport': 'Export the journal',
   'settings.diagnosticsSaved': 'Saved to {path} and copied to the clipboard.',
   'settings.diagnosticsCopied': 'Copied to the clipboard (the file could not be saved).',
@@ -509,6 +517,10 @@ const en = {
 
   // notification test (see src/main/notification-test.ts)
   'menu.testNotifications': 'Test notifications…',
+  'menu.pushFirstRun': 'Test: ask the site to subscribe to push (reload the account)',
+  'push.fallbackTitle': 'New activity',
+  'push.fallbackBody': 'Open the account to see it.',
+  'push.more': 'More activity in your accounts ({count}).',
   'notifTest.title': 'Notification test',
   'notifTest.nativeLabel': 'System notification (app):',
   'notifTest.webLabel': 'Web notification (active account):',
@@ -977,6 +989,14 @@ const fr: Record<MessageKey, string> = {
     'Le quota et les envois automatiques n’existent que pour les comptes {services}.',
   'settings.notifKeeps':
     'Couper une bannière garde la pastille dans la barre latérale et le compteur du Dock.',
+  'settings.pushTitle': 'Réception dans l’app',
+  'settings.pushOn': 'Activées. Dernière reçue : {when}.',
+  'settings.pushOnNone': 'Activées. Aucune reçue pour l’instant.',
+  'settings.pushOff':
+    'Pas encore activées. Dans ce compte, ouvre les réglages de notifications de Claude, mets « Réponses terminées » sur off, attends deux secondes, puis remets-le sur on.',
+  'settings.pushOpen': 'Ouvrir le compte',
+  'settings.pushSummary': 'Activées pour {done} comptes sur {total}. Reste à faire : {names}.',
+  'settings.pushSummaryAll': 'Activées pour les {total} comptes.',
   'settings.notifLikeOthers': 'Comme les autres comptes',
   'settings.notifOwnList': 'Réglage propre pour : {list}',
   'settings.notifCustomize': 'Personnaliser',
@@ -1021,7 +1041,7 @@ const fr: Record<MessageKey, string> = {
   'settings.wakeRemove': 'Retirer l’autorisation',
   'settings.diagnostics': 'Diagnostic',
   'settings.diagnosticsHint':
-    'Garde les 7 derniers jours de ce que l’application a décidé à propos des fenêtres d’utilisation, des messages programmés et des réveils, pour comprendre pourquoi un message n’est pas parti. Il ne contient jamais le texte des messages.',
+    'Garde les 7 derniers jours de ce que l’application a décidé à propos des fenêtres d’utilisation, des messages programmés et des réveils, et de ce que font les pages des services à propos des notifications, pour comprendre pourquoi un message n’est pas parti ou une notification ne s’est pas affichée. Il ne contient jamais le texte des messages.',
   'settings.diagnosticsExport': 'Exporter le journal',
   'settings.diagnosticsSaved': 'Enregistré dans {path} et copié dans le presse-papiers.',
   'settings.diagnosticsCopied':
@@ -1100,6 +1120,10 @@ const fr: Record<MessageKey, string> = {
   'context.inspect': 'Inspecter l’élément',
 
   'menu.testNotifications': 'Tester les notifications…',
+  'menu.pushFirstRun': 'Test : demander au site de s’abonner au push (recharge le compte)',
+  'push.fallbackTitle': 'Du nouveau',
+  'push.fallbackBody': 'Ouvre le compte pour le voir.',
+  'push.more': 'Autre activité dans tes comptes ({count}).',
   'notifTest.title': 'Test des notifications',
   'notifTest.nativeLabel': 'Notification système (app) :',
   'notifTest.webLabel': 'Notification web (compte actif) :',

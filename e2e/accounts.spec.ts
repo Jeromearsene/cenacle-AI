@@ -34,6 +34,26 @@ test('a sidebar row shows the service as an icon, and names it to screen readers
   await expect(rows.nth(1)).toHaveAccessibleName(/ChatGPT/);
 });
 
+test('the active account keeps its tint under the pointer', async ({ launch }) => {
+  const { sidebar } = await launch();
+  await addAccount(sidebar, 'ChatGPT');
+
+  const rows = sidebar.locator('#accounts .account');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
+  const bg = (n: number) => rows.nth(n).evaluate((el) => getComputedStyle(el).backgroundColor);
+  await sidebar.mouse.move(0, 0);
+  const [idle, active] = [await bg(0), await bg(1)];
+
+  await rows.nth(1).hover();
+  expect(await bg(1)).toBe(active);
+
+  // another account still reacts to the pointer, without looking like the active one
+  await rows.nth(0).hover();
+  expect(await bg(0)).not.toBe(idle);
+  expect(await bg(0)).not.toBe(active);
+});
+
 test('Tab stays inside the open "Add account" menu', async ({ launch }) => {
   const { sidebar } = await launch();
   await sidebar.getByRole('button', { name: '+ Add account' }).click();

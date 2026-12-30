@@ -154,6 +154,8 @@ export interface ProviderInfo {
   /** This service's own search has no stable, direct URL to a result (see shared/pinned.ts): a
    * conversation of its accounts can never be pinned. Only Perplexity, for now. */
   noPin?: true;
+  /** The service's own notifications reach the app through a push subscription it makes. */
+  webPush?: true;
 }
 
 /** What the interface receives from the main process. */
@@ -207,6 +209,11 @@ export interface PublicState {
   sessions: Record<string, QuotaSession>;
   /** Which notifications are shown, for every account. */
   notifications: NotificationSettings;
+  /**
+   * The accounts the app holds a push subscription for (the service's own notifications reach
+   * them), by account id, with when a message last came (epoch milliseconds) or null.
+   */
+  push: Record<string, { lastAt: number | null }>;
   /** Accounts with a message waiting for the end of their usage window, by account id. */
   scheduled: Record<string, { text: string; newChat: boolean }>;
   /** Accounts interrupted by the limit: a resume offered to the user, or armed; by account id. */

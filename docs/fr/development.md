@@ -47,6 +47,7 @@ yarn typecheck   # TypeScript, processus principal + interface
 yarn check       # lint + typecheck
 yarn test:e2e    # construit l'app puis lance les tests de bout en bout
 yarn test:scripts # tests du dossier scripts/ (cask Homebrew, signature de dev)
+yarn branches:clean   # liste les branches fusionnées, locales et sur GitHub (--delete les supprime ; demande gh)
 yarn sign:electron   # macOS : signe l’Electron.app de `yarn dev` pour que les notifications s’affichent (lancé par `yarn install`)
 yarn screenshots  # compile l'app, puis reprend les captures de la doc et du site
 yarn animations   # compile l'app, puis enregistre les animations du README et du site
@@ -61,6 +62,8 @@ Les tests lancent l'app Electron avec Playwright, contre un faux service local (
 **Versions et changelog** passent par [Changesets](https://github.com/changesets/changesets). Un changement visible par les utilisateurs s'accompagne d'un changeset (`yarn changeset`, une ligne qui le décrit). Une fois fusionné sur `main`, un robot tient à jour une pull request « Version packages » ; la fusionner augmente la version, met à jour `CHANGELOG.md`, crée le tag et construit les installateurs pour les trois systèmes (`.github/workflows/release.yml`). L'app cherche une mise à jour au démarrage quand elle est installée (`src/main/updater.ts`).
 
 **Homebrew** : ce dépôt est aussi un _tap_ Homebrew (les utilisateurs lancent `brew tap Jeromearsene/cenacle <l'adresse de ce dépôt>`, puis `brew install --cask jeromearsene/cenacle/cenacle`). Le cask est `Casks/cenacle.rb`, modifié à la main sauf pour trois valeurs : la version et le SHA-256 des deux `.dmg` macOS. Une fois les installateurs d'une release joints, le workflow de release lance `scripts/homebrew/update-cask.mjs`, qui lit ces valeurs dans la release et ouvre une pull request ; la fusionner publie la nouvelle version pour les utilisateurs de Homebrew. Pour le faire à la main : `node scripts/homebrew/update-cask.mjs --tag v0.8.0`. Le workflow laisse le cask tranquille quand le tag n'est pas la dernière release (lancement manuel sur une ancienne release). Si les noms des installateurs (`artifactName` dans `electron-builder.yml`) ou celui du paquet de l'app changent, change aussi le cask : `yarn test:scripts` vérifie qu'ils concordent. Une app signée et notarisée permettrait de supprimer du cask le bloc `postflight_steps` qui retire l'attribut de quarantaine.
+
+**Signature macOS** : il n'y a pas de Developer ID Apple. Les releases sont signées avec un certificat auto-signé gardé dans les secrets `MAC_SIGN_P12` (le `.p12` en base64) et `MAC_SIGN_P12_PASSWORD` : sans certificat, chaque build est un nouveau signataire pour macOS, et `brew upgrade` le signale. electron-builder ne prend que les certificats auxquels le système fait confiance : il signe donc « ad hoc » et `scripts/signing/sign-mac.mjs` (son hook `afterSign`) signe à nouveau. Sans les secrets, l'app reste signée « ad hoc », avec un avertissement dans le workflow. Crée le certificat une seule fois avec `sh scripts/signing/create-mac-cert.sh <nouveau dossier>` et gardes-en une copie : le remplacer change le signataire pour tous les utilisateurs. La CI empaquette l'app avec un certificat jetable pour vérifier tout cela. Cela ne supprime pas l'avertissement de Gatekeeper, que seule une app notarisée évite.
 
 **Outils de développement** (Affichage → Développement, uniquement quand l'app est lancée depuis les sources, jamais dans une app installée) aident à suivre les pages des services, qui changent sans prévenir : _Capturer les requêtes d'envoi_ liste les requêtes POST de la page du compte actif et celles prises pour un message envoyé, _Capturer le DOM de la conversation_ enregistre le balisage nettoyé de la conversation ouverte, _Capturer le DOM de recherche_ fait de même pour le panneau de recherche, et _Envoyer un message de test_ envoie un message depuis une fenêtre cachée pour vérifier cette étape sur le vrai service. _Enregistrer une session_ sert à affiner ce que l'app détecte (l'estimation de la réinitialisation d'une fenêtre d'utilisation, par exemple) : on la lance, on fait dans la page ce qu'on veut observer (envoyer un message, attendre la bannière de limite), puis on l'arrête. Le rapport met sur une même chronologie chaque requête (méthode, chemin avec les identifiants masqués, noms des paramètres, statut, type), la forme de chaque réponse JSON, flux d'événements ou protobuf lue par le débogueur de la page (noms et sortes de champs, ou numéros de champs pour le protobuf ; un instant s'écrit comme sa distance à maintenant, `time(+4h52m)`), les éléments de la page apparus, disparus ou modifiés (balise, `data-testid`, rôle, quelques attributs d'état) et les entrées du journal de diagnostic. Il ne contient jamais un texte, une valeur de paramètre ou un corps ; si le débogueur ne peut pas s'attacher (DevTools est ouvert sur la page), les réponses sont omises et le reste est quand même enregistré. Le rapport est copié dans le presse-papiers et enregistré dans le dossier `session-recordings` du dossier de données.
 
@@ -108,6 +111,9 @@ src/main/response-probe.ts         lit la forme des réponses JSON / flux d'év�
 src/main/json-shape.ts             forme d'une réponse JSON, pour l'enregistreur de session
 src/main/proto-shape.ts            forme d'une réponse protobuf, pour l'enregistreur de session
 src/main/notification-test.ts      outil de dev : « Tester les notifications »
+src/main/web-push.ts               les abonnements push que l'app fait pour les pages de service, et ce que dit un push
+src/main/autopush.ts               connexion au service push de Mozilla (WebSocket, sans Electron)
+src/main/web-push-crypto.ts        clés et déchiffrement des messages Web Push (aes128gcm et aesgcm)
 src/preload/index.ts               pont minimal vers l'interface (contextBridge)
 src/preload/service.ts             preload des pages de service : n'expose rien ; habille les notifications, lit le bandeau de limite, garde le panneau latéral fermé
 src/shared/grid.ts                 arbre de la grille : dépôts, redimensionnement, géométrie (pur, testé)
@@ -132,7 +138,9 @@ e2e/                               tests Playwright
 Casks/cenacle.rb                   cask Homebrew (ce dépôt est son propre tap)
 scripts/ci/                        relance les jobs de CI sans runner attribué par GitHub, avec ses tests
 scripts/dev/                       signe l'Electron.app de dev après l'installation pour que les notifications s'affichent, avec ses tests
+scripts/git/                       supprime les branches fusionnées, avec ses tests
 scripts/homebrew/                  met à jour le cask après une release, avec ses tests
+scripts/signing/                   signe les releases macOS avec le certificat auto-signé, avec ses tests
 scripts/screenshots/               reprend les captures, enregistre les animations
 scripts/site/                      construit le site (pages EN/FR), ses images et ses cartes de partage
 .github/                           workflows CI, release et cask, Dependabot

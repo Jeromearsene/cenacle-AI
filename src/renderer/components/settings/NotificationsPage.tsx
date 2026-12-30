@@ -48,7 +48,16 @@ export function accountKinds(state: PublicState, account: Account): Notification
  * Which notifications are shown: one list, read for every account or for the one picked above it.
  * An account follows the common choice wherever it has none of its own.
  */
-export function NotificationsPage({ state, initial }: { state: PublicState; initial?: string }) {
+export function NotificationsPage({
+  state,
+  initial,
+  onShown,
+}: {
+  state: PublicState;
+  initial?: string;
+  /** An account was brought up: the settings give way to it. */
+  onShown?: () => void;
+}) {
   const t = useT();
   const [picked, setPicked] = useState(initial ?? ALL);
   const [testing, setTesting] = useState(false);
@@ -174,6 +183,9 @@ export function NotificationsPage({ state, initial }: { state: PublicState; init
                   </Row>
                 );
               })}
+              {group.kinds.includes('site') && (
+                <PushStatus state={state} account={account} onShown={onShown} />
+              )}
             </div>
           </section>
         );
@@ -242,6 +254,84 @@ function Row({
       >
         <SwitchTrack on={on} />
       </button>
+    </div>
+  );
+}
+
+/** The accounts whose service sends its own notifications through a push the app subscribes to. */
+const pushAccounts = (state: PublicState): Account[] =>
+  state.accounts.filter((a) => state.providers.find((p) => p.id === a.provider)?.webPush);
+
+/** The moment, with the day when it is not today. */
+function when(ms: number, locale: string): string {
+  const day = new Date(ms).toDateString() === new Date().toDateString();
+  return new Date(ms).toLocaleString(
+    locale,
+    day ? { timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' }
+  );
+}
+
+/**
+ * Whether the service's own notifications reach the app: for the account picked, or for the ones
+ * that can (a summary naming those still to set up).
+ */
+function PushStatus({
+  state,
+  account,
+  onShown,
+}: {
+  state: PublicState;
+  account?: Account;
+  onShown?: () => void;
+}) {
+  const t = useT();
+  const capable = pushAccounts(state);
+  if (account ? !capable.includes(account) : capable.length === 0) return null;
+  const todo = capable.filter((a) => !state.push[a.id]);
+
+  let text: string;
+  let action = false;
+  if (account) {
+    const known = state.push[account.id];
+    action = !known;
+    text = !known
+      ? t('settings.pushOff')
+      : known.lastAt === null
+        ? t('settings.pushOnNone')
+        : t('settings.pushOn', { when: when(known.lastAt, state.locale) });
+  } else {
+    text =
+      todo.length === 0
+        ? t('settings.pushSummaryAll', { total: capable.length })
+        : t('settings.pushSummary', {
+            done: capable.length - todo.length,
+            total: capable.length,
+            names: todo.map((a) => a.name).join(', '),
+          });
+  }
+  return (
+    <div
+      data-testid="push-status"
+      data-state={account ? (state.push[account.id] ? 'on' : 'off') : todo.length ? 'todo' : 'done'}
+      class="flex items-center gap-3 border-t border-line px-3.5 py-1.5"
+    >
+      <span class="min-w-0 flex-1">
+        <span class="block font-medium text-ink">{t('settings.pushTitle')}</span>
+        <span class="block text-[11px] text-muted">{text}</span>
+      </span>
+      {action && account && (
+        <button
+          type="button"
+          data-testid="push-open"
+          class={BUTTON_CLASS}
+          onClick={() => {
+            void api.selectAccount(account.id);
+            onShown?.();
+          }}
+        >
+          {t('settings.pushOpen')}
+        </button>
+      )}
     </div>
   );
 }

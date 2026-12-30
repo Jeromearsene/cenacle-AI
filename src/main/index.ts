@@ -25,6 +25,7 @@ import {
   powerMonitor,
   powerSaveBlocker,
   type Session,
+  safeStorage,
   screen,
   session,
   shell,
@@ -139,6 +140,8 @@ import { dotDataUrl, type NotificationIdentity } from './account-notifications';
 import { dockIconFile, windowIconFile } from './app-icon';
 import { type AutoMessageTrace, createAutoMessage } from './auto-message';
 import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
+import { AUTOPUSH_URL } from './autopush';
+import { createBurst } from './burst';
 import { attachContextMenu } from './context-menu';
 import { bannerStart, createDiagnosticsLog, momentDetail } from './diagnostics-log';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
@@ -172,6 +175,13 @@ import {
   type Provider,
   providerOf,
 } from './providers';
+import {
+  createProbeLimiter,
+  PROBE_CHANNEL,
+  readProbeReport,
+  watchPushRequests,
+  watchServiceWorkerConsole,
+} from './push-probe';
 import { createQuotaTracker } from './quota';
 import { createResponseProbe, type ResponseProbe } from './response-probe';
 import { captureScript, parseCaptureOutcome } from './search-capture';
@@ -184,6 +194,7 @@ import {
   openReplay,
   searchAccount,
 } from './search-drive';
+import { readSecret, type Secrets, writeSecret } from './secret-file';
 import { countRecognized, createRequestLog, formatRequests, type RequestLog } from './send-capture';
 import { watchSentMessages } from './sent-message';
 import {
@@ -209,6 +220,15 @@ import {
   wakeTarget,
 } from './wake';
 import { createFakeRun, createRun, runNow } from './wake-run';
+import {
+  chatPath,
+  createWebPush,
+  isServerKey,
+  type PushReceived,
+  readContent,
+  type WebPush,
+  type WebPushStore,
+} from './web-push';
 
 // ------------------------------------------------------------------ constants
 
@@ -338,6 +358,14 @@ function requestLogOf(id: string): RequestLog {
 // Dev builds only: the session being recorded, if any (see session-recorder.ts). The probe reads
 // the shape of the answers through the page's debugger; it is null when that was not possible.
 const sessionRecorder = createSessionRecorder();
+// View → Development → "Test: ask the site to subscribe to push": the pages of every account are
+// shown as if the permission to notify had never been asked, so that a service goes through its own
+// steps to subscribe (see preload/service.ts), even where the app already holds a subscription.
+// Off at each launch; pages follow it when loaded. An account the app holds no subscription for
+// is shown that way anyway (see `account:probe-first-run`).
+let pushFirstRun = false;
+// The push subscriptions of the accounts (see web-push.ts), once there is one.
+let webPush: WebPush | undefined;
 let recording: { id: string; probe: ResponseProbe | null; answers: string } | null = null;
 
 // The "claude-" prefix is historical (the tool only handled Claude): it names the session
@@ -351,8 +379,9 @@ const stateFile = () => path.join(app.getPath('userData'), 'state.json');
 
 // ------------------------------------------------------------------ diagnostics journal
 
-// What was decided about usage windows, scheduled messages and waking the Mac, kept for a week in
-// its own file and exported from the settings (see diagnostics-log.ts). Never the text of a message.
+// What was decided about usage windows, scheduled messages and waking the Mac, and what service
+// pages do about notifications, kept for a week in its own file and exported from the settings (see
+// diagnostics-log.ts). Never the text of a message.
 const journalFile = () => path.join(app.getPath('userData'), 'diagnostics.json');
 let journalTimer: NodeJS.Timeout | null = null;
 
@@ -375,6 +404,17 @@ const journal = createDiagnosticsLog({
     if (!journalTimer) journalTimer = setTimeout(writeJournal, 2000);
   },
 });
+
+// What service pages do about notifications and web push is journaled (see push-probe.ts); a page
+// that loops must not fill the journal, so each account gets a few entries a minute.
+const probeLimiter = createProbeLimiter();
+
+/** What a page, or the service worker of a page, reported (see push-probe.ts), for the journal. */
+function recordProbeReport(id: string, raw: unknown): void {
+  const report = readProbeReport(raw);
+  if (!report || !probeLimiter.allow(id)) return;
+  journal.record(report.event, who(id), report.detail);
+}
 
 // What a service says of its windows when it refuses a message (see limit-answer.ts), read through
 // the page's debugger. The weekly window is kept (the banner of the page does not give it); the
@@ -629,7 +669,14 @@ function setNotification(id: string | null, key: NotificationKey, shown: boolean
 }
 
 // A system notification about an account: its name and color dot, and a click that goes to it.
-function notifyAccount(acc: Account, kind: NotificationKind, title: string, body: string): void {
+function notifyAccount(
+  acc: Account,
+  kind: NotificationKind,
+  title: string,
+  body: string,
+  /** What the click does besides showing the account. */
+  then?: () => void
+): void {
   if (!Notification.isSupported() || !allows(acc, kind)) return;
   const id = acc.id;
   const n = new Notification({
@@ -644,6 +691,7 @@ function notifyAccount(acc: Account, kind: NotificationKind, title: string, body
       win.focus();
     }
     selectAccount(id);
+    then?.();
   });
   n.show();
 }
@@ -1331,6 +1379,19 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
     );
   }
 
+  // What the service asks of its server about notifications (a switch of its settings, a push key):
+  // method, address without identifiers, status, never a header or a body. For the diagnostics
+  // journal only; nothing changes for the page.
+  const origin = new URL(urlOf(acc)).origin;
+  watchPushRequests(session.fromPartition(partition), origin, (detail) => {
+    if (probeLimiter.allow(acc.id)) journal.record('notification-request', who(acc.id), detail);
+  });
+  // The worker of the service does its part of push (it subscribes when the page asks it to): when
+  // that fails, it says so in its console, which the journal keeps for push lines only.
+  watchServiceWorkerConsole(session.fromPartition(partition), origin, (raw) =>
+    recordProbeReport(acc.id, raw)
+  );
+
   const view = new WebContentsView({
     webPreferences: {
       partition,
@@ -1651,17 +1712,20 @@ function publicState(): PublicState {
     localeOverride: state.localeOverride,
     theme: state.theme,
     palette: PALETTE,
-    providers: Object.values(PROVIDERS).map(({ id, label, autoSend, usageBanner, noPin }) => {
-      const icon = bundledIcons[id] ?? state.providerIcons[id];
-      return {
-        id,
-        label,
-        ...(icon ? { icon } : {}),
-        ...(autoSend ? { autoSend: true as const } : {}),
-        ...(usageBanner ? { usageBanner: true as const } : {}),
-        ...(noPin ? { noPin: true as const } : {}),
-      };
-    }),
+    providers: Object.values(PROVIDERS).map(
+      ({ id, label, autoSend, usageBanner, noPin, webPush: push }) => {
+        const icon = bundledIcons[id] ?? state.providerIcons[id];
+        return {
+          id,
+          label,
+          ...(icon ? { icon } : {}),
+          ...(autoSend ? { autoSend: true as const } : {}),
+          ...(usageBanner ? { usageBanner: true as const } : {}),
+          ...(noPin ? { noPin: true as const } : {}),
+          ...(push ? { webPush: true as const } : {}),
+        };
+      }
+    ),
     accounts: state.accounts,
     activeId: state.activeId,
     unread: unread.ids(),
@@ -1707,6 +1771,7 @@ function publicState(): PublicState {
     },
     resume: { mode: state.resumeMode, text: state.resumeText },
     notifications: state.notifications,
+    push: webPush?.subscribed() ?? {},
   };
 }
 
@@ -2443,6 +2508,7 @@ async function removeAccount(id: string): Promise<boolean> {
   if (response !== 0) return false;
 
   destroyView(id);
+  webPush?.forget(id);
   quota.forget(id);
   windowGaps.forget(id);
   autoMessage.cancel(id);
@@ -2912,12 +2978,23 @@ ipcMain.on('account:notification-shown', (event) => {
   const sender = senderAccount(event);
   if (!sender || !win || win.isDestroyed()) return;
   const seen = win.isFocused() && sender.view.getVisible();
+  if (probeLimiter.allow(sender.id)) {
+    journal.record('notification-shown', who(sender.id), { watched: seen });
+  }
   if (!unread.notify(sender.id, seen) || win.isFocused()) return;
   // Muted: the account is marked, but the user is not called back.
   const account = findAccount(sender.id);
   if (account && !allows(account, 'site')) return;
   if (isMac) app.dock?.bounce('informational');
   else win.flashFrame(true);
+});
+
+// What a service page does about notifications and web push (permission asked, service worker
+// registered, push subscription tried), read by the probe of the preload. Journaled to learn how
+// a service wants to reach the user when it has something to say; nothing changes for the page.
+ipcMain.on(PROBE_CHANNEL, (event, raw: unknown) => {
+  const sender = senderAccount(event);
+  if (sender) recordProbeReport(sender.id, raw);
 });
 
 // Click on a service notification: show its account and bring the app to the foreground.
@@ -2934,6 +3011,157 @@ ipcMain.on('account:notification-click', (event) => {
 
 // A service page that loads asks whether to hold back its notifications (the arguments it was
 // created with would be out of date after a change).
+// The push messages that arrive for the accounts (see web-push.ts): a notification of the account,
+// as the page's own would be, unless the page is the one being looked at.
+const webPushFile = () => path.join(app.getPath('userData'), 'web-push.json');
+
+// What the system keeps for the application to encrypt the subscriptions' keys with. On Linux, a
+// store that is only text with a fixed key (no keyring) is no protection: the file is then kept as
+// it always was (readable by the user only).
+const systemSecrets: Secrets = {
+  available: () =>
+    safeStorage.isEncryptionAvailable() &&
+    !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text'),
+  encrypt: (text) => safeStorage.encryptString(text),
+  decrypt: (data) => safeStorage.decryptString(data),
+};
+
+function startWebPush(): WebPush {
+  webPush ??= createWebPush({
+    url: (!app.isPackaged && process.env.CENACLE_AUTOPUSH_URL) || AUTOPUSH_URL,
+    load: () => {
+      const read = readSecret(webPushFile(), systemSecrets);
+      if (read.status === 'unreadable') {
+        // The key that encrypted it is gone (another signature of the app, a keyring that is
+        // locked): kept aside, and the accounts subscribe again.
+        journal.record('push-store-unreadable', undefined, {});
+        try {
+          fs.renameSync(webPushFile(), `${webPushFile()}.unreadable`);
+        } catch {
+          /* it is written over at the next save */
+        }
+        return undefined;
+      }
+      if (read.status === 'missing') return undefined;
+      try {
+        const store = JSON.parse(read.text) as WebPushStore;
+        // A file written before it could be encrypted is now.
+        if (read.plain && systemSecrets.available())
+          writeSecret(webPushFile(), read.text, systemSecrets);
+        return store;
+      } catch {
+        return undefined;
+      }
+    },
+    save: (store) => {
+      try {
+        writeSecret(webPushFile(), JSON.stringify(store), systemSecrets);
+      } catch {
+        /* the subscriptions are made again at the next sign of life of the page */
+      }
+    },
+    onMessage: (id, received) => onPushMessage(id, received),
+    onProblem: (what) => journal.record('push-problem', undefined, { what }),
+  });
+  webPush.start();
+  return webPush;
+}
+
+// At most this many notifications of the services in a rush (see burst.ts): after that, they are
+// counted and told once, so a long absence does not bury the screen.
+const pushBurst = createBurst({
+  max: 3,
+  quietMs: 3000,
+  onHeld: (count) => {
+    journal.record('push-held', undefined, { count });
+    if (!Notification.isSupported() || !notificationAllowed(state.notifications, undefined, 'site'))
+      return;
+    const n = new Notification({ title: app.getName(), body: t('push.more', { count }) });
+    n.on('click', () => {
+      if (!win || win.isDestroyed()) return;
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+    });
+    n.show();
+  },
+});
+
+function onPushMessage(id: string, received: PushReceived): void {
+  // The settings say when a message last came.
+  notify();
+  const acc = findAccount(id);
+  const view = views.get(id);
+  if (!acc || !view) return;
+  const origin = new URL(view.webContents.getURL()).origin;
+  const content = received.plain ? readContent(received.plain, origin) : undefined;
+  journal.record('push-received', who(id), {
+    bytes: received.bytes,
+    ...(received.encoding ? { encoding: received.encoding } : {}),
+    headers: received.headers.join(' '),
+    ...(received.problem ? { problem: received.problem } : {}),
+    readable: content !== undefined,
+    title: Boolean(content?.title),
+    body: Boolean(content?.body),
+    chat: Boolean(content?.chat),
+    ...(content?.shape ? { shape: content.shape.slice(0, 190) } : {}),
+    ...(content?.data ? { data: content.data } : {}),
+    ...(content?.inner ? { inner: content.inner } : {}),
+    ...(content?.request ? { request: content.request } : {}),
+  });
+  if (!win || win.isDestroyed()) return;
+  const seen = win.isFocused() && view.getVisible();
+  if (seen) return;
+  unread.notify(id, false);
+  // Past the limit of a rush, the mark in the sidebar stays and the rest is told at the end.
+  if (allows(acc, 'site') && !pushBurst.allow()) return;
+  // A push that could not be read still means the service has something to show.
+  notifyAccount(
+    acc,
+    'site',
+    content?.title ?? t('push.fallbackTitle'),
+    content?.body ?? (content ? '' : t('push.fallbackBody')),
+    () => {
+      const path = chatPath(content?.chat, origin);
+      const open = Boolean(path) && !view.webContents.isDestroyed();
+      journal.record('push-opened', who(id), { chat: Boolean(path), loaded: open });
+      if (path && open) void view.webContents.loadURL(new URL(path, origin).href);
+    }
+  );
+  if (!win.isFocused() && allows(acc, 'site')) {
+    if (isMac) app.dock?.bounce('informational');
+    else win.flashFrame(true);
+  }
+}
+
+// The page of an account asks for a push subscription (see probeScript in preload/service.ts).
+ipcMain.handle('account:push-subscribe', async (event, key: unknown) => {
+  const acc = accountOfPage(event as unknown as IpcMainEvent);
+  if (!acc || !providerOf(acc.provider).webPush || !isServerKey(key)) return null;
+  try {
+    const made = await startWebPush().subscribe(acc.id, key);
+    journal.record('push-subscribed', who(acc.id), { host: new URL(made.endpoint).hostname });
+    notify();
+    return made;
+  } catch (error) {
+    journal.record('push-problem', who(acc.id), {
+      what: error instanceof Error ? error.message.slice(0, 60) : 'subscribe failed',
+    });
+    return null;
+  }
+});
+
+ipcMain.on('account:probe-first-run', (event) => {
+  const acc = accountOfPage(event);
+  const native = Boolean(acc && providerOf(acc.provider).webPush);
+  // A page that has no subscription of ours believes the permission was never asked: that is what
+  // makes it subscribe when the user switches its notifications on, whatever it saw before.
+  event.returnValue = {
+    firstRun: pushFirstRun || (native && !webPush?.has(acc?.id ?? '')),
+    native,
+  };
+});
+
 ipcMain.on('account:is-quiet', (event) => {
   const acc = accountOfPage(event);
   event.returnValue = acc ? !allows(acc, 'site') : false;
@@ -3356,6 +3584,16 @@ function buildMenu(): void {
               label: t('menu.testNotifications'),
               click: () => void testNotifications(),
             },
+            {
+              id: 'push-first-run',
+              label: t('menu.pushFirstRun'),
+              type: 'checkbox',
+              checked: pushFirstRun,
+              click: (item) => {
+                pushFirstRun = item.checked;
+                journal.record('push-first-run', undefined, { on: pushFirstRun });
+              },
+            },
             // Dev/maintenance tools for the global-search fixtures and the estimated reset time, not
             // meant for end users: left out of packaged builds (see search-capture.ts, send-capture.ts).
             ...(app.isPackaged
@@ -3531,11 +3769,14 @@ if (!app.requestSingleInstanceLock()) {
     quota.restore(state.usage);
     launching = false;
     noteAccounts('launch');
+    // The accounts that have a push subscription hear again from their service at once.
+    if (fs.existsSync(webPushFile())) startWebPush();
     // A computer that sleeps leaves the usage timers late: check them as soon as it wakes.
     powerMonitor.on('suspend', () => journal.record('power-suspend'));
     powerMonitor.on('resume', () => {
       journal.record('power-resume');
       quota.resume();
+      webPush?.reconnect();
     });
     // A Mac woken for a window may not say it woke (the screen can stay off): while one is
     // planned, the timers are checked against the clock now and then too.
@@ -3568,6 +3809,8 @@ if (!app.requestSingleInstanceLock()) {
     const planned = wakePlanner.current();
     if (planned !== null) runWakeNow(cancelCommand(planned));
     closeHiddenPages();
+    webPush?.stop();
+    pushBurst.stop();
   });
   app.on('window-all-closed', () => app.quit());
 }

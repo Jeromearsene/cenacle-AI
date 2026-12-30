@@ -1,5 +1,27 @@
 # cenacle-ai
 
+## 1.3.0
+
+### Minor Changes
+
+- [#295](https://github.com/Jeromearsene/cenacle-AI/pull/295) [`34c784e`](https://github.com/Jeromearsene/cenacle-AI/commit/34c784e9f8a1da935f8084641990ac5cb411c062) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Claude's own notifications now reach Cénacle: when an answer is finished in an account you are not looking at, a system notification shows the conversation's title and the start of the reply, with the account's name and color dot, and clicking it brings you back to that account, on the conversation when the message names it. Electron has no push service, so the app makes Claude's page's push subscription itself on Mozilla's push service and keeps a connection to it (nothing is connected until a Claude page subscribes). They follow the "Notifications from the services" switch of the notification settings, for every account or for one. To start receiving them in an account, switch "Completed replies" off and on in Claude's own notification settings (an account without a subscription is shown to Claude as one that was never asked, so that it subscribes).
+
+### Patch Changes
+
+- [#301](https://github.com/Jeromearsene/cenacle-AI/pull/301) [`cda6195`](https://github.com/Jeromearsene/cenacle-AI/commit/cda6195f3ec8454045ca25cd1fbcff2b6c5dee21) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The active account keeps its highlight in the sidebar when the pointer is over it.
+
+- [#295](https://github.com/Jeromearsene/cenacle-AI/pull/295) [`8d8f9ac`](https://github.com/Jeromearsene/cenacle-AI/commit/8d8f9ac04ee0503af85dbe98317bf81dc41509e7) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The diagnostics journal now also notes what a service page does about notifications and web push (permission asked or checked, service worker registered, push subscription tried and how it ended, whether the page believes it is on screen, notification raised), the requests it sends to its own service about notifications or their settings and those its service worker sends to the push servers (method, address with every identifier masked, status), the kind of message between the page and its worker, and the warnings and errors of the worker's console that are about push, to find out why a service's own notification does not show. A test in **View → Development** ("Test: ask the site to subscribe to push") makes the pages of the accounts loaded afterwards believe they have never been asked for the permission to notify, so that they go through their own first steps to subscribe; it is off at every launch. A second one ("Test: give the site a test push subscription") also gives such a page, where it asks the browser to subscribe to push, a subscription of its own making with keys of its own and an address that leads nowhere, and the journal keeps the field names of what the page then sends to the servers it registers a push address with. The journal then also keeps, for the requests of a page about notifications and their settings, the names of the fields sent and answered and the kind of each value (a string by its length, a switch by its value), never a value that is text. Apart from that test, pages are only observed, never changed, and no notification text, query, header or content is kept.
+
+- [#298](https://github.com/Jeromearsene/cenacle-AI/pull/298) [`0abb256`](https://github.com/Jeromearsene/cenacle-AI/commit/0abb256794af2d3d44725aed4dd74f4086690403) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The outlines of the grid cells no longer run across the dialogs (search, scheduling, saving a layout): they stay on the veil, behind them.
+
+- [#302](https://github.com/Jeromearsene/cenacle-AI/pull/302) [`5704eac`](https://github.com/Jeromearsene/cenacle-AI/commit/5704eac98606c223a93f97dedd1d7c48fb217d9d) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Hovering an account in the sidebar no longer slides its icons: the buttons take the place of the marks. The "Full" pill now sits at the end of the reset line, and the time left is plain text.
+
+## 1.2.1
+
+### Patch Changes
+
+- [#292](https://github.com/Jeromearsene/cenacle-AI/pull/292) [`872d888`](https://github.com/Jeromearsene/cenacle-AI/commit/872d8881113cd2239ed0aaebed5c2fc0e165e000) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - macOS: releases are signed with the same self-signed certificate from one version to the next, so Homebrew stops reporting a changed signer at each upgrade (it does one last time when you move to this version).
+
 ## 1.2.0
 
 ### Minor Changes

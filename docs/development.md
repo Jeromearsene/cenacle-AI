@@ -47,6 +47,7 @@ yarn typecheck   # TypeScript, main process + interface
 yarn check       # lint + typecheck
 yarn test:e2e    # builds the app, then runs the end-to-end tests
 yarn test:scripts # tests of the scripts/ folder (the Homebrew cask updater, the dev signing)
+yarn branches:clean   # lists the merged branches, local and on GitHub (--delete removes them; needs gh)
 yarn sign:electron   # macOS: signs the Electron.app of `yarn dev` so notifications show (run by `yarn install`)
 yarn screenshots  # builds the app, then retakes the screenshots of the docs and the website, records the animations
 yarn animations   # builds the app, then records the animations of the README and the website
@@ -61,6 +62,8 @@ The tests drive the Electron app with Playwright against a fake local service (t
 **Releases and changelog** use [Changesets](https://github.com/changesets/changesets). A change that users can notice comes with a changeset (`yarn changeset`, one line describing it). Once merged on `main`, a bot keeps a "Version packages" pull request up to date; merging it bumps the version, updates `CHANGELOG.md`, tags the release and builds the installers for the three systems (`.github/workflows/release.yml`). The app checks for updates on startup when packaged (`src/main/updater.ts`).
 
 **Homebrew**: this repository is also a Homebrew _tap_ (users run `brew tap Jeromearsene/cenacle <this repository's URL>`, then `brew install --cask jeromearsene/cenacle/cenacle`). The cask is `Casks/cenacle.rb`, edited by hand except for three values: the version and the SHA-256 of the two macOS `.dmg` files. Once the installers of a release are attached, the release workflow runs `scripts/homebrew/update-cask.mjs`, which reads those values from the release and opens a pull request; merging it is what publishes the new version to Homebrew users. To do it by hand: `node scripts/homebrew/update-cask.mjs --tag v0.8.0`. The workflow leaves the cask alone when the tag is not the latest release (a manual run on an old release). If the installers' names (`artifactName` in `electron-builder.yml`) or the app bundle's name change, change the cask too: `yarn test:scripts` checks that they agree. A signed and notarized app would let the cask drop its `postflight_steps` block that removes the quarantine flag.
+
+**macOS signature**: there is no Apple Developer ID. Releases are signed with a self-signed certificate kept in the `MAC_SIGN_P12` (the `.p12` in base64) and `MAC_SIGN_P12_PASSWORD` secrets: without a certificate, each build is a new signer for macOS, and `brew upgrade` says so. electron-builder only picks up certificates the system trusts, so it signs ad hoc and `scripts/signing/sign-mac.mjs` (its `afterSign` hook) signs again. Without the secrets the app stays ad hoc, with a warning in the workflow. Create the certificate once with `sh scripts/signing/create-mac-cert.sh <new folder>` and keep a copy: replacing it changes the signer for every user. CI packages the app with a throwaway certificate to check all this. It does not remove Gatekeeper's warning, which only a notarized app avoids.
 
 **Development tools** (View → Development, only when the app is run from source, never in an installed one) help to keep up with the services' pages, which change without notice: _Capture send requests_ lists the POST requests of the active account's page and which ones were taken for a message sent, _Capture conversation DOM_ saves the cleaned markup of the open conversation, _Capture search DOM_ does the same for the search panel, and _Send test message_ sends a message from a hidden window to check that step on the real service. _Record session_ is for refining what the app detects (the estimated reset of a usage window, for one): start it, do what you want to observe in the page (send a message, wait for the usage banner), then stop it. The report puts on one timeline every request (method, path with ids masked, the names of the query parameters, status, type), the shape of each JSON, event-stream or protobuf answer read through the page's debugger (field names and kinds, or field numbers for protobuf; a moment shows as its distance from now, `time(+4h52m)`), the elements of the page that appeared, went away or changed (tag, `data-testid`, role, a few state attributes) and the entries of the diagnostics journal. It never holds a text, a query value or a body; if the debugger cannot be attached (DevTools is open on the page), the answers are left out and the rest is still recorded. The report is copied to the clipboard and saved in the `session-recordings` folder of the data folder.
 
@@ -108,6 +111,9 @@ src/main/response-probe.ts         reads the shape of JSON / event-stream / prot
 src/main/json-shape.ts             shape of a JSON answer, for the session recorder
 src/main/proto-shape.ts            shape of a protobuf answer, for the session recorder
 src/main/notification-test.ts      dev tool: "Test notifications"
+src/main/web-push.ts               the push subscriptions the app makes for service pages, and what a push says
+src/main/autopush.ts               connection to Mozilla's push service (WebSocket, Electron-free)
+src/main/web-push-crypto.ts        keys and decryption of Web Push messages (aes128gcm and aesgcm)
 src/preload/index.ts               minimal bridge to the interface (contextBridge)
 src/preload/service.ts             preload of service pages: exposes nothing; dresses up notifications, reads the usage banner, keeps the side panel closed
 src/shared/grid.ts                 grid layout tree: drops, resizing, geometry (pure, tested)
@@ -132,7 +138,9 @@ e2e/                               Playwright tests
 Casks/cenacle.rb                   Homebrew cask (this repository is its own tap)
 scripts/ci/                        runs CI jobs again when GitHub gave them no runner, with its tests
 scripts/dev/                       signs the dev Electron.app after install so notifications show, with its tests
+scripts/git/                       deletes the merged branches, with its tests
 scripts/homebrew/                  updates the cask after a release, with its tests
+scripts/signing/                   signs the macOS releases with the self-signed certificate, with its tests
 scripts/screenshots/               retakes the screenshots of the docs and the website
 scripts/site/                      builds the website (EN/FR pages), its images and share cards
 .github/                           CI, release and cask workflows, Dependabot

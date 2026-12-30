@@ -1,9 +1,9 @@
 cask "cenacle" do
   arch arm: "arm64", intel: "x64"
 
-  version "1.1.0"
-  sha256 arm:   "86105f9a993e1ed71ee20298228fd07e7bd1b5fb383e726ddecf9603ef0d1433",
-         intel: "30fbbf004535fd86597497662fd7e9ae3904dfb89523c2faf3ccf3a10325dbf4"
+  version "1.2.1"
+  sha256 arm:   "f23a294eb502ed0ba0624cc32984db770cf9e70b5b110c96e8e16b3f5ebf9eec",
+         intel: "1615d4b159103957e23bf4990f3cdd006d17e8953be223b814ce360390a07727"
 
   url "https://github.com/Jeromearsene/cenacle-AI/releases/download/v#{version}/Cenacle-#{version}-mac-#{arch}.dmg"
   name "Cénacle"
@@ -19,7 +19,7 @@ cask "cenacle" do
 
   app "Cenacle.app"
 
-  # The app is signed ad hoc (no Apple Developer ID, no notarization). Gatekeeper would block the
+  # The app has no Apple Developer ID signature and is not notarized. Gatekeeper would block the
   # first launch of a quarantined copy, so the quarantine flag is removed after the install.
   postflight_steps do
     run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/Cenacle.app"]

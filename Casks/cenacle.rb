@@ -1,9 +1,9 @@
 cask "cenacle" do
   arch arm: "arm64", intel: "x64"
 
-  version "1.2.1"
-  sha256 arm:   "f23a294eb502ed0ba0624cc32984db770cf9e70b5b110c96e8e16b3f5ebf9eec",
-         intel: "1615d4b159103957e23bf4990f3cdd006d17e8953be223b814ce360390a07727"
+  version "1.3.0"
+  sha256 arm:   "cde5f0bc2250a14aa6d823a475a3b01f90c53fbac3da5b1388a53c45939b9a51",
+         intel: "ffc509accefb4d5f7e74992df7b68c89e31e3b0880382f5aa967e8126acb863a"
 
   url "https://github.com/Jeromearsene/cenacle-AI/releases/download/v#{version}/Cenacle-#{version}-mac-#{arch}.dmg"
   name "Cénacle"

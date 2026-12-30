@@ -92,6 +92,11 @@ test('pinning the open conversation from its cell header shows a badge, lists it
   await head.hover();
   await head.getByRole('button', { name: 'Pin this conversation' }).click();
 
+  // The pointer is left wherever that click landed, and once the button it just removed stops
+  // taking up room, the badge that replaces it may or may not end up under that same spot
+  // (font-dependent layout, so this varies by platform) — move away so the check below doesn't
+  // depend on it.
+  await sidebar.mouse.move(0, 0);
   await expect(head.getByRole('button', { name: 'Pinned' })).toBeVisible();
   await expect(head.getByRole('button', { name: 'Pin this conversation' })).toHaveCount(0);
   await expect(sidebar.getByRole('button', { name: 'Collapse Pinned' })).toBeVisible();
@@ -116,7 +121,11 @@ test('the "Pinned" badge of the cell header unpins too, the same as the sidebar 
   await head.hover();
   await head.getByRole('button', { name: 'Pin this conversation' }).click();
 
-  await head.getByRole('button', { name: 'Pinned' }).click();
+  // Target the badge by its own class rather than by name: whether the pointer, left wherever
+  // the click above landed, ends up resting on the badge once it replaces that button depends on
+  // font-dependent layout (it reads "Pinned" or "Unpin" accordingly — see CellHeaders.tsx's
+  // hover/focus text swap), and that's not what this test is about.
+  await head.locator('.pinned-badge').click();
   await expect(head.getByRole('button', { name: 'Pin this conversation' })).toBeVisible();
   await expect(sidebar.locator('.pin')).toHaveCount(0);
 });

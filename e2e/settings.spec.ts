@@ -503,7 +503,7 @@ test.describe('automatic greeting', () => {
     const how = panel.getByTestId(/^send-how-/);
     await expect(how).toHaveCount(3);
     await expect(how.nth(0)).toContainText('Scheduled message');
-    await expect(how.nth(0)).toContainText('managed from that header');
+    await expect(how.nth(0)).toContainText('managed from that button');
     await expect(how.nth(1)).toContainText('Resume');
     await expect(how.nth(2)).toContainText('Greeting');
   });

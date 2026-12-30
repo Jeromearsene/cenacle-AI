@@ -6,16 +6,9 @@ import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { useNow } from '../use-now';
 import { useRecentChange } from '../use-recent-change';
+import { AutoButton } from './AutoButton';
 import { IconButton } from './IconButton';
-import {
-  CloseIcon,
-  GripIcon,
-  RelaunchIcon,
-  ReloadIcon,
-  ResumeIcon,
-  ScheduleIcon,
-  SidebarIcon,
-} from './icons';
+import { CloseIcon, GripIcon, ReloadIcon, SidebarIcon } from './icons';
 import {
   QuotaBar,
   QuotaPill,
@@ -25,8 +18,7 @@ import {
   sessionTooltip,
   toneClasses,
 } from './Quota';
-import { ResumeMark, ResumeProposedMark, ResumeStrip } from './ResumeStrip';
-import { ScheduledMark } from './ScheduledBadge';
+import { ResumeStrip } from './ResumeStrip';
 
 interface Props {
   state: PublicState;
@@ -35,26 +27,17 @@ interface Props {
   shortcutOf: (id: string) => string | null;
   /** A press on the grip of a header: the start of a drag. */
   onDragStart: (id: string, event: PointerEvent) => void;
-  /** The button that schedules a message for an account. */
-  onSchedule: (id: string) => void;
 }
 
 /** How long the frame keeps its transition after the focus changed: a little more than the
  * duration set in styles.css, so a render that comes in the middle of it does not cut it short. */
 const FOCUS_SWITCH_MS = 250;
 
-/** Below this width (px) the pill of a resume keeps its icon and drops its word. */
+/** Below this width (px) the button of the automatic messages keeps its icon and drops its word. */
 const NARROW_CELL = 360;
 
 /** A header above each cell; the service views are placed by the main process. */
-export function CellHeaders({
-  state,
-  isMac,
-  providerLabel,
-  shortcutOf,
-  onDragStart,
-  onSchedule,
-}: Props) {
+export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragStart }: Props) {
   const t = useT();
   const now = useNow(
     30_000,
@@ -165,26 +148,6 @@ export function CellHeaders({
               <span class={`name min-w-0 flex-1 truncate ${current ? 'font-bold' : 'font-medium'}`}>
                 {acc.name}
               </span>
-              {/* One "once" control: what goes out first. With a scheduled message waiting, the
-                resume is a switch in its menu (see ScheduledMenu) rather than a second pill. */}
-              <ScheduledMark accountId={acc.id} scheduled={acc.id in state.scheduled} withText />
-              {!(acc.id in state.scheduled) && state.resumes[acc.id] === 'armed' && (
-                <ResumeMark accountId={acc.id} withText={r.width >= NARROW_CELL} />
-              )}
-              {!(acc.id in state.scheduled) && state.resumes[acc.id] === 'proposed' && (
-                <ResumeProposedMark withText={r.width >= NARROW_CELL} />
-              )}
-              {/* Turned off (refused, or cancelled): it can be turned on again until the limit is lifted. */}
-              {!(acc.id in state.scheduled) && state.resumes[acc.id] === 'paused' && (
-                <IconButton
-                  label={t('resume.turnOn')}
-                  glyph={<ResumeIcon />}
-                  pressed={false}
-                  ring="dashed"
-                  testId="resume-toggle"
-                  onClick={() => void api.acceptResume(acc.id, false)}
-                />
-              )}
               {state.unread.includes(acc.id) && (
                 <span
                   role="img"
@@ -208,22 +171,14 @@ export function CellHeaders({
                   {providerLabel(acc.provider)}
                 </span>
               )}
-              {/* The standing setting, apart from the "once" control: a ring when it is on. */}
+              {/* What the account sends by itself: the next one to go out, and its menu. */}
               {canSchedule.has(acc.provider) && (
-                <IconButton
-                  label={t(acc.autoGreeting ? 'relaunch.turnOff' : 'relaunch.turnOn')}
-                  glyph={<RelaunchIcon />}
-                  pressed={acc.autoGreeting === true}
-                  ring={acc.autoGreeting ? 'solid' : undefined}
-                  testId="relaunch-toggle"
-                  onClick={() => void api.setAutoGreeting(acc.id, acc.autoGreeting !== true)}
-                />
-              )}
-              {canSchedule.has(acc.provider) && !(acc.id in state.scheduled) && (
-                <IconButton
-                  label={t('scheduled.open')}
-                  glyph={<ScheduleIcon />}
-                  onClick={() => onSchedule(acc.id)}
+                <AutoButton
+                  accountId={acc.id}
+                  scheduled={acc.id in state.scheduled}
+                  resume={state.resumes[acc.id]}
+                  greeting={acc.autoGreeting === true}
+                  withText={r.width >= NARROW_CELL}
                 />
               )}
               <IconButton

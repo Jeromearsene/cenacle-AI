@@ -6,9 +6,10 @@ import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { AccountBadge } from './AccountBadge';
 import { AccountEditor } from './AccountEditor';
+import { AutoButton } from './AutoButton';
 import { GridPlaceMark } from './GridPlaceMark';
 import { IconButton } from './IconButton';
-import { CloseIcon, EditIcon, RelaunchIcon, ResumeIcon } from './icons';
+import { CloseIcon, EditIcon } from './icons';
 import {
   QuotaBar,
   QuotaPill,
@@ -18,7 +19,6 @@ import {
   sessionTooltip,
   toneClasses,
 } from './Quota';
-import { ScheduledMark } from './ScheduledBadge';
 
 interface Props {
   account: Account;
@@ -106,6 +106,8 @@ export function AccountItem({
   // "in {left}" cut around the duration, so a narrow sidebar can show the duration alone.
   const [beforeLeft, afterLeft] = t('quota.left', { left: '\n' }).split('\n');
   const quotaLeft = quota ? formatRemaining(quota.resetsAt - now) : '';
+  // The services that cannot send a message by themselves have no button for it.
+  const automatic = relaunch !== undefined;
   // A shortcut being shown hides the hover buttons, so nothing has to make room for them.
   const giveWay = shortcut ? '' : 'group-focus-within:hidden group-hover:hidden';
 
@@ -170,35 +172,6 @@ export function AccountItem({
           >
             {account.name}
           </span>
-          {/* One mark, the next thing to go out: a scheduled message, else a resume (a dot while it
-            is only offered), else the greeting. */}
-          <ScheduledMark accountId={account.id} scheduled={scheduled === true} />
-          {scheduled !== true && (resume === 'armed' || resume === 'proposed') && (
-            <span
-              role="img"
-              aria-label={t(resume === 'armed' ? 'resume.mark' : 'resume.proposedMark')}
-              title={t(resume === 'armed' ? 'resume.mark' : 'resume.proposedMark')}
-              data-testid={resume === 'armed' ? 'resume-mark' : 'resume-proposed-mark'}
-              class={`relative grid size-[18px] flex-none place-items-center ${resume === 'proposed' ? 'text-proposal-ink' : 'text-accent-ink'} ${giveWay}`}
-            >
-              <ResumeIcon />
-              {resume === 'proposed' && (
-                <span class="absolute top-0 right-0 size-[7px] rounded-full border border-bg bg-proposal" />
-              )}
-            </span>
-          )}
-          {relaunch && scheduled !== true && resume !== 'armed' && resume !== 'proposed' && (
-            // The hover buttons hold the same icon, pressed.
-            <span
-              role="img"
-              aria-label={t('relaunch.mark')}
-              title={t('relaunch.mark')}
-              data-testid="relaunch-mark"
-              class={`grid size-[18px] flex-none place-items-center text-accent ${giveWay}`}
-            >
-              <RelaunchIcon />
-            </span>
-          )}
           {gridCells && (
             <span class={`flex flex-none ${giveWay}`}>
               <GridPlaceMark cells={gridCells} id={account.id} color={account.color} />
@@ -220,16 +193,8 @@ export function AccountItem({
           {/* They take the place of the marks, at the far end: nothing slides under the pointer, and
             the middle of the row still opens the account. */}
           <span
-            class={`actions gap-0.5 ${shortcut ? 'hidden' : 'hidden group-focus-within:flex group-hover:flex'}`}
+            class={`actions gap-0.5 ${automatic ? '-mr-2' : ''} ${shortcut ? 'hidden' : 'hidden group-focus-within:flex group-hover:flex'}`}
           >
-            {relaunch !== undefined && (
-              <IconButton
-                label={t(relaunch ? 'relaunch.turnOff' : 'relaunch.turnOn')}
-                glyph={<RelaunchIcon />}
-                pressed={relaunch}
-                onClick={() => void api.setAutoGreeting(account.id, !relaunch)}
-              />
-            )}
             <IconButton label={t('account.rename')} glyph={<EditIcon />} onClick={onStartRename} />
             {removable && (
               <IconButton
@@ -239,6 +204,16 @@ export function AccountItem({
               />
             )}
           </span>
+          {/* Last, so that it never moves: the other buttons come before it. */}
+          {automatic && (!shortcut || scheduled || resume || relaunch) && (
+            <AutoButton
+              accountId={account.id}
+              scheduled={scheduled === true}
+              resume={resume}
+              greeting={relaunch}
+              quiet
+            />
+          )}
         </div>
       )}
       {quota && !editing && tone && (

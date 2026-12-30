@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { SEND_ORDER } from '../../../shared/relaunch-status';
 import type { PublicState } from '../../../shared/types';
 import { useT } from '../../i18n';
-import { KindPill } from '../SendOrder';
+import { KindPill } from '../KindPill';
 import { WakeField } from '../WakeField';
 import { RelaunchTimeline } from './diagrams';
 import { type AutomationTab, Disclosure, Facts, LINK_CLASS, Steps, Subtitle } from './parts';

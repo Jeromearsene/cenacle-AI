@@ -543,3 +543,11 @@ export const chooseDevelopmentEntry = (app: ElectronApplication, id: string) =>
     const development = view?.submenu?.items.find((item) => item.label === 'Development');
     development?.submenu?.items.find((item) => item.id === id)?.click();
   }, id);
+
+/** Opens the dialog that writes a scheduled message, from the button of the automatic messages
+ * found in `scope` (a cell header): it is only there while no message is scheduled. */
+export async function openScheduleDialog(sidebar: Page, scope: Locator): Promise<Locator> {
+  await scope.getByTestId('auto-button').click();
+  await sidebar.getByRole('menu').getByTestId('send-order-scheduled').click();
+  return sidebar.getByRole('dialog');
+}

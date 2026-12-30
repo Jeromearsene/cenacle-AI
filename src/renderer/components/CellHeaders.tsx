@@ -221,7 +221,7 @@ export function CellHeaders({
                 <button
                   type="button"
                   title={t('pin.unpin')}
-                  class="pinned-badge flex flex-none cursor-pointer items-center gap-1 rounded-full border-0 px-2 py-0.5 text-[10px] font-semibold [-webkit-app-region:no-drag]"
+                  class="pinned-badge group/pin flex flex-none cursor-pointer items-center gap-1 rounded-full border-0 px-2 py-0.5 text-[10px] font-semibold [-webkit-app-region:no-drag]"
                   style={{
                     background: `color-mix(in srgb, ${acc.color} 18%, var(--color-panel))`,
                     color: `color-mix(in srgb, ${acc.color} 65%, var(--color-ink))`,
@@ -229,7 +229,12 @@ export function CellHeaders({
                   onClick={() => void api.removePinned(pinnedHere.id)}
                 >
                   <PinIcon size={11} />
-                  {t('pin.pinnedLabel')}
+                  <span class="group-hover/pin:hidden group-focus/pin:hidden">
+                    {t('pin.pinnedLabel')}
+                  </span>
+                  <span class="hidden group-hover/pin:inline group-focus/pin:inline">
+                    {t('pin.unpin')}
+                  </span>
                 </button>
               ) : quota && !shortcutOf(acc.id) ? (
                 <QuotaPill info={quota} now={now} t={t} locale={state.locale} withTime />
@@ -340,7 +345,7 @@ function PinnedCellHead({
       <div
         class={`cell-head pointer-events-auto absolute flex items-center gap-2 pr-2 pl-3 ${
           pin.broken
-            ? 'rounded-t-lg border border-b-0 border-dashed border-danger'
+            ? 'rounded-t-lg border border-b-0 border-dashed border-danger bg-danger/10'
             : 'border-b border-line'
         } ${draggable ? 'cursor-grab' : ''}`}
         onPointerDown={(e) => {
@@ -355,6 +360,17 @@ function PinnedCellHead({
           '--account': accountColor,
         }}
       >
+        {!pin.broken && editable && (
+          <button
+            type="button"
+            title={t('cell.move')}
+            aria-label={t('cell.move')}
+            class="grip -ml-1.5 grid size-[22px] flex-none cursor-grab place-items-center rounded-[5px] border-0 bg-transparent p-0 text-[color:var(--icon-ink)] [-webkit-app-region:no-drag] hover:bg-active hover:text-ink"
+            onPointerDown={(e) => onDragStart(pin.id, e)}
+          >
+            <GripIcon />
+          </button>
+        )}
         {pin.broken ? (
           <span class="flex-none text-danger">
             <WarningIcon size={15} />
@@ -384,31 +400,18 @@ function PinnedCellHead({
             {t('pinned.remove')}
           </button>
         ) : (
-          <>
-            {editable && (
-              <button
-                type="button"
-                title={t('cell.move')}
-                aria-label={t('cell.move')}
-                class="grip -ml-1.5 grid size-[22px] flex-none cursor-grab place-items-center rounded-[5px] border-0 bg-transparent p-0 text-[color:var(--icon-ink)] [-webkit-app-region:no-drag] hover:bg-active hover:text-ink"
-                onPointerDown={(e) => onDragStart(pin.id, e)}
-              >
-                <GripIcon />
-              </button>
-            )}
-            {editable && (
-              <IconButton
-                label={t('cell.remove')}
-                glyph={<CloseIcon />}
-                onClick={() => void api.removeFromGrid(pin.id)}
-              />
-            )}
-          </>
+          editable && (
+            <IconButton
+              label={t('cell.remove')}
+              glyph={<CloseIcon />}
+              onClick={() => void api.removeFromGrid(pin.id)}
+            />
+          )
         )}
       </div>
       {pin.broken && (
         <div
-          class="pointer-events-none absolute flex items-center justify-center rounded-b-lg border border-t-0 border-dashed border-danger bg-cell text-[11px] text-danger"
+          class="pointer-events-none absolute flex items-center justify-center rounded-b-lg border border-t-0 border-dashed border-danger bg-danger/10 text-[11px] text-danger"
           style={{
             left: `${r.x}px`,
             top: `${r.y + r.headerH}px`,

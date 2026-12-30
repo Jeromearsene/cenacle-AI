@@ -1,15 +1,24 @@
 import type { PinnedConversation } from '../../shared/pinned';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
+import { AccountBadge } from './AccountBadge';
 import { IconButton } from './IconButton';
-import { CloseIcon } from './icons';
+import { CloseIcon, WarningIcon } from './icons';
 
 interface Props {
   pin: PinnedConversation;
-  /** The color of the account this pin belongs to (see shared/pinned.ts): the dot that ties the
-   * two together. Undefined only if that account is somehow already gone — prunePinned keeps that
-   * from lasting past the next reload. */
+  /** The color of the account this pin belongs to (see shared/pinned.ts): the badge's corner dot
+   * ties the two together. Undefined only if that account is somehow already gone — prunePinned
+   * keeps that from lasting past the next reload. */
   accountColor?: string;
+  /** The name of the account this pin belongs to, for the tooltip — the only place it is spelled
+   * out, since two accounts of the same service can otherwise look alike here. Undefined when that
+   * account is gone. */
+  accountName?: string;
+  /** The service this pin's own account belongs to (kept on the pin itself; see shared/pinned.ts),
+   * for the same badge an account's own row uses. */
+  providerLabel: string;
+  providerIcon?: string;
   onDragStart: (event: PointerEvent) => void;
   /** This pin is the one being dragged. */
   dragging: boolean;
@@ -21,22 +30,41 @@ interface Props {
  * placeGridLeaf): only dragged onto the grid, or removed. A broken pin (no longer reachable) shows
  * that plainly instead of offering the drag.
  */
-export function PinnedItem({ pin, accountColor, onDragStart, dragging }: Props) {
+export function PinnedItem({
+  pin,
+  accountColor,
+  accountName,
+  providerLabel,
+  providerIcon,
+  onDragStart,
+  dragging,
+}: Props) {
   const t = useT();
+  const title = pin.broken
+    ? t('pinned.brokenBody')
+    : accountName
+      ? `${pin.title}\n${accountName}`
+      : pin.title;
   return (
     <div
       data-pin-id={pin.id}
-      title={pin.broken ? t('pinned.brokenBody') : pin.title}
-      class={`pin group relative flex h-9 items-center gap-2.5 rounded-[7px] px-2 ${pin.broken ? '' : 'cursor-grab hover:bg-hover'} ${dragging ? 'dragging opacity-40' : ''}`}
+      title={title}
+      class={`pin group relative flex h-9 items-center gap-2.5 rounded-[7px] px-2 ${pin.broken ? 'bg-danger/10' : 'cursor-grab hover:bg-hover'} ${dragging ? 'dragging opacity-40' : ''}`}
       onPointerDown={(e) => {
         if (!pin.broken && !(e.target as Element).closest('button')) onDragStart(e);
       }}
     >
-      <span
-        aria-hidden="true"
-        class="size-2.5 flex-none rounded-full"
-        style={{ background: pin.broken ? undefined : (accountColor ?? 'var(--color-muted)') }}
-      />
+      {pin.broken ? (
+        <span class="flex-none text-danger">
+          <WarningIcon size={15} />
+        </span>
+      ) : (
+        <AccountBadge
+          label={providerLabel}
+          icon={providerIcon}
+          color={accountColor ?? 'var(--color-muted)'}
+        />
+      )}
       {pin.broken ? (
         <>
           <span class="min-w-0 flex-1 truncate text-muted italic">{pin.title}</span>

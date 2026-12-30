@@ -224,6 +224,9 @@ export function Sidebar({
                 key={pin.id}
                 pin={pin}
                 accountColor={state.accounts.find((a) => a.id === pin.accountId)?.color}
+                accountName={state.accounts.find((a) => a.id === pin.accountId)?.name}
+                providerLabel={providerLabel(pin.provider)}
+                providerIcon={state.providers.find((p) => p.id === pin.provider)?.icon}
                 onDragStart={(e) => onPinDragStart(pin.id, e)}
                 dragging={drag?.id === pin.id}
               />

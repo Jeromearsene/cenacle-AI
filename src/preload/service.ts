@@ -392,6 +392,7 @@ const probeScript = (probeEvent: string, firstRun: boolean, native: boolean) => 
       report('sw-reply', { kind });
     });
   } catch {}
+  const askedPermission = new Map();
   // Only the questions about notifications and push: a page asks about many other things.
   watch(
     w.Permissions && w.Permissions.prototype,
@@ -401,7 +402,12 @@ const probeScript = (probeEvent: string, firstRun: boolean, native: boolean) => 
       return name === 'notifications' || name === 'push' ? { name } : {};
     },
     (ok, seen, value) => {
-      if (seen.name) report('permissions-query', outcome(ok, seen, value, { state: value && value.state }));
+      if (!seen.name) return;
+      // A page asks this over and over: only the first answer and each change are worth a line.
+      const answer = ok ? String(value && value.state) : 'error';
+      if (askedPermission.get(seen.name) === answer) return;
+      askedPermission.set(seen.name, answer);
+      report('permissions-query', outcome(ok, seen, value, { state: value && value.state }));
     }
   );
   watch(
@@ -424,19 +430,8 @@ const probeScript = (probeEvent: string, firstRun: boolean, native: boolean) => 
       return undefined;
     }
   };
-  // Whether the page believes it is on screen: a hidden page may hold its notifications back.
-  const visibility = () =>
-    report('page-visibility', {
-      state: document.visibilityState === 'visible' ? 'visible' : 'hidden',
-      focus: document.hasFocus(),
-    });
-  document.addEventListener('visibilitychange', visibility);
-  w.addEventListener('focus', visibility);
-  w.addEventListener('blur', visibility);
-
   // What the page could use and what it had set up already, once it has loaded.
   const snapshot = async () => {
-    visibility();
     const detail = {
       permission: w.Notification ? w.Notification.permission : 'none',
       notification: 'Notification' in w,

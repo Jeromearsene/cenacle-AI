@@ -161,6 +161,25 @@ jobs:
             exit 0
           fi
           yarn site:images
+      # The sharing images (link previews) show the grid capture: drawn again when it changed.
+      # A failure here must not keep the screenshots from being pushed.
+      - name: Draw the sharing images
+        id: share
+        continue-on-error: true
+        shell: bash
+        run: |
+          if git diff --quiet -- site/assets/grid-1280.webp site/assets/fr-grid-1280.webp; then
+            echo "The grid captures did not change."
+            exit 0
+          fi
+          yarn playwright install --only-shell chromium
+          yarn site:og
+      - name: Say that the sharing images were not drawn
+        if: steps.share.outcome == 'failure'
+        shell: bash
+        run: |
+          git checkout -q -- 'site/assets/og-*.png'
+          echo "::warning::The sharing images could not be drawn: the previous ones are kept."
       # Replaced only when a video looks different (see scripts/screenshots/animations.mjs).
       # A failure here must not keep the screenshots from being pushed.
       - name: Record the animations

@@ -372,6 +372,14 @@ const en = {
   'settings.notifOnlyFor':
     'The usage limit and automatic messages only exist for {services} accounts.',
   'settings.notifKeeps': 'A hidden banner keeps the dot in the sidebar and the app badge.',
+  'settings.pushTitle': 'Reception in the app',
+  'settings.pushOn': 'Set up. Last one received: {when}.',
+  'settings.pushOnNone': 'Set up. None received yet.',
+  'settings.pushOff':
+    'Not set up. In this account, open Claude’s notification settings, switch “Completed replies” off, wait a couple of seconds, then switch it on again.',
+  'settings.pushOpen': 'Open the account',
+  'settings.pushSummary': 'Set up for {done} of {total} accounts. Still to do: {names}.',
+  'settings.pushSummaryAll': 'Set up for all {total} accounts.',
   'settings.notifLikeOthers': 'Same as the other accounts',
   'settings.notifOwnList': 'Its own choice for: {list}',
   'settings.notifCustomize': 'Customize',
@@ -960,6 +968,14 @@ const fr: Record<MessageKey, string> = {
     'Le quota et les envois automatiques n’existent que pour les comptes {services}.',
   'settings.notifKeeps':
     'Couper une bannière garde la pastille dans la barre latérale et le compteur du Dock.',
+  'settings.pushTitle': 'Réception dans l’app',
+  'settings.pushOn': 'Activées. Dernière reçue : {when}.',
+  'settings.pushOnNone': 'Activées. Aucune reçue pour l’instant.',
+  'settings.pushOff':
+    'Pas encore activées. Dans ce compte, ouvre les réglages de notifications de Claude, mets « Réponses terminées » sur off, attends deux secondes, puis remets-le sur on.',
+  'settings.pushOpen': 'Ouvrir le compte',
+  'settings.pushSummary': 'Activées pour {done} comptes sur {total}. Reste à faire : {names}.',
+  'settings.pushSummaryAll': 'Activées pour les {total} comptes.',
   'settings.notifLikeOthers': 'Comme les autres comptes',
   'settings.notifOwnList': 'Réglage propre pour : {list}',
   'settings.notifCustomize': 'Personnaliser',

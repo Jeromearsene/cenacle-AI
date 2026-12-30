@@ -19,6 +19,8 @@ export interface StoredSubscription {
   /** The public key of the application server it was made for (base64url). */
   key: string;
   keys: SubscriptionKeys;
+  /** When the last message came for it (epoch milliseconds). */
+  lastAt?: number;
 }
 
 export interface WebPushStore {
@@ -67,6 +69,8 @@ export interface WebPush {
   forget(accountId: string): void;
   /** Whether the account has a subscription (for the interface and the tests). */
   has(accountId: string): boolean;
+  /** The accounts that have a subscription, with when a message last came for each (or null). */
+  subscribed(): Record<string, { lastAt: number | null }>;
   readonly connected: boolean;
 }
 
@@ -111,6 +115,8 @@ export function createWebPush(options: WebPushOptions): WebPush {
         return;
       }
       const [accountId, sub] = found;
+      sub.lastAt = Date.now();
+      save();
       const received: PushReceived = {
         plain: null,
         bytes: message.data?.length ?? 0,
@@ -150,6 +156,10 @@ export function createWebPush(options: WebPushOptions): WebPush {
       save();
       return info(made);
     },
+    subscribed: () =>
+      Object.fromEntries(
+        Object.entries(store.subscriptions).map(([id, sub]) => [id, { lastAt: sub.lastAt ?? null }])
+      ),
     forget(accountId) {
       const existing = store.subscriptions[accountId];
       if (!existing) return;

@@ -103,6 +103,9 @@ export function AccountItem({
     ]
       .filter(Boolean)
       .join('\n') || undefined;
+  // "in {left}" cut around the duration, so a narrow sidebar can show the duration alone.
+  const [beforeLeft, afterLeft] = t('quota.left', { left: '\n' }).split('\n');
+  const quotaLeft = quota ? formatRemaining(quota.resetsAt - now) : '';
   // A shortcut being shown hides the hover buttons, so nothing has to make room for them.
   const giveWay = shortcut ? '' : 'group-focus-within:hidden group-hover:hidden';
 
@@ -239,19 +242,23 @@ export function AccountItem({
         </div>
       )}
       {quota && !editing && tone && (
-        <div class="quota-detail flex flex-col gap-1.5 pb-1.5">
+        <div class="quota-detail @container flex flex-col gap-1.5 pb-1.5">
           <span class={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] ${tone.text}`}>
             <span class="quota-at">
               {t('quota.backAt', { time: formatTime(quota.resetsAt, locale) })}
             </span>
+            {/* In a narrow sidebar, the word around the duration goes: the line stays one. */}
             <span class="quota-left whitespace-nowrap tabular-nums">
-              · {t('quota.left', { left: formatRemaining(quota.resetsAt - now) })}
-            </span>
-            <span class="ml-auto">
-              <QuotaPill info={quota} now={now} t={t} locale={locale} />
+              · <span class="@max-[164px]:hidden">{beforeLeft}</span>
+              {quotaLeft}
+              <span class="@max-[164px]:hidden">{afterLeft}</span>
             </span>
           </span>
-          <QuotaBar info={quota} now={now} class="h-1" />
+          {/* The pill ends the line of the bar, which shrinks for it: it can never wrap. */}
+          <div class="flex items-center gap-1.5">
+            <QuotaBar info={quota} now={now} class="h-1 min-w-0 flex-1" />
+            <QuotaPill info={quota} now={now} t={t} locale={locale} />
+          </div>
         </div>
       )}
       {!quota && session && !editing && (

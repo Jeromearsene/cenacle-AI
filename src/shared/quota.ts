@@ -60,7 +60,12 @@ interface Clock {
 }
 
 // "06:00", "6:00 PM", "6 h 00", "6h00"
-const CLOCK_RE = /\b(\d{1,2})\s?[:h]\s?(\d{2})\b\s*(?:([ap])\.?m\b\.?)?/i;
+// No word boundary after the minutes: the text of a page can run the time into the next element
+// ("11:30Mettre à niveau"), which is no reason to miss it.
+const CLOCK_RE = /\b(\d{1,2})\s?[:h]\s?(\d{2})(?!\d)\s*(?:([ap])\.?m\b\.?)?/i;
+// "in 2 h 30", "dans 45 min", "in 1 hour and 5 minutes": how long, not what time.
+const DURATION_RE =
+  /\b(?:in|dans|en)\s+(?:(\d{1,2})\s*(?:h|hr|hrs|hours?|heures?)(?:\s*(?:and|et)?\s*(\d{1,2})\s*(?:m|min|mins|minutes?)?)?|(\d{1,3})\s*(?:m|min|mins|minutes?))(?![a-z])/i;
 // "6 PM" (no minutes)
 const HOUR_ONLY_RE = /\b(\d{1,2})\s*([ap])\.?m\b/i;
 const PERCENT_RE = /\b(\d{1,3})\s*%/;
@@ -91,6 +96,16 @@ export function parseClock(text: string): Clock | null {
   return null;
 }
 
+/** A duration written in a banner ("in 2 h 30"), in milliseconds, or null. */
+export function parseDuration(text: string): number | null {
+  const found = DURATION_RE.exec(text);
+  if (!found) return null;
+  const hours = Number(found[1] ?? 0);
+  const minutes = Number(found[2] ?? found[3] ?? 0);
+  const ms = (hours * 60 + minutes) * 60_000;
+  return ms > 0 ? ms : null;
+}
+
 /** The next time the clock shows `clock`, strictly after `now` (local time). */
 export function nextOccurrence(clock: Clock, now: number): number {
   const d = new Date(now);
@@ -103,15 +118,20 @@ export function nextOccurrence(clock: Clock, now: number): number {
  * Reads the text of the service's usage banner.
  *
  * Detection looks at the structure rather than at exact wording, so it survives a rewording or
- * another language: a banner that quotes a percentage ("more than 90 %") is a warning, any other
+ * another language: the reset is a time of day or a duration ("in 2 h 30"); a banner that quotes a percentage ("more than 90 %") is a warning, any other
  * banner that gives a reset time means the limit is reached. A banner without a time is ignored.
  */
 export function parseBanner(text: string, now: number): QuotaInfo | null {
-  const clock = parseClock(text);
-  if (!clock) return null;
+  // A duration comes first: "in 2 h 30" would otherwise be read as the time 2:30.
+  const duration = parseDuration(text);
+  const clock = duration === null ? parseClock(text) : null;
+  if (duration === null && !clock) return null;
   const percent = PERCENT_RE.exec(text);
   const level: QuotaLevel = percent && Number(percent[1]) < 100 ? 'warning' : 'reached';
-  return { level, resetsAt: nextOccurrence(clock, now) };
+  return {
+    level,
+    resetsAt: duration !== null ? now + duration : nextOccurrence(clock as Clock, now),
+  };
 }
 
 /** The window that a message sent at `at` opens. */

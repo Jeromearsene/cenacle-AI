@@ -47,6 +47,32 @@ test.describe('usage banner parsing', () => {
     expect(info?.level).toBe('warning');
   });
 
+  test('a time run into the text that follows it is still read', () => {
+    // The text of a page can have no space between the banner's parts.
+    const info = parseBanner(
+      'Vous avez utilisé plus de 90 % de votre limite de 5 heures · Réinitialisation à 11:30Mettre à niveau',
+      now
+    );
+    expect(info?.level).toBe('warning');
+    expect(info && info.resetsAt - now).toBe(9 * 3600e3 + 12 * 60e3);
+  });
+
+  test('a reset given as a duration is read as one, not as a time of day', () => {
+    const french = parseBanner(
+      'Plus de 90 % de votre limite de 5 heures · Réinitialisation dans 2 h 30',
+      now
+    );
+    expect(french?.level).toBe('warning');
+    expect(french && french.resetsAt - now).toBe(150 * 60e3);
+    expect(parseBanner('Réinitialisation dans 45 min', now)?.resetsAt).toBe(now + 45 * 60e3);
+    expect(parseBanner('You will be back in 1 hour and 5 minutes', now)?.resetsAt).toBe(
+      now + 65 * 60e3
+    );
+    expect(parseBanner('Resets in 3 hours', now)?.resetsAt).toBe(now + 3 * 3600e3);
+    // A limit of "5 heures" is not a duration until the reset.
+    expect(parseBanner('limite de 5 heures', now)).toBeNull();
+  });
+
   test('a reset time already past today means tomorrow', () => {
     const info = parseBanner('reset at 02:00', now);
     expect(info && info.resetsAt - now).toBe(23 * 3600e3 + 42 * 60e3);

@@ -98,6 +98,7 @@ export function Settings({
   onClose,
   page,
   onPage,
+  openAt,
 }: {
   state: PublicState;
   open: boolean;
@@ -105,6 +106,8 @@ export function Settings({
   /** The page on show. The app holds it: other parts of the window open the dialog on one. */
   page: SettingsPageId;
   onPage: (page: SettingsPageId) => void;
+  /** The account the page opens on, when something outside the dialog sent it there. */
+  openAt?: string;
 }) {
   const t = useT();
   const dialog = useRef<HTMLDivElement>(null);
@@ -133,6 +136,11 @@ export function Settings({
   // window's own page (see main/index.ts), so this dialog can only ever appear to cover them if
   // main hides those views while it's open, and shows them again once it's closed.
   useEffect(() => (open ? hideServiceViews() : undefined), [open]);
+
+  // Opened from a strip of an account: its page opens on that account.
+  useEffect(() => {
+    if (open && openAt) setAccount(openAt);
+  }, [open, openAt]);
 
   // Only when it opens: a page change moves the focus itself.
   const opened = useRef(page);

@@ -27,6 +27,7 @@ const api: MultiApi = {
   acceptResume: (id: string, replaceScheduled: boolean) =>
     ipcRenderer.invoke('accounts:acceptResume', id, replaceScheduled),
   dismissResume: (id: string) => ipcRenderer.invoke('accounts:dismissResume', id),
+  dismissPushHint: (id: string) => ipcRenderer.invoke('accounts:dismissPushHint', id),
   restoreScheduledMessage: (id: string) => ipcRenderer.invoke('accounts:restoreScheduled', id),
   setWakeMac: (enabled: boolean) => ipcRenderer.invoke('wake:set', enabled),
   removeWakePermission: () => ipcRenderer.invoke('wake:removePermission'),

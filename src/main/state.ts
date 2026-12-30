@@ -133,6 +133,8 @@ function parseAccount(a: unknown): Account | null {
     ...(isResumeMode(a.resumeMode) ? { resumeMode: a.resumeMode } : {}),
     // state v1 to v6: no "sidePanelClosed" field, the side panel was left as the service opens it
     ...(a.sidePanelClosed === true ? { sidePanelClosed: true as const } : {}),
+    // state before the strip that offers the service's own notifications: it is offered again
+    ...(a.pushHintDismissed === true ? { pushHintDismissed: true as const } : {}),
     ...(notifications ? { notifications } : {}),
   };
 }

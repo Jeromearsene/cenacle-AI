@@ -43,6 +43,8 @@ export interface Account {
   lastUrl?: string;
   /** The user closed the side panel of the service's page: it is closed again when reloaded. */
   sidePanelClosed?: boolean;
+  /** The user asked not to be offered to set up the service's own notifications again. */
+  pushHintDismissed?: boolean;
   /**
    * Say hello when a usage window ends, so the next one starts by itself (see
    * main/auto-greeting.ts). Only for services that can be written to from a hidden page.
@@ -214,6 +216,8 @@ export interface PublicState {
    * them), by account id, with when a message last came (epoch milliseconds) or null.
    */
   push: Record<string, { lastAt: number | null }>;
+  /** The accounts a strip offers to set up the service's own notifications for. */
+  pushHints: string[];
   /** Accounts with a message waiting for the end of their usage window, by account id. */
   scheduled: Record<string, { text: string; newChat: boolean }>;
   /** Accounts interrupted by the limit: a resume offered to the user, or armed; by account id. */
@@ -287,6 +291,8 @@ export interface MultiApi {
    * with `acceptResume` until the limit is lifted.
    */
   dismissResume(id: string): Promise<boolean>;
+  /** "Do not ask again" on the strip that offers to set up an account's own notifications. */
+  dismissPushHint(id: string): Promise<boolean>;
   /**
    * Turns the wake from sleep on or off. Turning it on the first time asks macOS for an
    * administrator password, once, to allow it.

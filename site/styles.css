@@ -1113,6 +1113,13 @@ svg {
   align-items: center;
 }
 
+/* On a narrow screen the notifications go under the list, where their text has room. */
+@media (max-width: 480px) {
+  .ill-keys-notifs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .keys {
   display: flex;
   flex-direction: column;

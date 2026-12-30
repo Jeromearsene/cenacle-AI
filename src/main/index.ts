@@ -25,6 +25,7 @@ import {
   powerMonitor,
   powerSaveBlocker,
   type Session,
+  safeStorage,
   screen,
   session,
   shell,
@@ -185,6 +186,7 @@ import {
   openReplay,
   searchAccount,
 } from './search-drive';
+import { readSecret, type Secrets, writeSecret } from './secret-file';
 import { countRecognized, createRequestLog, formatRequests, type RequestLog } from './send-capture';
 import { watchSentMessages } from './sent-message';
 import {
@@ -2874,19 +2876,47 @@ ipcMain.on('account:notification-click', (event) => {
 // as the page's own would be, unless the page is the one being looked at.
 const webPushFile = () => path.join(app.getPath('userData'), 'web-push.json');
 
+// What the system keeps for the application to encrypt the subscriptions' keys with. On Linux, a
+// store that is only text with a fixed key (no keyring) is no protection: the file is then kept as
+// it always was (readable by the user only).
+const systemSecrets: Secrets = {
+  available: () =>
+    safeStorage.isEncryptionAvailable() &&
+    !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text'),
+  encrypt: (text) => safeStorage.encryptString(text),
+  decrypt: (data) => safeStorage.decryptString(data),
+};
+
 function startWebPush(): WebPush {
   webPush ??= createWebPush({
     url: (!app.isPackaged && process.env.CENACLE_AUTOPUSH_URL) || AUTOPUSH_URL,
     load: () => {
+      const read = readSecret(webPushFile(), systemSecrets);
+      if (read.status === 'unreadable') {
+        // The key that encrypted it is gone (another signature of the app, a keyring that is
+        // locked): kept aside, and the accounts subscribe again.
+        journal.record('push-store-unreadable', undefined, {});
+        try {
+          fs.renameSync(webPushFile(), `${webPushFile()}.unreadable`);
+        } catch {
+          /* it is written over at the next save */
+        }
+        return undefined;
+      }
+      if (read.status === 'missing') return undefined;
       try {
-        return JSON.parse(fs.readFileSync(webPushFile(), 'utf8')) as WebPushStore;
+        const store = JSON.parse(read.text) as WebPushStore;
+        // A file written before it could be encrypted is now.
+        if (read.plain && systemSecrets.available())
+          writeSecret(webPushFile(), read.text, systemSecrets);
+        return store;
       } catch {
         return undefined;
       }
     },
     save: (store) => {
       try {
-        fs.writeFileSync(webPushFile(), JSON.stringify(store), { mode: 0o600 });
+        writeSecret(webPushFile(), JSON.stringify(store), systemSecrets);
       } catch {
         /* the subscriptions are made again at the next sign of life of the page */
       }

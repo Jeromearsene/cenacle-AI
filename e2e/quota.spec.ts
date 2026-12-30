@@ -1007,6 +1007,46 @@ test('the French interface says "Plein"', async ({ launch, service }) => {
   await expect(sidebar.locator('.account .quota-pill')).toHaveText('Plein');
 });
 
+test('the pill stays on the line of the bar, even in the narrowest sidebar', async ({
+  launch,
+  service,
+}) => {
+  const { app, sidebar } = await launch({ lang: 'fr' });
+  const [id] = await waitForServices(app, service.url, 1);
+  await evalIn(
+    app,
+    id as number,
+    showBanner(`You have used over 90% of your 5-hour limit · Resets at ${clockIn(3)}`)
+  );
+  const row = sidebar.locator('#accounts .account').first();
+  await expect(row.locator('.quota-pill')).toHaveText('90 %+');
+  const middle = async (selector: string) => {
+    const box = await row.locator(selector).boundingBox();
+    if (!box) throw new Error(`${selector} is not shown`);
+    return box.y + box.height / 2;
+  };
+  const expectTwoLines = async () => {
+    expect(await middle('.quota-pill')).toBeCloseTo(await middle('.quota-bar'), 0);
+    expect(await middle('.quota-left')).toBeCloseTo(await middle('.quota-at'), 0);
+  };
+  const left = () => row.locator('.quota-left').innerText();
+
+  await expectTwoLines();
+  expect(await left()).toMatch(/^· dans \d/);
+
+  // as narrow as the handle goes: the duration loses its word rather than its line
+  const handle = (await sidebar.locator('.sidebar-handle').boundingBox()) as {
+    x: number;
+    y: number;
+  };
+  await sidebar.mouse.move(handle.x + 2, handle.y + 100);
+  await sidebar.mouse.down();
+  await sidebar.mouse.move(0, handle.y + 100, { steps: 12 });
+  await sidebar.mouse.up();
+  await expect.poll(left).toMatch(/^· \d/);
+  await expectTwoLines();
+});
+
 let markers = 0;
 
 /**

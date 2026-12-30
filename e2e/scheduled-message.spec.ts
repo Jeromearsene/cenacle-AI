@@ -1,25 +1,27 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   addAccount,
   evalIn,
   expect,
   nativeViewsVisible,
+  openScheduleDialog,
   readState,
   test,
   waitForServices,
 } from './fixtures';
 
 const header = (sidebar: Page) => sidebar.locator('.cell-head').first();
-// Opens the dialog of the first account: from its "Schedule" button, or, once a message is
-// scheduled, from the menu of its mark. The state comes back from the main process a moment after
+const auto = (scope: Page | Locator) => scope.getByTestId('auto-button');
+// The buttons that show a scheduled message, wherever they are.
+const marked = (scope: Page | Locator) =>
+  scope.locator('[data-testid="auto-button"][data-kind="scheduled"]');
+// Opens the dialog of the first account: from the line of the menu, or, once a message is
+// scheduled, from its "Edit" button. The state comes back from the main process a moment after
 // the dialog closes, so `scheduled` says which one to wait for instead of guessing from the page.
 const openDialog = async (sidebar: Page, { scheduled = false } = {}) => {
-  if (scheduled) {
-    await header(sidebar).getByTestId('scheduled-badge').click();
-    await sidebar.getByRole('menuitem', { name: 'Edit message…' }).click();
-  } else {
-    await header(sidebar).getByRole('button', { name: 'Schedule a message' }).click();
-  }
+  if (!scheduled) return openScheduleDialog(sidebar, header(sidebar));
+  await marked(header(sidebar)).click();
+  await sidebar.getByRole('menuitem', { name: 'Edit message…' }).click();
   return sidebar.getByRole('dialog');
 };
 
@@ -27,7 +29,7 @@ test('a message is scheduled from the cell header, and shown in the header and t
   launch,
 }) => {
   const { sidebar } = await launch();
-  await expect(sidebar.getByTestId('scheduled-badge')).toHaveCount(0);
+  await expect(marked(sidebar)).toHaveCount(0);
 
   const dialog = await openDialog(sidebar);
   await expect(dialog.getByRole('heading')).toContainText('Schedule a message');
@@ -40,8 +42,8 @@ test('a message is scheduled from the cell header, and shown in the header and t
   await expect(dialog).toBeHidden();
 
   // One mark in the header (with its text) and one in the sidebar row.
-  await expect(header(sidebar).getByTestId('scheduled-badge')).toContainText('Scheduled');
-  await expect(sidebar.locator('.account').first().getByTestId('scheduled-badge')).toBeVisible();
+  await expect(marked(header(sidebar))).toContainText('Scheduled');
+  await expect(marked(sidebar.locator('.account').first())).toBeVisible();
 });
 
 test('the message is kept, shown again, changed and removed', async ({ launch, userDataDir }) => {
@@ -68,7 +70,7 @@ test('the message is kept, shown again, changed and removed', async ({ launch, u
   await expect(dialog.getByRole('textbox')).toHaveValue('Another one');
   await dialog.getByRole('button', { name: 'Remove' }).click();
   await expect(dialog).toBeHidden();
-  await expect(second.sidebar.getByTestId('scheduled-badge')).toHaveCount(0);
+  await expect(marked(second.sidebar)).toHaveCount(0);
 });
 
 test('Escape and Cancel leave what was scheduled as it was', async ({ launch }) => {
@@ -138,9 +140,7 @@ test('it is meant for the conversation the page shows', async ({
 test('a service that cannot be written to by itself has no button', async ({ launch }) => {
   const { sidebar } = await launch();
   await addAccount(sidebar, 'ChatGPT');
-  await expect(
-    sidebar.locator('.cell-head').first().getByRole('button', { name: 'Schedule a message' })
-  ).toHaveCount(0);
+  await expect(auto(header(sidebar))).toHaveCount(0);
 });
 
 test('the button that schedules stands out once there is a message, and is dimmed before', async ({
@@ -169,16 +169,16 @@ test('the button that schedules stands out once there is a message, and is dimme
   expect(ready.color).toBe('rgb(255, 255, 255)');
 });
 
-test.describe('the menu of the mark', () => {
+test.describe('the menu of a scheduled message', () => {
   const schedule = async (sidebar: Page, text: string) => {
     const dialog = await openDialog(sidebar);
     await dialog.getByRole('textbox').fill(text);
     await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
     await expect(dialog).toBeHidden();
-    await expect(header(sidebar).getByTestId('scheduled-badge')).toBeVisible();
+    await expect(marked(header(sidebar))).toBeVisible();
   };
   const openMenu = async (sidebar: Page) => {
-    await header(sidebar).getByTestId('scheduled-badge').click();
+    await marked(header(sidebar)).click();
     const menu = sidebar.getByRole('menu');
     // The focus is on the first entry once it is open: keys pressed before would be lost.
     await expect(menu.getByRole('menuitem', { name: 'Edit message…' })).toBeFocused();
@@ -193,20 +193,19 @@ test.describe('the menu of the mark', () => {
     }
   };
 
-  test('the mark replaces the button, and opens a menu that shows the message', async ({
+  test('the button shows the message, and its menu the three messages in their order', async ({
     launch,
   }) => {
     const { sidebar } = await launch();
     await schedule(sidebar, 'Continue the plan');
-    // One way in, not two.
-    await expect(header(sidebar).getByRole('button', { name: 'Schedule a message' })).toHaveCount(
-      0
+    // One button for all of them.
+    await expect(auto(header(sidebar))).toHaveCount(1);
+    await expect(auto(header(sidebar))).toHaveAccessibleName(
+      'Automatic messages: the scheduled message goes out next'
     );
-    const badge = header(sidebar).getByTestId('scheduled-badge');
-    await expect(badge).toHaveAccessibleName('Scheduled message: edit or cancel');
 
     const menu = await openMenu(sidebar);
-    await expect(menu).toContainText('Scheduled · sent');
+    await expect(menu).toContainText('When the next usage window ends');
     await expect(menu.getByTestId('scheduled-menu-text')).toHaveText('Continue the plan');
     await expect(menu).toContainText('new conversation');
     await expect(menu.getByRole('menuitem', { name: 'Edit message…' })).toBeFocused();
@@ -214,13 +213,18 @@ test.describe('the menu of the mark', () => {
     // The order the window end is answered in: the message goes out, the greeting is off.
     await expect(menu.getByTestId('send-order-scheduled')).toHaveAttribute('data-chosen', 'true');
     await expect(menu.getByTestId('send-order-scheduled')).toContainText('Goes out');
+    await expect(menu.getByTestId('send-order-resume')).toContainText(
+      'No conversation was cut off'
+    );
     await expect(menu.getByTestId('send-order-greeting')).toHaveAttribute('data-chosen', 'false');
     await expect(menu.getByTestId('send-order-greeting')).toContainText('Off');
   });
 
   test('the menu shows the automatic greeting waiting behind the message', async ({ launch }) => {
     const { sidebar } = await launch();
-    await header(sidebar).getByTestId('relaunch-toggle').click();
+    await auto(header(sidebar)).click();
+    await sidebar.getByRole('menu').getByTestId('send-order-greeting').click();
+    await sidebar.keyboard.press('Escape');
     await schedule(sidebar, 'Continue the plan');
     const menu = await openMenu(sidebar);
     await expect(menu.getByTestId('send-order-scheduled')).toHaveAttribute('data-chosen', 'true');
@@ -228,7 +232,7 @@ test.describe('the menu of the mark', () => {
     await expect(menu.getByTestId('send-order-greeting')).toContainText('Waits');
   });
 
-  test('arrow keys move in it, Escape closes it and gives the focus back to the mark', async ({
+  test('arrow keys move in it, Escape closes it and gives the focus back to the button', async ({
     launch,
   }) => {
     const { sidebar } = await launch();
@@ -237,23 +241,25 @@ test.describe('the menu of the mark', () => {
     await sidebar.keyboard.press('ArrowDown');
     await expect(menu.getByRole('menuitem', { name: 'Cancel scheduling' })).toBeFocused();
     await sidebar.keyboard.press('ArrowDown');
+    await expect(menu.getByTestId('send-order-greeting')).toBeFocused();
+    await sidebar.keyboard.press('ArrowDown');
     await expect(menu.getByRole('menuitem', { name: 'Edit message…' })).toBeFocused();
     await sidebar.keyboard.press('ArrowUp');
-    await expect(menu.getByRole('menuitem', { name: 'Cancel scheduling' })).toBeFocused();
+    await expect(menu.getByTestId('send-order-greeting')).toBeFocused();
 
     await sidebar.keyboard.press('Escape');
     await expect(menu).toBeHidden();
-    await expect(header(sidebar).getByTestId('scheduled-badge')).toBeFocused();
-    await expect(header(sidebar).getByTestId('scheduled-badge')).toBeVisible();
+    await expect(marked(header(sidebar))).toBeFocused();
+    await expect(marked(header(sidebar))).toBeVisible();
   });
 
   test('a click outside closes it, and nothing changes', async ({ launch }) => {
     const { sidebar } = await launch();
     await schedule(sidebar, 'Continue the plan');
     const menu = await openMenu(sidebar);
-    await sidebar.getByTestId('scheduled-menu-backdrop').click({ position: { x: 5, y: 5 } });
+    await sidebar.getByTestId('auto-menu-backdrop').click({ position: { x: 5, y: 5 } });
     await expect(menu).toBeHidden();
-    await expect(header(sidebar).getByTestId('scheduled-badge')).toBeVisible();
+    await expect(marked(header(sidebar))).toBeVisible();
   });
 
   test('the service pages step aside while it is open, and come back after', async ({ launch }) => {
@@ -287,7 +293,7 @@ test.describe('the menu of the mark', () => {
     await expect(reopened.getByTestId('scheduled-menu-text')).toHaveText('Another one');
   });
 
-  test('"Cancel scheduling" cancels at once, and the button comes back', async ({
+  test('"Cancel scheduling" cancels at once, and the button says so', async ({
     launch,
     userDataDir,
   }) => {
@@ -298,10 +304,10 @@ test.describe('the menu of the mark', () => {
     // No confirmation: it is gone, with a way to take it back.
     await expect(menu).toBeHidden();
     await expect(sidebar.getByRole('dialog')).toHaveCount(0);
-    await expect(sidebar.getByTestId('scheduled-badge')).toHaveCount(0);
+    await expect(marked(sidebar)).toHaveCount(0);
     await expect(header(sidebar).getByTestId('scheduled-undo')).toContainText('Undo');
     await expect(sidebar.locator('.account').first().getByTestId('scheduled-undo')).toBeVisible();
-    await expect(header(sidebar).getByRole('button', { name: 'Schedule a message' })).toBeVisible();
+    await expect(auto(header(sidebar))).toHaveAttribute('data-kind', 'none');
     await expect.poll(() => nativeViewsVisible(app)).toEqual([true]);
     await expect.poll(() => scheduledOnDisk(userDataDir)).toEqual([]);
   });
@@ -323,12 +329,12 @@ test.describe('the menu of the mark', () => {
 
     const menu = await openMenu(sidebar);
     await menu.getByRole('menuitem', { name: 'Cancel scheduling' }).click();
-    await expect(sidebar.getByTestId('scheduled-badge')).toHaveCount(0);
+    await expect(marked(sidebar)).toHaveCount(0);
     // The page moved on to another conversation in the meantime.
     await evalIn(app, page as number, `history.pushState({}, '', '/chat/other')`);
 
     await header(sidebar).getByTestId('scheduled-undo').click();
-    await expect(header(sidebar).getByTestId('scheduled-badge')).toBeVisible();
+    await expect(marked(header(sidebar))).toBeVisible();
     await expect(sidebar.getByTestId('scheduled-undo')).toHaveCount(0);
     await expect
       .poll(() => scheduledOnDisk(userDataDir))
@@ -348,17 +354,17 @@ test.describe('the menu of the mark', () => {
     await expect(reopened.getByTestId('scheduled-menu-text')).toHaveText('Second');
   });
 
-  test('the mark of the sidebar opens the same menu, without switching account', async ({
+  test('the button of the sidebar opens the same menu, without switching account', async ({
     launch,
   }) => {
     const { sidebar } = await launch();
     await schedule(sidebar, 'Continue the plan');
-    // A second account takes the focus: the mark of the first one is in the sidebar only.
+    // A second account takes the focus: the button of the first one is in the sidebar only.
     await addAccount(sidebar, 'Claude');
     const second = sidebar.locator('.account').nth(1);
     await expect(second).toHaveAttribute('aria-current', 'true');
 
-    await sidebar.locator('.account').first().getByTestId('scheduled-badge').click();
+    await marked(sidebar.locator('.account').first()).click();
     await expect(sidebar.getByRole('menu')).toBeVisible();
     await expect(second).toHaveAttribute('aria-current', 'true');
   });

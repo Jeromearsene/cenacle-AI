@@ -85,7 +85,7 @@ The banner is recognized by what it says (a short text that names a limit and gi
 
 A usage window starts with your first message, so a limit that comes back at 3 p.m. only starts counting again when you next write. To have the next window start by itself, turn on the automatic greeting of a Claude account in **⚙ Settings → Automation → Greeting** (or under **Accounts**, once the account is picked): as soon as its quota resets, Cénacle sends a short message ("Hello") in that account to start the count again, and sends a notification with the time the new window ends.
 
-- Each account that has it on shows a **ring-and-play icon** in the sidebar, and a **Greeting** button in its header (a quiet icon while it is off, ringed while it is on). Click that button, or the one that appears when you hover the account in the sidebar, to turn it on or off without opening Settings; Settings shows the same switch.
+- Turn it on or off without opening Settings from the **automatic messages button** of the account, in its header or at the end of its row in the sidebar; Settings shows the same switch. When the greeting is the next thing to go out, the button shows an outlined **ring-and-play icon**.
 - It is **always the same conversation**, reused each time so that no new one is created for every window. A new one is started (and then reused) only if the old one was deleted or can no longer take messages.
 - It is written from a hidden page that uses the account's own session, exactly as you would write it: no API, no replay of requests. Like a message you would type yourself, it is **real** and counts against the new window: turning this on **uses one message of the usage limit** it is meant to restart.
 - Its text is **fixed** — "Hello", or "Bonjour" if the interface language is French — and cannot be changed.
@@ -94,14 +94,18 @@ A usage window starts with your first message, so a limit that comes back at 3 p
 - It does nothing for a window you have already opened yourself, and never when the box is unticked. It only starts from a window Cénacle has seen end: an account that has never been seen at its limit, and has not sent a message since, has none yet.
 - Sending a message on your behalf like this may be against the service's terms of use: read them before turning it on. As with the rest of the app (see [Unofficial project](../README.md#unofficial-project)), this is at your own risk.
 
+### Automatic messages
+
+Each Claude account has **one button** for what it sends by itself when its usage window ends: a scheduled message, a resume and the greeting. It sits in its header and at the end of its row in the sidebar, and shows the next one to go out: a clock, a resume arrow or a ringed play, filled for what is sent once, outlined for the greeting. With nothing planned it is a quiet clock, which the sidebar only shows when you hover the row. Click it for the menu of the three, in the order they go out: **only the first one that is on is sent**, the highlighted one.
+
 ### Scheduled message
 
-The **◷** button in the header of a Claude account opens "Schedule a message": write a message now and it is sent **once**, when the usage window of that account ends, which also starts the next window.
+**Write…**, on the first line of that menu, opens "Schedule a message": write a message now and it is sent **once**, when the usage window of that account ends, which also starts the next window.
 
 - It goes to **the conversation the account's page shows** when you schedule it (a new conversation if the page shows none), written from a hidden page that uses the account's own session: like a message you would type yourself, it is **real** and **uses one message of the usage limit** of the window it opens.
-- The account shows a **Scheduled** mark in its header and in the sidebar, in place of the ◷ button. One message per account: scheduling again replaces it.
-- Click the mark for its menu: the message and when it should go, **Edit message…** (the same dialog, on the message) and **Cancel scheduling**. Cancelling is immediate; **Cancelled · Undo** takes its place for a few seconds and gives the message back exactly as it was, conversation included.
-- It goes **before a resume and the automatic greeting**, which then have nothing left to start. The menu of its mark shows this order.
+- The button of the account then shows **Scheduled**. One message per account: scheduling again replaces it.
+- Its menu shows the message and when it should go, with buttons to **edit** it (the same dialog, on the message) and to **cancel** it. Cancelling is immediate; **Cancelled · Undo** comes beside the button for a few seconds and gives the message back exactly as it was, conversation included.
+- It goes **before a resume and the automatic greeting**, which then have nothing left to start.
 - Unlike the greeting, it is also **caught up with at launch**: if the window ended while Cénacle was closed, it is sent as soon as the app opens.
 - If it cannot be sent (signed out, offline, conversation deleted or full), a notification says why and the message **stays scheduled** for the next window; it is never moved to another conversation. Its conversation shows the new message only once the page is reloaded (↻).
 - Without a known usage window (an account never seen at its limit, with no message sent since), it waits for the end of the next one Cénacle sees.
@@ -111,10 +115,9 @@ The **◷** button in the header of a Claude account opens "Schedule a message":
 
 When the usage limit cuts a Claude answer short, Cénacle can write in **the same conversation** once the quota is back, so that Claude carries on. It sees the cut when the limit banner appears right after (or while) a reply was being written.
 
-- By default Cénacle **asks**: a strip under the header of the account says "Cut off by the usage limit" and offers **Resume** or **No thanks**. Nothing is sent unless you accept. The strip is blue, like the dashed **Resume offered** mark in the header and the dot on the account's icon in the sidebar, so that it is never mistaken for an error.
+- By default Cénacle **asks**: a strip under the header of the account says "Cut off by the usage limit" and offers **Resume** or **No thanks**. Nothing is sent unless you accept. The strip is blue, like the dashed button of the account in its header and in the sidebar, so that it is never mistaken for an error.
 - **⚙ Settings → Automation → Resume** chooses what every account does: _Never_, _Ask me_ or _Automatic_ (the resume is planned at once, without a strip). Each account can follow that choice or have its own. The message sent is "Continue" unless you write another.
-- An accepted resume shows a **Resume** mark in the header: it is a switch like the greeting's, click it to turn the resume off. A resume you turned off (or refused in the strip) stays in the header as a dashed button to turn it on again, until the quota comes back or you write in the account. It goes out once, when the window ends, in the conversation that was cut off, **not in the one that is open at that moment**: opening another conversation does not change it.
-- The header holds one "once" mark: with a scheduled message waiting, only **Scheduled** is shown, and the resume is a switch in its menu. The sidebar holds one mark per account too, the next thing to go out: scheduled message, then resume (with a dot while it is only offered), then greeting.
+- An accepted resume shows **Resume** on the button, and is a switch in its menu. A resume you turned off (or refused in the strip) stays in the menu to be turned on again, until the quota comes back or you write in the account. It goes out once, when the window ends, in the conversation that was cut off, **not in the one that is open at that moment**: opening another conversation does not change it.
 - Order at the end of a window: **scheduled message, then resume, then greeting**; only the first that exists goes out. With a scheduled message waiting, you are always asked, even in automatic mode: the strip offers **Resume instead** (the message is cancelled, and can be restored) or **Keep my message**.
 - Like a scheduled message, an armed resume is caught up with at launch. It is dropped if you write in the account yourself first, or if it cannot be sent (a notification says why).
 - Cénacle cannot tell a reply that was cut from a last reply that just finished as the limit was reached: that is why asking is the default. Nothing is offered on the page that starts a new conversation.

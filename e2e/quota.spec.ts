@@ -896,8 +896,11 @@ test('limit reached: the pill ends the reset line, and the hover buttons take th
   await expect(row.locator('.actions')).toBeVisible();
   await expect(row.locator('[data-testid="grid-place"]')).toBeHidden();
   expect(await box('.quota-pill')).toEqual(rest);
+  // the button of the automatic messages ends the first line, the other buttons before it
+  const last = await box('[data-testid="auto-button"]');
+  expect(last.x + last.width).toBeCloseTo(line.x + line.width, 0);
   const buttons = await box('.actions');
-  expect(buttons.x + buttons.width).toBeCloseTo(line.x + line.width, 0);
+  expect(buttons.x + buttons.width).toBeLessThan(last.x);
 
   // the middle of the first line is still the account, not one of the buttons
   await row.click({ position: { x: line.width / 2 + 8, y: 18 } });

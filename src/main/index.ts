@@ -132,6 +132,7 @@ import { dockIconFile, windowIconFile } from './app-icon';
 import { type AutoMessageTrace, createAutoMessage } from './auto-message';
 import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
 import { AUTOPUSH_URL } from './autopush';
+import { createBurst } from './burst';
 import { attachContextMenu } from './context-menu';
 import { bannerStart, createDiagnosticsLog, momentDetail } from './diagnostics-log';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
@@ -2897,6 +2898,26 @@ function startWebPush(): WebPush {
   return webPush;
 }
 
+// At most this many notifications of the services in a rush (see burst.ts): after that, they are
+// counted and told once, so a long absence does not bury the screen.
+const pushBurst = createBurst({
+  max: 3,
+  quietMs: 3000,
+  onHeld: (count) => {
+    journal.record('push-held', undefined, { count });
+    if (!Notification.isSupported() || !notificationAllowed(state.notifications, undefined, 'site'))
+      return;
+    const n = new Notification({ title: app.getName(), body: t('push.more', { count }) });
+    n.on('click', () => {
+      if (!win || win.isDestroyed()) return;
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+    });
+    n.show();
+  },
+});
+
 function onPushMessage(id: string, received: PushReceived): void {
   // The settings say when a message last came.
   notify();
@@ -2923,6 +2944,8 @@ function onPushMessage(id: string, received: PushReceived): void {
   const seen = win.isFocused() && view.getVisible();
   if (seen) return;
   unread.notify(id, false);
+  // Past the limit of a rush, the mark in the sidebar stays and the rest is told at the end.
+  if (allows(acc, 'site') && !pushBurst.allow()) return;
   // A push that could not be read still means the service has something to show.
   notifyAccount(
     acc,
@@ -3609,6 +3632,7 @@ if (!app.requestSingleInstanceLock()) {
     if (planned !== null) runWakeNow(cancelCommand(planned));
     closeHiddenPages();
     webPush?.stop();
+    pushBurst.stop();
   });
   app.on('window-all-closed', () => app.quit());
 }

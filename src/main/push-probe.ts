@@ -84,7 +84,7 @@ const EVENTS: Record<string, Record<string, Check>> = {
     state: oneOf('granted', 'denied', 'prompt'),
     error: text(120),
   },
-  // The page asked the browser about the permission to notify (or to receive push).
+  // The page asked the browser about the permission to notify (or to receive push): first answer and changes only.
   'permissions-query': {
     ok: flag,
     name: oneOf('notifications', 'push'),
@@ -97,8 +97,6 @@ const EVENTS: Record<string, Record<string, Check>> = {
     script: text(60),
     state: oneOf('active', 'installing', 'waiting', 'none'),
   },
-  // Whether the page believes it is on screen (a hidden page may hold its notifications back).
-  'page-visibility': { state: oneOf('visible', 'hidden'), focus: flag },
   // The test that makes the page believe it has never asked for the permission is on.
   'first-run-emulation': {},
   // The names of the fields of what a page sends and is answered about notifications, with the kind

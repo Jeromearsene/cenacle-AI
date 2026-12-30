@@ -7,12 +7,12 @@ import {
   formatAcceleratorRest,
   SETTINGS_SHORTCUT,
 } from '../shared/shortcuts';
+import { type AutoActions, AutoActionsContext } from './components/AutoButton';
+import { AutoMenu } from './components/AutoMenu';
 import { CellHeaders } from './components/CellHeaders';
 import { GridOverlay } from './components/GridOverlay';
 import { SaveLayoutDialog } from './components/SaveLayoutDialog';
 import { ScheduleDialog } from './components/ScheduleDialog';
-import { type ScheduledActions, ScheduledActionsContext } from './components/ScheduledBadge';
-import { ScheduledMenu } from './components/ScheduledMenu';
 import { SearchPanel } from './components/SearchPanel';
 import { Settings } from './components/Settings';
 import { Sidebar } from './components/Sidebar';
@@ -96,7 +96,7 @@ export function App() {
   // The account a message is being scheduled for, if any (see ScheduleDialog).
   const [scheduleFor, setScheduleFor] = useState<string | null>(null);
   const closeSchedule = useCallback(() => setScheduleFor(null), []);
-  // The menu of a scheduled message (see ScheduledMenu), and the message cancelled last, which
+  // The menu of the automatic messages (see AutoMenu), and the scheduled one cancelled last, which
   // stays easy to take back for a few seconds.
   const [menu, setMenu] = useState<{ id: string; anchor: HTMLElement } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -106,16 +106,17 @@ export function App() {
     const timer = setTimeout(() => setCancelledId(null), UNDO_MS);
     return () => clearTimeout(timer);
   }, [cancelledId]);
-  const scheduledActions = useMemo<ScheduledActions>(
+  const autoActions = useMemo<AutoActions>(
     () => ({
       openMenu: (id, anchor) => setMenu({ id, anchor }),
+      openAnchor: menu?.anchor ?? null,
       cancelledId,
       restore: (id) => {
         setCancelledId(null);
         void api.restoreScheduledMessage(id);
       },
     }),
-    [cancelledId]
+    [cancelledId, menu]
   );
 
   useEffect(() => {
@@ -146,7 +147,7 @@ export function App() {
 
   return (
     <I18nProvider value={translator(state.locale)}>
-      <ScheduledActionsContext.Provider value={scheduledActions}>
+      <AutoActionsContext.Provider value={autoActions}>
         {state.sidebarMode === 'full' && (
           <Sidebar
             state={state}
@@ -189,7 +190,6 @@ export function App() {
           providerLabel={providerLabel}
           shortcutOf={shortcutOf}
           onDragStart={startAccountDrag}
-          onSchedule={setScheduleFor}
         />
         <GridOverlay
           state={state}
@@ -207,12 +207,14 @@ export function App() {
         {savingLayout && <SaveLayoutDialog state={state} onClose={closeSaveLayout} />}
         <SearchPanel state={state} isMac={isMac} open={searchOpen} onClose={closeSearch} />
         {menu && (
-          <ScheduledMenu
+          <AutoMenu
             state={state}
             accountId={menu.id}
             anchor={menu.anchor}
             onClose={closeMenu}
             onEdit={() => {
+              // The dialog gives the focus back to what had it: the button, not the closed menu.
+              menu.anchor.focus();
               setScheduleFor(menu.id);
               closeMenu();
             }}
@@ -227,7 +229,7 @@ export function App() {
         {scheduleFor && (
           <ScheduleDialog state={state} accountId={scheduleFor} onClose={closeSchedule} />
         )}
-      </ScheduledActionsContext.Provider>
+      </AutoActionsContext.Provider>
     </I18nProvider>
   );
 }

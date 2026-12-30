@@ -133,12 +133,11 @@ test.describe('what a page reports about notifications', () => {
     });
   });
 
-  test('the visibility, the service workers and the permission questions are read too', () => {
-    expect(readProbeReport(report('page-visibility', { state: 'hidden', focus: false }))).toEqual({
-      event: 'page-visibility',
-      detail: { state: 'hidden', focus: false },
-    });
-    expect(readProbeReport(report('page-visibility', { state: 'my title' }))?.detail).toEqual({});
+  test('the service workers and the permission questions are read too', () => {
+    // The visibility of the page is no longer reported: it was the noisiest line and told nothing.
+    expect(
+      readProbeReport(report('page-visibility', { state: 'hidden', focus: false }))
+    ).toBeUndefined();
     expect(
       readProbeReport(
         report('sw-registration', { scope: 'root', script: '/sw.js', state: 'active', extra: 1 })
@@ -495,18 +494,7 @@ test.describe('notifications and push in the diagnostics journal', () => {
     for (const secret of ['secret-token', 'secret-body', org]) expect(raw).not.toContain(secret);
   });
 
-  test('whether the page believes it is on screen is journaled at load', async ({
-    launch,
-    userDataDir,
-  }) => {
-    await launch();
-    await expect.poll(() => journaled(userDataDir, 'page-visibility'), SAVED).not.toHaveLength(0);
-    const [entry] = journaled(userDataDir, 'page-visibility');
-    expect(['visible', 'hidden']).toContain(entry?.detail?.state);
-    expect(typeof entry?.detail?.focus).toBe('boolean');
-  });
-
-  test('a question about the permission to notify is journaled, another one is not', async ({
+  test('a question about the permission to notify is journaled once, another one is not', async ({
     launch,
     service,
     userDataDir,
@@ -518,10 +506,14 @@ test.describe('notifications and push in the diagnostics journal', () => {
       view as number,
       `navigator.permissions.query({ name: 'geolocation' }).then(() => true, () => true)`
     );
+    // The same question asked three times: the answer does not change, so it is one line.
     const state = await evalIn<string>(
       app,
       view as number,
-      `navigator.permissions.query({ name: 'notifications' }).then((status) => status.state)`
+      `(async () => {
+        for (let i = 0; i < 2; i++) await navigator.permissions.query({ name: 'notifications' });
+        return (await navigator.permissions.query({ name: 'notifications' })).state;
+      })()`
     );
 
     await expect.poll(() => journaled(userDataDir, 'permissions-query'), SAVED).not.toHaveLength(0);

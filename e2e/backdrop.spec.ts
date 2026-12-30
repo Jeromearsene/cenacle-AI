@@ -1,5 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addAccount, expect, test } from './fixtures';
+import { addAccount, expect, openScheduleDialog, test } from './fixtures';
 
 const heads = (sidebar: Page) => sidebar.locator('.cell-head');
 
@@ -46,21 +46,20 @@ test.describe('every overlay dims the whole window and outlines each cell', () =
 
   test('the scheduling dialog', async ({ launch }) => {
     const { sidebar } = await gridOfTwo(launch);
-    await heads(sidebar).first().getByRole('button', { name: 'Schedule a message' }).click();
+    await openScheduleDialog(sidebar, heads(sidebar).first());
     const { cells, alpha } = await veil(sidebar, 'schedule-backdrop');
     await expect(cells).toHaveCount(2);
     expect(alpha).toBeCloseTo(0.45);
   });
 
-  test('the menu of a scheduled message, which had no veil at all', async ({ launch }) => {
+  test('the menu of the automatic messages, which had no veil at all', async ({ launch }) => {
     const { sidebar } = await gridOfTwo(launch);
-    await heads(sidebar).first().getByRole('button', { name: 'Schedule a message' }).click();
-    const dialog = sidebar.getByRole('dialog');
+    const dialog = await openScheduleDialog(sidebar, heads(sidebar).first());
     await dialog.getByRole('textbox').fill('Continue the plan');
     await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
     await expect(dialog).toBeHidden();
-    await heads(sidebar).first().getByTestId('scheduled-badge').click();
-    const { cells, alpha } = await veil(sidebar, 'scheduled-menu-backdrop');
+    await heads(sidebar).first().getByTestId('auto-button').click();
+    const { cells, alpha } = await veil(sidebar, 'auto-menu-backdrop');
     await expect(cells).toHaveCount(2);
     expect(alpha).toBeCloseTo(0.45);
   });
@@ -141,7 +140,7 @@ test.describe('the outlines of the cells stay under the dialogs', () => {
 
   test('the scheduling dialog', async ({ launch }) => {
     const { sidebar } = await gridOfTwo(launch);
-    await heads(sidebar).first().getByRole('button', { name: 'Schedule a message' }).click();
+    await openScheduleDialog(sidebar, heads(sidebar).first());
     await expectUnder(sidebar);
   });
 

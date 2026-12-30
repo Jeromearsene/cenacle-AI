@@ -5,7 +5,8 @@
 // even after multiple attempts". Nothing is wrong with the code, and running the job again is all
 // there is to do. This script does it, but only when it is sure that this is the only thing that
 // went wrong; anything else (a test that failed, a run cancelled by hand or by a newer push) is
-// left for a person to look at.
+// left for a person to look at. A release is not run again at once: the runners need time to free
+// up, so the script waits first (see RELEASE_WAIT_MINUTES).
 //
 //   node scripts/ci/retry-unacquired.mjs --run 123456789 [--attempt 1] [--dry-run]
 //
@@ -15,6 +16,7 @@
 // what it would do.
 
 import { appendFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -23,6 +25,14 @@ export const MAX_ATTEMPTS = 3;
 
 /** The runs of this workflow (its name) are only run again while their commit is the newest. */
 const CI_WORKFLOW = 'CI';
+
+/**
+ * The runs of this workflow (its name) wait before being run again: these many minutes before the
+ * 2nd attempt, then before the 3rd. Keep `timeout-minutes` of retry-unacquired.yml above the
+ * longest one.
+ */
+const RELEASE_WORKFLOW = 'Release';
+export const RELEASE_WAIT_MINUTES = [30, 60];
 
 const FAILED = new Set(['failure', 'cancelled', 'timed_out']);
 
@@ -103,9 +113,17 @@ async function isHeadCurrent(api, repo, workflowRun) {
 /**
  * Looks at a finished run and runs its failed jobs again if that is the right thing to do.
  * Returns { retry, reason }. `attempt` defaults to the run's last attempt; when a newer attempt
- * exists than the one asked for, somebody already ran it again and nothing is done.
+ * exists than the one asked for, somebody already ran it again and nothing is done. A release is
+ * only run again after a wait, and the run is looked at again once it is over.
  */
-export async function retryUnacquired({ api, repo, runId, attempt, dryRun = false }) {
+export async function retryUnacquired({
+  api,
+  repo,
+  runId,
+  attempt,
+  dryRun = false,
+  sleep = delay,
+}) {
   const workflowRun = await api(`repos/${repo}/actions/runs/${runId}`);
   if (workflowRun.status !== 'completed')
     return { retry: false, reason: 'the run is not finished' };
@@ -141,13 +159,24 @@ export async function retryUnacquired({ api, repo, runId, attempt, dryRun = fals
   }
 
   if (decision.retry && !dryRun) {
+    const minutes =
+      workflowRun.name === RELEASE_WORKFLOW ? (RELEASE_WAIT_MINUTES[asked - 1] ?? 0) : 0;
+    if (minutes > 0) {
+      console.log(`Waiting ${minutes} minutes before running run ${runId} again.`);
+      await sleep(minutes * 60_000);
+      // Somebody may have run it again by hand in the meantime.
+      const now = await api(`repos/${repo}/actions/runs/${runId}`);
+      if (now.status !== 'completed' || now.run_attempt !== asked) {
+        return { retry: false, reason: 'it was run again during the wait' };
+      }
+    }
     await api(`repos/${repo}/actions/runs/${runId}/rerun-failed-jobs`, { method: 'POST' });
   }
   return decision;
 }
 
 /** Runs the script. Returns the decision. */
-export async function run(argv, env = process.env, fetchImpl = fetch) {
+export async function run(argv, env = process.env, fetchImpl = fetch, sleep = delay) {
   const { values } = parseArgs({
     args: argv,
     options: {
@@ -172,6 +201,7 @@ export async function run(argv, env = process.env, fetchImpl = fetch) {
     runId: values.run,
     attempt: values.attempt === undefined ? undefined : Number(values.attempt),
     dryRun: values['dry-run'],
+    sleep,
   });
 
   const verb = decision.retry

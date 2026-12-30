@@ -5,6 +5,8 @@ name: Retry unacquired jobs
 # after multiple attempts". The code is not at fault and running the job again is all there is to
 # do, so this workflow does it, at most twice per run, and only when those jobs are the only thing
 # that went wrong (a failed test, or a run stopped by hand or by a newer push, is left alone).
+# A CI run is run again at once; a release waits 30 minutes before its 2nd attempt and 60 before
+# its 3rd, to give the runners time to free up.
 # The decision is made by scripts/ci/retry-unacquired.mjs, which has its own tests.
 #
 # Run by hand (Actions > Retry unacquired jobs > Run workflow) with a run id and "dry run" ticked, it
@@ -41,7 +43,8 @@ jobs:
       ${{ github.event_name == 'workflow_dispatch'
       || contains(fromJSON('["failure", "cancelled", "timed_out"]'), github.event.workflow_run.conclusion) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Above the longest wait before running a release again (RELEASE_WAIT_MINUTES in the script).
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v7
         with:

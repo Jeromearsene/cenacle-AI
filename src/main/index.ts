@@ -2595,6 +2595,7 @@ async function removeAccount(id: string): Promise<boolean> {
   cancelledSchedules.delete(id);
   requestLogs.delete(id);
   unread.forget(id);
+  notificationTracker.forget(id);
   // Every pin on this account's own session goes with it (see shared/pinned.ts): its partition is
   // wiped whole just below, so none of them would still point at anything real.
   for (const pin of state.pinned) if (pin.accountId === id) destroyView(pin.id);

@@ -73,4 +73,23 @@ test.describe('notification tracker (no app launched)', () => {
     tracker.seen('a', '/chat/1');
     expect(notif.closes).toEqual([1]);
   });
+
+  test('forgetting a deleted account closes everything still pending for it', () => {
+    const tracker = createNotificationTracker();
+    const [first, second, other] = [closable(), closable(), closable()];
+    tracker.track('a', '/chat/1', first);
+    tracker.track('a', undefined, second);
+    tracker.track('b', '/chat/1', other);
+    tracker.forget('a');
+    expect(first.closes).toEqual([1]);
+    expect(second.closes).toEqual([1]);
+    expect(other.closes).toEqual([]); // another account: untouched
+    tracker.seen('a', '/chat/1'); // nothing left to close, and it must not throw
+    expect(first.closes).toEqual([1]);
+  });
+
+  test('forgetting an account with nothing pending does nothing', () => {
+    const tracker = createNotificationTracker();
+    expect(() => tracker.forget('a')).not.toThrow();
+  });
 });

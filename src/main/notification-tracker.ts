@@ -29,6 +29,9 @@ export interface NotificationTracker {
    * conversation.
    */
   seen(id: string, chat: string | undefined): void;
+  /** The account itself is gone (deleted): its notifications now point nowhere, so close them and
+   *  stop tracking it. */
+  forget(id: string): void;
 }
 
 export function createNotificationTracker(): NotificationTracker {
@@ -55,6 +58,12 @@ export function createNotificationTracker(): NotificationTracker {
         entry.notification.close();
         drop(id, entry, set);
       }
+    },
+    forget(id) {
+      const set = pending.get(id);
+      if (!set) return;
+      for (const entry of [...set]) entry.notification.close();
+      pending.delete(id);
     },
   };
 }

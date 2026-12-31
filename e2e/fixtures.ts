@@ -472,6 +472,7 @@ export interface SavedState {
     id: string;
     autoGreeting?: boolean;
     sidePanelClosed?: boolean;
+    pushHintDismissed?: boolean;
     notifications?: AccountNotifications;
   }[];
   usage?: Record<string, SavedUsage>;

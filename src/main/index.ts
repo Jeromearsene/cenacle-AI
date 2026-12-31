@@ -243,7 +243,7 @@ const iconsDir = () =>
   (!app.isPackaged && process.env.CENACLE_ICONS_DIR) || resource('provider-icons');
 
 const HEADER_H = 32; // height of each cell header (px)
-const STRIP_H = 36; // height of the strip that offers a resume, under a header (px)
+const STRIP_H = 36; // height of the strip that offers a resume or a setup, under a header (px)
 const isMac = process.platform === 'darwin';
 
 // Windows groups and names notifications by this identifier. The installer already uses the same
@@ -458,6 +458,31 @@ function noteWindow(id: string, why: string): void {
   });
 }
 
+// The accounts a strip offers to set up the service's own notifications for. It comes up when a
+// message is sent from an account that has none (that is when being told matters), and goes when
+// the account is set up, or the user asks not to be offered again.
+const pushHinted = new Set<string>();
+
+function offerPushHint(id: string): void {
+  const acc = findAccount(id);
+  if (!acc || !providerOf(acc.provider).webPush) return;
+  if (acc.pushHintDismissed || webPush?.has(id) || pushHinted.has(id)) return;
+  pushHinted.add(id);
+  journal.record('push-hint', who(id), { shown: true });
+  refresh();
+}
+
+function dismissPushHint(id: string): boolean {
+  const acc = findAccount(id);
+  if (!acc) return false;
+  acc.pushHintDismissed = true;
+  pushHinted.delete(id);
+  journal.record('push-hint', who(id), { dismissed: true });
+  scheduleSave();
+  refresh();
+  return true;
+}
+
 /** A message went out of an account, from its page or from the hidden one. */
 function noteMessageSent(id: string, from: 'page' | 'auto'): void {
   const opened = quota.messageSent(id);
@@ -471,6 +496,7 @@ function noteMessageSent(id: string, from: 'page' | 'auto'): void {
     ...(opened ? {} : { reason: known ? 'window-already-known' : 'window-end-unknown' }),
   });
   if (opened) noteWindow(id, 'message-sent');
+  if (from === 'page') offerPushHint(id);
   // The user is writing again, in the conversation or another: there is nothing to offer.
   if (from === 'page' && (proposals.delete(id) || paused.delete(id))) {
     journal.record('resume-dropped', who(id), { why: 'user-wrote' });
@@ -1577,8 +1603,9 @@ function syncGridState(): void {
 
 function computeRects(w: BrowserWindow): { rects: Rect[]; dividers: Divider[] } {
   const toRect = (c: { id: string; x: number; y: number; width: number; height: number }): Rect => {
-    // A cell that is offered a resume has a strip under its header: the page starts below it.
-    const stripH = proposals.has(c.id) ? STRIP_H : 0;
+    // A cell that is offered a resume (or to set up its notifications) has a strip under its
+    // header: the page starts below it.
+    const stripH = proposals.has(c.id) || pushHinted.has(c.id) ? STRIP_H : 0;
     return { ...c, headerH: HEADER_H + stripH, stripH };
   };
   if (state.layout === 'grid') {
@@ -1772,6 +1799,7 @@ function publicState(): PublicState {
     resume: { mode: state.resumeMode, text: state.resumeText },
     notifications: state.notifications,
     push: webPush?.subscribed() ?? {},
+    pushHints: [...pushHinted].filter((id) => !proposals.has(id)),
   };
 }
 
@@ -2526,6 +2554,7 @@ async function removeAccount(id: string): Promise<boolean> {
   const ses = session.fromPartition(partitionOf(id));
   await ses.clearStorageData().catch(() => {});
   await ses.clearCache().catch(() => {});
+  pushHinted.delete(id);
   state.accounts = state.accounts.filter((a) => a.id !== id);
   state.pinned = prunePinned(state.pinned, new Set(state.accounts.map((a) => a.id)));
   // A leaf of the grid, or of a saved layout, is an account or a pin (see shared/pinned.ts) — so
@@ -3141,7 +3170,9 @@ ipcMain.handle('account:push-subscribe', async (event, key: unknown) => {
   try {
     const made = await startWebPush().subscribe(acc.id, key);
     journal.record('push-subscribed', who(acc.id), { host: new URL(made.endpoint).hostname });
-    notify();
+    // The strip that offered it goes, and the page takes back the room it held.
+    pushHinted.delete(acc.id);
+    refresh();
     return made;
   } catch (error) {
     journal.record('push-problem', who(acc.id), {
@@ -3294,6 +3325,7 @@ handle(
   (id, replace) => isId(id) && typeof replace === 'boolean' && acceptResume(id, replace)
 );
 handle('accounts:dismissResume', (id) => isId(id) && dismissResume(id));
+handle('accounts:dismissPushHint', (id) => isId(id) && dismissPushHint(id));
 handle('accounts:cancelScheduled', (id) => isId(id) && cancelScheduledMessage(id));
 handle('accounts:restoreScheduled', (id) => isId(id) && restoreScheduledMessage(id));
 handle(

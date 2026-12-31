@@ -11,6 +11,7 @@ import { useRecentChange } from '../use-recent-change';
 import { AutoButton } from './AutoButton';
 import { IconButton } from './IconButton';
 import { CloseIcon, GripIcon, PinIcon, ReloadIcon, SidebarIcon, WarningIcon } from './icons';
+import { PushHintStrip } from './PushHintStrip';
 import {
   QuotaBar,
   QuotaPill,
@@ -29,6 +30,8 @@ interface Props {
   shortcutOf: (id: string) => string | null;
   /** A press on the grip of a header: the start of a drag. */
   onDragStart: (id: string, event: PointerEvent) => void;
+  /** The strip that offers to set up an account's own notifications: how to do it. */
+  onSetupPush: (id: string) => void;
 }
 
 /** How long the frame keeps its transition after the focus changed: a little more than the
@@ -39,7 +42,14 @@ const FOCUS_SWITCH_MS = 250;
 const NARROW_CELL = 360;
 
 /** A header above each cell; the service views are placed by the main process. */
-export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragStart }: Props) {
+export function CellHeaders({
+  state,
+  isMac,
+  providerLabel,
+  shortcutOf,
+  onDragStart,
+  onSetupPush,
+}: Props) {
   const t = useT();
   const now = useNow(
     30_000,
@@ -260,9 +270,14 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
                 />
               )}
             </div>
-            {r.stripH > 0 && (
-              <ResumeStrip rect={r} accountId={acc.id} scheduled={acc.id in state.scheduled} />
-            )}
+            {r.stripH > 0 &&
+              (state.resumes[acc.id] === 'proposed' ? (
+                <ResumeStrip rect={r} accountId={acc.id} scheduled={acc.id in state.scheduled} />
+              ) : (
+                state.pushHints.includes(acc.id) && (
+                  <PushHintStrip rect={r} accountId={acc.id} onSetup={onSetupPush} />
+                )
+              ))}
           </Fragment>
         );
       })}

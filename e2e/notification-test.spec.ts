@@ -119,6 +119,26 @@ test.describe('notification test: the page', () => {
     expect(['granted', 'default']).toContain(outcome.permission);
     expect(['show', 'error', 'timeout']).toContain(outcome.event);
   });
+
+  test('the web notification makes no sound: the system one is the one to hear', async ({
+    launch,
+    service,
+  }) => {
+    const { app } = await launch();
+    const [id] = await waitForServices(app, new URL(service.url).origin, 1);
+    await evalIn(
+      app,
+      id as number,
+      `window.Notification = class extends EventTarget {
+        constructor(title, options) {
+          super();
+          window.testOptions = options;
+        }
+      }, true`
+    );
+    await evalIn(app, id as number, webProbeScript('Test', 'body', 10));
+    expect(await evalIn(app, id as number, 'window.testOptions.silent')).toBe(true);
+  });
 });
 
 test.describe('View → Development submenu', () => {

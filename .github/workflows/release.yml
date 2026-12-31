@@ -256,7 +256,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build:
-    name: Installers (${{ matrix.os }})
+    # The tag is in the name for retry-unacquired.mjs: the API does not give the inputs of a run.
+    name: Installers (${{ matrix.os }}, ${{ inputs.tag || needs.version.outputs.tag }})
     needs: version
     # `version` is skipped on a manual run; without `!cancelled()` that would skip this job too.
     if: >-

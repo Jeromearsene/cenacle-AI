@@ -6,7 +6,8 @@ name: Retry unacquired jobs
 # do, so this workflow does it, at most twice per run, and only when those jobs are the only thing
 # that went wrong (a failed test, or a run stopped by hand or by a newer push, is left alone).
 # A CI run is run again at once; a release waits 30 minutes before its 2nd attempt and 60 before
-# its 3rd, to give the runners time to free up.
+# its 3rd, to give the runners time to free up. When the attempts of a release are spent, an issue
+# is opened with the tag to run by hand (one per tag).
 # The decision is made by scripts/ci/retry-unacquired.mjs, which has its own tests.
 #
 # Run by hand (Actions > Retry unacquired jobs > Run workflow) with a run id and "dry run" ticked, it
@@ -33,6 +34,7 @@ permissions:
   actions: write # run the failed jobs again
   checks: read # the annotations of the jobs
   contents: read # the newest commit of a branch
+  issues: write # say that a release has no attempt left
 
 jobs:
   retry:

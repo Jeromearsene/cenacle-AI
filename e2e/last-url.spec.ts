@@ -27,6 +27,16 @@ test.describe('address worth reopening', () => {
     expect(restorableUrl(`https://claude.ai/${'a'.repeat(MAX_URL_LENGTH)}`, base)).toBeNull();
   });
 
+  test('settings pages are not reopened, other pages that mention settings are', () => {
+    // A settings page that fills the screen is a dead end when it is the first page of a load.
+    expect(restorableUrl('https://claude.ai/settings/notifications', base)).toBeNull();
+    expect(restorableUrl('https://claude.ai/settings', base)).toBeNull();
+    expect(restorableUrl('https://claude.ai/preferences/', base)).toBeNull();
+    expect(restorableUrl('https://claude.ai/chat/settings-tips', base)).toBe(
+      'https://claude.ai/chat/settings-tips'
+    );
+  });
+
   test('state.json keeps the address only when it has the right shape', () => {
     const account = (extra: Record<string, unknown>) => ({
       id: 'abcd1234',

@@ -1,6 +1,5 @@
 // Which notifications are shown: for every account, and for each account that wants otherwise.
 import type { ElectronApplication, Locator } from '@playwright/test';
-import { APP_SOUND } from '../src/main/notification-sounds';
 import { parseState } from '../src/main/state';
 import {
   chooseForAccount,
@@ -181,23 +180,23 @@ test('a muted service page shows nothing, but its account is still marked', asyn
   await expect.poll(real).toBe(true);
 });
 
-/** The titles and sounds of the system notifications the app raises from now on. */
+/** The titles of the system notifications the app raises from now on, and whether silent. */
 const recordNotifications = (app: ElectronApplication) =>
   app.evaluate(({ Notification }) => {
     // A test machine may have no notification service: what matters is what the app raises.
     Notification.isSupported = () => true;
     const titles: string[] = [];
-    const sounds: string[] = [];
-    Object.assign(globalThis, { raisedTitles: titles, raisedSounds: sounds });
+    const silent: boolean[] = [];
+    Object.assign(globalThis, { raisedTitles: titles, raisedSilent: silent });
     Notification.prototype.show = function (this: Electron.Notification) {
       titles.push(this.title);
-      sounds.push(this.sound);
+      silent.push(this.silent);
     };
   });
 const raised = (app: ElectronApplication) =>
   app.evaluate(() => (globalThis as unknown as { raisedTitles: string[] }).raisedTitles);
-const raisedSounds = (app: ElectronApplication) =>
-  app.evaluate(() => (globalThis as unknown as { raisedSounds: string[] }).raisedSounds);
+const raisedSilent = (app: ElectronApplication) =>
+  app.evaluate(() => (globalThis as unknown as { raisedSilent: boolean[] }).raisedSilent);
 
 test('an account that turned a kind off gets no notification of it', async ({
   launch,
@@ -225,5 +224,6 @@ test('an account that turned a kind off gets no notification of it', async ({
       timeout: 30_000,
     })
     .toEqual(['Claude 2 · Greeting sent']);
-  expect(new Set(await raisedSounds(app))).toEqual(new Set([APP_SOUND]));
+  // On macOS the app plays the sound itself (see notification-sounds.ts).
+  expect(new Set(await raisedSilent(app))).toEqual(new Set([process.platform === 'darwin']));
 });

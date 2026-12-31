@@ -1,6 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { APP_SOUND, notificationSound, SERVICE_SOUND } from '../src/main/notification-sounds';
+import {
+  APP_SOUND,
+  notificationSound,
+  SERVICE_SOUND,
+  withSound,
+} from '../src/main/notification-sounds';
 import { NOTIFICATION_KINDS } from '../src/shared/notifications';
 import { expect, test } from './fixtures';
 
@@ -11,6 +16,35 @@ test('the services have one sound, Cénacle another', () => {
     expect(notificationSound(kind)).toBe(kind === 'site' ? SERVICE_SOUND : APP_SOUND);
   }
   expect(SERVICE_SOUND).not.toBe(APP_SOUND);
+});
+
+const raise = (platform: NodeJS.Platform) => {
+  const played: string[] = [];
+  let show = () => {};
+  const { silent } = withSound(
+    (silent) => ({
+      silent,
+      once: (_event: 'show', listener: () => void) => {
+        show = listener;
+      },
+    }),
+    APP_SOUND,
+    platform,
+    (file) => played.push(file)
+  );
+  expect(played).toEqual([]);
+  show();
+  return { silent, played };
+};
+
+test('on macOS the notification is silent and the app plays the sound once it is shown', () => {
+  expect(raise('darwin')).toEqual({ silent: true, played: [APP_SOUND] });
+});
+
+test('elsewhere the system keeps its own sound', () => {
+  for (const platform of ['linux', 'win32'] as const) {
+    expect(raise(platform)).toEqual({ silent: false, played: [] });
+  }
 });
 
 test('the sounds are shipped in the resources of the macOS app', () => {

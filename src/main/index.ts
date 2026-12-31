@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -152,7 +153,7 @@ import { OAUTH_PATH, restorableUrl } from './last-url';
 import type { LimitAnswer } from './limit-answer';
 import { createLimitReader, type LimitReader } from './limit-reader';
 import { ignoreShortcutsWhile } from './menu-guard';
-import { APP_SOUND, notificationSound, SERVICE_SOUND } from './notification-sounds';
+import { APP_SOUND, notificationSound, SERVICE_SOUND, withSound } from './notification-sounds';
 import {
   formatReport,
   parseWebOutcome,
@@ -708,6 +709,29 @@ function setNotification(id: string | null, key: NotificationKey, shown: boolean
   return true;
 }
 
+// Where the sounds are: Contents/Resources of the built app, resources/sounds in `yarn dev`.
+const soundFolder = app.isPackaged
+  ? process.resourcesPath
+  : path.join(app.getAppPath(), 'resources', 'sounds');
+
+function playSound(file: string): void {
+  execFile('/usr/bin/afplay', [path.join(soundFolder, file)], (error) => {
+    if (error) console.warn('notification sound not played:', error.message);
+  });
+}
+
+/** A system notification with its sound (see notification-sounds.ts). */
+const systemNotification = (
+  options: Electron.NotificationConstructorOptions,
+  sound: string
+): Notification =>
+  withSound(
+    (silent) => new Notification({ ...options, silent }),
+    sound,
+    process.platform,
+    playSound
+  );
+
 // A system notification about an account: its name and color dot, and a click that goes to it.
 function notifyAccount(
   acc: Account,
@@ -719,12 +743,14 @@ function notifyAccount(
 ): void {
   if (!Notification.isSupported() || !allows(acc, kind)) return;
   const id = acc.id;
-  const n = new Notification({
-    title: `${acc.name} · ${title}`,
-    body,
-    icon: nativeImage.createFromDataURL(dotDataUrl(acc.color)),
-    sound: notificationSound(kind),
-  });
+  const n = systemNotification(
+    {
+      title: `${acc.name} · ${title}`,
+      body,
+      icon: nativeImage.createFromDataURL(dotDataUrl(acc.color)),
+    },
+    notificationSound(kind)
+  );
   n.on('click', () => {
     if (win && !win.isDestroyed()) {
       if (win.isMinimized()) win.restore();
@@ -2616,7 +2642,7 @@ async function testNotifications(): Promise<void> {
   const wc = activeContents();
   const [native, web] = await Promise.all([
     testNative(
-      () => new Notification({ title, body: nativeBody, sound: APP_SOUND }),
+      () => systemNotification({ title, body: nativeBody }, APP_SOUND),
       Notification.isSupported()
     ),
     wc
@@ -3123,11 +3149,10 @@ const pushBurst = createBurst({
     journal.record('push-held', undefined, { count });
     if (!Notification.isSupported() || !notificationAllowed(state.notifications, undefined, 'site'))
       return;
-    const n = new Notification({
-      title: app.getName(),
-      body: t('push.more', { count }),
-      sound: SERVICE_SOUND,
-    });
+    const n = systemNotification(
+      { title: app.getName(), body: t('push.more', { count }) },
+      SERVICE_SOUND
+    );
     n.on('click', () => {
       if (!win || win.isDestroyed()) return;
       if (win.isMinimized()) win.restore();

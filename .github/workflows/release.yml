@@ -14,7 +14,9 @@ name: Release
 # - once the installers are attached, a pull request points the Homebrew cask (Casks/cenacle.rb)
 #   at the new release; it merges itself once its own checks (the "Homebrew cask" and "CI"
 #   workflows) pass, which is what makes `brew upgrade` offer the new version. A failure leaves
-#   it open for a manual look instead.
+#   it open for a manual look instead. It is opened with the CASK_PR_TOKEN secret (see
+#   docs/development.md): GitHub holds back the checks of a pull request opened with the
+#   workflow's own token until somebody approves them.
 # - each time the "Version packages" pull request is opened or updated, the screenshots of the
 #   docs and the website are retaken from main and pushed to it when they changed: they are
 #   released together with the version they show. If that pull request is merged before they
@@ -343,10 +345,19 @@ jobs:
     # Generous: on top of the job's own steps, it waits for the pull request's own CI and
     # Homebrew cask checks, the slower of which (cask.yml) has its own 20-minute timeout.
     timeout-minutes: 35
+    # The `read` ones are for watching the checks of the pull request.
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+      checks: read
+      statuses: read
     steps:
       - uses: actions/checkout@v7
         with:
           ref: main
+          # What the branch is pushed with, so that its checks start on their own.
+          token: ${{ secrets.CASK_PR_TOKEN || github.token }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -383,6 +394,9 @@ jobs:
         if: steps.cask.outputs.changed == 'true'
         shell: bash
         run: |
+          if [ -z "$HAS_CASK_PR_TOKEN" ]; then
+            echo "::warning::The CASK_PR_TOKEN secret is not set: the checks of the cask pull request wait for an approval, and it has to be merged by hand."
+          fi
           version="${TAG#v}"
           branch="chore/homebrew-cask-$version"
           git config user.name "github-actions[bot]"
@@ -397,7 +411,9 @@ jobs:
               --body "Points \`Casks/cenacle.rb\` at release $TAG: new version and SHA-256 of the two macOS disk images, read from the release. It merges itself once its checks pass; a failure leaves it here for a manual look."
           fi
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # A pull request opened by this token starts its checks without an approval.
+          GH_TOKEN: ${{ secrets.CASK_PR_TOKEN || secrets.GITHUB_TOKEN }}
+          HAS_CASK_PR_TOKEN: ${{ secrets.CASK_PR_TOKEN != '' && 'true' || '' }}
           TAG: ${{ inputs.tag || needs.version.outputs.tag }}
       # No branch protection requires these checks (see the comment in ci.yml about a required
       # check left waiting forever on a pull request that never runs it): a required check on
@@ -408,7 +424,16 @@ jobs:
         shell: bash
         run: |
           branch="chore/homebrew-cask-${TAG#v}"
-          if gh pr checks "$branch" --watch --fail-fast; then
+          # Right after the pull request is opened, GitHub has no check to list yet and
+          # `gh pr checks` fails at once: wait for the cask's own ones (cask.yml, "Install (...)").
+          for _ in $(seq 30); do
+            checks="$(gh pr checks "$branch" 2>&1 || true)"
+            if grep -q "Install (" <<< "$checks"; then break; fi
+            sleep 10
+          done
+          if ! grep -q "Install (" <<< "$checks"; then
+            echo "::warning::The checks of the Homebrew cask pull request did not start: left open for a manual look."
+          elif gh pr checks "$branch" --watch --fail-fast; then
             gh pr merge "$branch" --merge --delete-branch
           else
             echo "::warning::The Homebrew cask pull request's checks did not pass: left open for a manual look."

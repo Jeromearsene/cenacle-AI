@@ -144,6 +144,7 @@ import { OAUTH_PATH, restorableUrl } from './last-url';
 import type { LimitAnswer } from './limit-answer';
 import { createLimitReader, type LimitReader } from './limit-reader';
 import { ignoreShortcutsWhile } from './menu-guard';
+import { APP_SOUND, notificationSound, SERVICE_SOUND } from './notification-sounds';
 import {
   formatReport,
   parseWebOutcome,
@@ -672,6 +673,7 @@ function notifyAccount(
     title: `${acc.name} · ${title}`,
     body,
     icon: nativeImage.createFromDataURL(dotDataUrl(acc.color)),
+    sound: notificationSound(kind),
   });
   n.on('click', () => {
     if (win && !win.isDestroyed()) {
@@ -2432,7 +2434,10 @@ async function testNotifications(): Promise<void> {
   const webBody = t('notifTest.webLabel');
   const wc = activeContents();
   const [native, web] = await Promise.all([
-    testNative(() => new Notification({ title, body: nativeBody }), Notification.isSupported()),
+    testNative(
+      () => new Notification({ title, body: nativeBody, sound: APP_SOUND }),
+      Notification.isSupported()
+    ),
     wc
       ? wc
           .executeJavaScript(webProbeScript(title, webBody))
@@ -2937,7 +2942,11 @@ const pushBurst = createBurst({
     journal.record('push-held', undefined, { count });
     if (!Notification.isSupported() || !notificationAllowed(state.notifications, undefined, 'site'))
       return;
-    const n = new Notification({ title: app.getName(), body: t('push.more', { count }) });
+    const n = new Notification({
+      title: app.getName(),
+      body: t('push.more', { count }),
+      sound: SERVICE_SOUND,
+    });
     n.on('click', () => {
       if (!win || win.isDestroyed()) return;
       if (win.isMinimized()) win.restore();

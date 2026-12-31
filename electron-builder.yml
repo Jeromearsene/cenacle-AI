@@ -13,6 +13,8 @@ files:
   - resources/**
   - "!resources/icon-dev.*"
   - "!resources/icon-mac-dev.*"
+  # Copied to Contents/Resources instead (see mac.extraResources).
+  - "!resources/sounds/**"
   - package.json
 
 publish:
@@ -27,6 +29,9 @@ afterSign: scripts/signing/sign-mac.mjs
 mac:
   category: public.app-category.productivity
   icon: resources/icon.icns
+  # Notification sounds: macOS looks them up by name in Contents/Resources.
+  extraResources:
+    - { from: resources/sounds, to: . }
   # Ad-hoc signature: no certificate, no Apple account. Electron's documentation says macOS only
   # displays an app's notifications when the app is signed; with an ad-hoc signature they appear
   # (tested). Hardened runtime is off because, with an ad-hoc signature, it makes macOS reject

@@ -380,8 +380,8 @@ const stateFile = () => path.join(app.getPath('userData'), 'state.json');
 // ------------------------------------------------------------------ diagnostics journal
 
 // What was decided about usage windows, scheduled messages and waking the Mac, and what service
-// pages do about notifications, kept for a week in its own file and exported from the settings (see
-// diagnostics-log.ts). Never the text of a message.
+// pages do about notifications, kept for a week in its own file, shown in the settings and copied
+// or exported from there (see diagnostics-log.ts). Never the text of a message.
 const journalFile = () => path.join(app.getPath('userData'), 'diagnostics.json');
 let journalTimer: NodeJS.Timeout | null = null;
 
@@ -398,10 +398,19 @@ function writeJournal(): void {
   }
 }
 
+// The settings show the journal as it grows: told once per burst, and they ask for the entries.
+let journalShownTimer: NodeJS.Timeout | null = null;
+
+function tellJournalChanged(): void {
+  journalShownTimer = null;
+  if (win && !win.isDestroyed()) win.webContents.send('diagnostics:changed');
+}
+
 // Entries come in bursts (a window ends for three accounts at once): written once, a little later.
 const journal = createDiagnosticsLog({
   onChange: () => {
     if (!journalTimer) journalTimer = setTimeout(writeJournal, 2000);
+    if (!journalShownTimer) journalShownTimer = setTimeout(tellJournalChanged, 250);
   },
 });
 
@@ -534,17 +543,21 @@ function noteAccounts(why: string): void {
   }
 }
 
-/** The journal as text, saved in the Downloads folder and copied. Returns where, or null. */
-function exportJournal(): string | null {
-  const text = journal.format({
+/** The journal as text, with what it was taken from. */
+function journalText(): string {
+  return journal.format({
     app: `${app.getName()} ${app.getVersion()}`,
     system: `${process.platform} ${process.arch} (electron ${process.versions.electron})`,
     wake: !WAKE_SUPPORTED
       ? 'unsupported'
       : `${state.wakeMac ? 'on' : 'off'}, allowed=${wakeAllowed}`,
   });
-  clipboard.writeText(text);
+}
+
+/** Saves the journal in the Downloads folder. Returns where, or null. */
+function exportJournal(): string | null {
   try {
+    const text = journalText();
     const day = new Date().toISOString().slice(0, 10);
     const file = path.join(app.getPath('downloads'), `cenacle-diagnostics-${day}.txt`);
     fs.writeFileSync(file, text, 'utf8');
@@ -3274,6 +3287,8 @@ handle('accounts:setColor', (id, color) => isId(id) && setAccountColor(id, color
 handle('wake:set', (enabled) => (typeof enabled === 'boolean' ? setWake(enabled) : 'failed'));
 handle('wake:removePermission', () => removeWakePermission());
 handle('diagnostics:export', () => exportJournal());
+handle('diagnostics:copy', () => clipboard.writeText(journalText()));
+handle('diagnostics:get', () => journal.lines());
 handle('accounts:setScheduledMessage', (id, text) => {
   if (!isId(id) || (text !== null && typeof text !== 'string')) return false;
   return setScheduledMessage(id, text);

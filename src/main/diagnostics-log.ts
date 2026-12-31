@@ -1,10 +1,13 @@
 // A journal of what the app decided about usage windows, scheduled messages and the Mac's wake, so
 // that "it did not send" can be explained afterwards (and, since it is the same tool, what service
 // pages do about notifications, to find out why none shows). Entries are kept for a week, saved in their
-// own file (not state.json: it is a log, not a setting), and exported as text by the user.
+// own file (not state.json: it is a log, not a setting), shown in the settings, and copied or
+// exported as text by the user.
 //
 // What is written here may be pasted in a bug report: never the text of a message, never a
 // conversation address, only what was decided and when. No dependency on Electron.
+
+import type { JournalLine } from '../shared/types';
 
 /** What an entry can say about: a value that is safe to show. */
 export type Detail = Record<string, string | number | boolean | null>;
@@ -32,6 +35,8 @@ export interface DiagnosticsLogOptions {
 export interface DiagnosticsLog {
   record(event: string, account?: string, detail?: Detail): void;
   entries(): JournalEntry[];
+  /** The same entries as they are shown: oldest first, each with an id of its own. */
+  lines(): JournalLine[];
   /** The journal as text for a person, oldest first, with a few lines saying what it is. */
   format(header?: Detail): string;
   /** What must be written to disk. */
@@ -73,13 +78,16 @@ export function momentDetail(at: number | undefined): string | null {
   return at === undefined || !Number.isFinite(at) ? null : formatMoment(at);
 }
 
+const formatWho = (entry: JournalEntry): string => (entry.account ? `[${entry.account}]` : '[app]');
+
+const formatDetail = (entry: JournalEntry): string =>
+  Object.entries(entry.detail ?? {})
+    .map(([key, value]) => `${key}=${formatValue(value)}`)
+    .join(' ');
+
 /** What an entry says, without its moment: `[account] event key=value ...`. */
 export function formatEntryBody(entry: JournalEntry): string {
-  const parts = [entry.account ? `[${entry.account}]` : '[app]', entry.event];
-  for (const [key, value] of Object.entries(entry.detail ?? {})) {
-    parts.push(`${key}=${formatValue(value)}`);
-  }
-  return parts.join(' ');
+  return [formatWho(entry), entry.event, formatDetail(entry)].filter(Boolean).join(' ');
 }
 
 export function formatEntry(entry: JournalEntry): string {
@@ -120,6 +128,15 @@ export function createDiagnosticsLog({
   onChange,
 }: DiagnosticsLogOptions = {}): DiagnosticsLog {
   let list: JournalEntry[] = [];
+  // Given when an entry is first shown: what is shown keeps its place when older ones are dropped.
+  const ids = new WeakMap<JournalEntry, number>();
+  let nextId = 0;
+  const idOf = (entry: JournalEntry) => {
+    const known = ids.get(entry);
+    if (known !== undefined) return known;
+    ids.set(entry, nextId);
+    return nextId++;
+  };
 
   // Oldest first, so what is too old or too many is at the front.
   const prune = () => {
@@ -145,6 +162,16 @@ export function createDiagnosticsLog({
     entries() {
       prune();
       return list.map((e) => ({ ...e }));
+    },
+    lines() {
+      prune();
+      return list.map((e) => ({
+        id: idOf(e),
+        at: e.at,
+        who: formatWho(e),
+        event: e.event,
+        detail: formatDetail(e),
+      }));
     },
     format(header = {}) {
       prune();

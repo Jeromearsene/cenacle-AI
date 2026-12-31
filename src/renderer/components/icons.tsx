@@ -310,3 +310,18 @@ export const WarningIcon = ({ size = 20 }: { size?: number }) => (
     <circle cx="10" cy="14.6" r="0.9" fill="currentColor" stroke="none" />
   </Icon>
 );
+
+/** Two sheets: copy. */
+export const CopyIcon = () => (
+  <Icon size={14}>
+    <rect x="7" y="7" width="10" height="10" rx="2" />
+    <path d="M4 13H3V3h10v1" />
+  </Icon>
+);
+
+/** A tick: done. */
+export const CheckIcon = () => (
+  <Icon size={14}>
+    <path d="M4 10.5l4 4 8-9" />
+  </Icon>
+);

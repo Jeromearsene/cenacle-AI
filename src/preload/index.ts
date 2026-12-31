@@ -31,6 +31,13 @@ const api: MultiApi = {
   setWakeMac: (enabled: boolean) => ipcRenderer.invoke('wake:set', enabled),
   removeWakePermission: () => ipcRenderer.invoke('wake:removePermission'),
   exportDiagnostics: () => ipcRenderer.invoke('diagnostics:export'),
+  copyDiagnostics: () => ipcRenderer.invoke('diagnostics:copy'),
+  getDiagnostics: () => ipcRenderer.invoke('diagnostics:get'),
+  onDiagnosticsChanged: (cb) => {
+    const listener = () => cb();
+    ipcRenderer.on('diagnostics:changed', listener);
+    return () => ipcRenderer.removeListener('diagnostics:changed', listener);
+  },
   testNotifications: () => ipcRenderer.invoke('notifications:test'),
   removeAccount: (id: string) => ipcRenderer.invoke('accounts:remove', id),
   moveAccount: (id, targetId, after) => ipcRenderer.invoke('accounts:move', id, targetId, after),

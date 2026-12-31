@@ -243,6 +243,19 @@ export type ShortcutCapture = { target: CaptureTarget } & (
 );
 
 /** API exposed by the preload as `window.multi`. */
+/** An entry of the diagnostics journal, ready to be shown. */
+export interface JournalLine {
+  /** Stays the same for as long as the entry is kept. */
+  id: number;
+  /** Epoch milliseconds. */
+  at: number;
+  /** `[account]`, or `[app]`. */
+  who: string;
+  event: string;
+  /** `key=value ...`, empty when there is none. */
+  detail: string;
+}
+
 export interface MultiApi {
   platform: string;
   getState(): Promise<PublicState>;
@@ -297,11 +310,17 @@ export interface MultiApi {
   /** Tries a system and a web notification, and says in a dialog what happened to each. */
   testNotifications(): Promise<void>;
   /**
-   * Saves the diagnostics journal of the last seven days as a text file in the Downloads folder and
-   * copies it. Returns the file's path, or null when it could not be saved (it is still copied).
-   * It holds what was decided about usage windows and scheduled messages, never their text.
+   * Saves the diagnostics journal of the last seven days as a text file in the Downloads folder.
+   * Returns the file's path, or null when it could not be saved. It holds what was decided about
+   * usage windows and scheduled messages, never their text.
    */
   exportDiagnostics(): Promise<string | null>;
+  /** Puts in the clipboard the same text as the exported file. */
+  copyDiagnostics(): Promise<void>;
+  /** The entries of the diagnostics journal, oldest first. */
+  getDiagnostics(): Promise<JournalLine[]>;
+  /** The journal has new entries: ask for them again. */
+  onDiagnosticsChanged(cb: () => void): () => void;
   removeAccount(id: string): Promise<boolean>;
   /** Moves an account just before (or, with `after`, just after) another one in the list. */
   moveAccount(id: string, targetId: string, after: boolean): Promise<boolean>;

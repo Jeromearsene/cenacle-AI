@@ -442,8 +442,13 @@ const en = {
   'settings.diagnosticsHint':
     'Keeps the last 7 days of what the app decided about usage windows, scheduled messages and wake-ups, and of what service pages do about notifications, to find out why a message did not go out or a notification did not show. It never holds message text.',
   'settings.diagnosticsExport': 'Export the journal',
-  'settings.diagnosticsSaved': 'Saved to {path} and copied to the clipboard.',
-  'settings.diagnosticsCopied': 'Copied to the clipboard (the file could not be saved).',
+  'settings.diagnosticsSaved': 'Saved to {path}.',
+  'settings.diagnosticsFailed': 'The file could not be saved. You can still copy the journal.',
+  'settings.diagnosticsCopy': 'Copy',
+  'settings.diagnosticsCopied': 'Copied',
+  'settings.diagnosticsLines': 'Journal lines',
+  'settings.diagnosticsCount': 'Lines: {count} · updated live',
+  'settings.diagnosticsEmpty': 'No entry yet.',
   'relaunch.label': 'Greeting',
   'settings.autoGreeting': 'Automatic greeting',
   'settings.autoGreetingLabel': 'Greet when the quota resets',
@@ -1052,9 +1057,14 @@ const fr: Record<MessageKey, string> = {
   'settings.diagnosticsHint':
     'Garde les 7 derniers jours de ce que l’application a décidé à propos des fenêtres d’utilisation, des messages programmés et des réveils, et de ce que font les pages des services à propos des notifications, pour comprendre pourquoi un message n’est pas parti ou une notification ne s’est pas affichée. Il ne contient jamais le texte des messages.',
   'settings.diagnosticsExport': 'Exporter le journal',
-  'settings.diagnosticsSaved': 'Enregistré dans {path} et copié dans le presse-papiers.',
-  'settings.diagnosticsCopied':
-    'Copié dans le presse-papiers (le fichier n’a pas pu être enregistré).',
+  'settings.diagnosticsSaved': 'Enregistré dans {path}.',
+  'settings.diagnosticsFailed':
+    'Le fichier n’a pas pu être enregistré. Tu peux toujours copier le journal.',
+  'settings.diagnosticsCopy': 'Copier',
+  'settings.diagnosticsCopied': 'Copié',
+  'settings.diagnosticsLines': 'Lignes du journal',
+  'settings.diagnosticsCount': 'Lignes : {count} · mis à jour en direct',
+  'settings.diagnosticsEmpty': 'Aucune entrée pour le moment.',
   'relaunch.label': 'Salutation',
   'settings.autoGreeting': 'Salutation automatique',
   'settings.autoGreetingLabel': 'Saluer à la réinitialisation du quota',

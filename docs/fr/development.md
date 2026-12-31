@@ -84,7 +84,7 @@ src/main/context-menu*.ts          menu du clic droit (modèle pur + branchement
 src/main/account-notifications.ts  titre et pastille de couleur des notifications d'un compte
 src/main/app-icon.ts               quelle icône l'app affiche, build réelle ou dev (pur)
 src/main/quota.ts                  état de limite par compte, minuteurs de réinitialisation
-src/main/diagnostics-log.ts        journal de 7 jours des décisions sur les fenêtres d'utilisation, messages programmés, reprises et réveils, exporté depuis les paramètres (pur, testé)
+src/main/diagnostics-log.ts        journal de 7 jours des décisions sur les fenêtres d'utilisation, messages programmés, reprises et réveils, affiché, copié et exporté dans les paramètres (pur, testé)
 src/main/estimate-accuracy.ts      qualité d'une estimation de fenêtre d'utilisation, pour le journal de diagnostic
 src/main/auto-message.ts           envoie un message tout seul quand une fenêtre d'utilisation se termine (message programmé, reprise, ou salutation)
 src/main/auto-send.ts              envoie un message depuis la page propre d'un service, dans une fenêtre cachée

@@ -1,9 +1,10 @@
 import { useState } from 'preact/hooks';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
+import { DiagnosticsLines } from './DiagnosticsLines';
 import { BUTTON_CLASS, Section } from './settings/parts';
 
-/** Exports the diagnostics journal (see diagnostics-log.ts) to a text file, and copies it. */
+/** The diagnostics journal (see diagnostics-log.ts): its export to a file, and its lines. */
 export function DiagnosticsField() {
   const t = useT();
   const [message, setMessage] = useState<string | null>(null);
@@ -15,7 +16,7 @@ export function DiagnosticsField() {
     const path = await api.exportDiagnostics().catch(() => null);
     setBusy(false);
     setMessage(
-      path === null ? t('settings.diagnosticsCopied') : t('settings.diagnosticsSaved', { path })
+      path === null ? t('settings.diagnosticsFailed') : t('settings.diagnosticsSaved', { path })
     );
   };
   return (
@@ -34,6 +35,7 @@ export function DiagnosticsField() {
           {message}
         </p>
       )}
+      <DiagnosticsLines />
     </Section>
   );
 }

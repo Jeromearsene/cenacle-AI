@@ -83,7 +83,13 @@ jobs:
   # so waiting for it only delays the slowest part of the run.
   e2e:
     name: E2E (${{ matrix.os }}, ${{ matrix.shard }})
-    if: github.head_ref != 'changeset-release/main'
+    # Not on the Homebrew cask pull request either (see release.yml): no test reads what it changes,
+    # its own check is cask.yml, and a macOS shard without a runner kept it from merging itself.
+    # Only for a branch of this repository: a fork cannot skip the tests by naming its branch so.
+    if: >-
+      ${{ github.head_ref != 'changeset-release/main'
+      && !(startsWith(github.head_ref, 'chore/homebrew-cask-')
+      && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:

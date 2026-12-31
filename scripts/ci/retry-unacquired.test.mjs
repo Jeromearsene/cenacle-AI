@@ -178,7 +178,8 @@ test('retryUnacquired: a release is run again whatever the newest commit is', as
   state.jobs = [job(20, 'Installers (macos-latest)', 'cancelled')];
   state.annotations = { 20: NO_RUNNER };
   const { api, calls } = fakeApi(state);
-  const decision = await retryUnacquired({ api, repo: REPO, runId: 4242 });
+  const { sleep } = fakeSleep();
+  const decision = await retryUnacquired({ api, repo: REPO, runId: 4242, sleep });
   assert.equal(decision.retry, true);
   assert.equal(rerunCalls(calls).length, 1);
   assert.equal(
@@ -260,4 +261,62 @@ test('run: talks to the API with the token and gives the decision back', async (
     seen.some((call) => call.method === 'POST'),
     false
   );
+});
+
+/** A release whose macOS build got no runner. `wait` records the sleeps, in minutes. */
+function releaseState(attempt = 1) {
+  const state = ciState({
+    jobs: [job(20, 'Installers (macos-latest)', 'cancelled')],
+    annotations: { 20: NO_RUNNER },
+  });
+  state.run = { ...state.run, name: 'Release', head_branch: 'main', run_attempt: attempt };
+  return state;
+}
+
+function fakeSleep(during = () => {}) {
+  const waited = [];
+  const sleep = async (milliseconds) => {
+    waited.push(milliseconds / 60_000);
+    during();
+  };
+  return { sleep, waited };
+}
+
+test('retryUnacquired: a release waits 30 minutes, then 60, before being run again', async () => {
+  for (const [attempt, minutes] of [
+    [1, 30],
+    [2, 60],
+  ]) {
+    const { api, calls } = fakeApi(releaseState(attempt));
+    let postedBeforeTheWait = false;
+    const { sleep, waited } = fakeSleep(() => {
+      postedBeforeTheWait = rerunCalls(calls).length > 0;
+    });
+    const decision = await retryUnacquired({ api, repo: REPO, runId: 4242, sleep });
+    assert.equal(decision.retry, true);
+    assert.deepEqual(waited, [minutes]);
+    assert.equal(postedBeforeTheWait, false);
+    assert.equal(rerunCalls(calls).length, 1);
+  }
+});
+
+test('retryUnacquired: no wait for a CI run, a dry run or a run left alone', async () => {
+  const { sleep, waited } = fakeSleep();
+  await retryUnacquired({ api: fakeApi(ciState()).api, repo: REPO, runId: 4242, sleep });
+  const dry = fakeApi(releaseState());
+  await retryUnacquired({ api: dry.api, repo: REPO, runId: 4242, dryRun: true, sleep });
+  const spent = fakeApi(releaseState(MAX_ATTEMPTS));
+  await retryUnacquired({ api: spent.api, repo: REPO, runId: 4242, sleep });
+  assert.deepEqual(waited, []);
+});
+
+test('retryUnacquired: a release run again by hand during the wait is left alone', async () => {
+  for (const change of [{ run_attempt: 2 }, { status: 'in_progress' }]) {
+    const state = releaseState();
+    const { api, calls } = fakeApi(state);
+    const { sleep } = fakeSleep(() => Object.assign(state.run, change));
+    const decision = await retryUnacquired({ api, repo: REPO, runId: 4242, sleep });
+    assert.deepEqual(decision, { retry: false, reason: 'it was run again during the wait' });
+    assert.deepEqual(rerunCalls(calls), []);
+  }
 });

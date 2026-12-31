@@ -59,6 +59,19 @@ test.describe('journal', () => {
     expect(second?.at).toBe(first?.at);
   });
 
+  test('each line shown keeps its id when older entries are dropped', () => {
+    const { clock, log } = clocked(undefined, { maxEntries: 2 });
+    log.record('a');
+    log.record('b', 'Claude 1', { ok: true });
+    const [, second] = log.lines();
+    clock.now += 1;
+    log.record('c');
+    const after = log.lines();
+    expect(after[0]).toEqual(second);
+    expect(second).toMatchObject({ who: '[Claude 1]', event: 'b', detail: 'ok=true' });
+    expect(after[1]?.id).not.toBe(second?.id);
+  });
+
   test('the journal survives a restart, and an unreadable file is ignored', () => {
     const { clock, log } = clocked();
     log.record('window-ended', 'A', { lateMs: 12, exact: true });

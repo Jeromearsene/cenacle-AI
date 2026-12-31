@@ -28,7 +28,19 @@ export function GridOverlay({ state, drag, resizing, onDividerDown }: Props) {
   // still drawn, or the presses made in between are lost.
   const lastKey = useRef<{ key: string; share: number; at: number } | null>(null);
   const busy = drag !== null || resizing !== null;
-  const dragged = drag ? state.accounts.find((a) => a.id === drag.id) : undefined;
+  // A leaf being dragged is an account or a pinned conversation (see shared/pinned.ts) — the ghost
+  // below just needs a label and a color either way.
+  const draggedAccount = drag ? state.accounts.find((a) => a.id === drag.id) : undefined;
+  const draggedPin =
+    drag && !draggedAccount ? state.pinned.find((p) => p.id === drag.id) : undefined;
+  const dragged = draggedAccount
+    ? { label: draggedAccount.name, color: draggedAccount.color }
+    : draggedPin
+      ? {
+          label: draggedPin.title,
+          color: state.accounts.find((a) => a.id === draggedPin.accountId)?.color,
+        }
+      : undefined;
   const plan = drag?.over ?? null;
   const inGrid = drag ? state.rects.some((r) => r.id === drag.id) : false;
   // On a center, the drop trades places with the cell, or replaces it for an account from outside.
@@ -46,6 +58,7 @@ export function GridOverlay({ state, drag, resizing, onDividerDown }: Props) {
       {busy &&
         state.rects.map((r) => {
           const acc = state.accounts.find((a) => a.id === r.id);
+          const pin = acc ? undefined : state.pinned.find((p) => p.id === r.id);
           return (
             <div
               key={r.id}
@@ -58,7 +71,7 @@ export function GridOverlay({ state, drag, resizing, onDividerDown }: Props) {
                 opacity: drag?.id === r.id ? 0.5 : 1,
               }}
             >
-              {acc?.name}
+              {acc?.name ?? pin?.title}
             </div>
           );
         })}
@@ -128,7 +141,7 @@ export function GridOverlay({ state, drag, resizing, onDividerDown }: Props) {
           style={{ left: `${drag.x + 12}px`, top: `${drag.y + 12}px` }}
         >
           <span class="size-[9px] rounded-full" style={{ backgroundColor: dragged.color }} />
-          {dragged.name}
+          {dragged.label}
         </div>
       )}
     </div>

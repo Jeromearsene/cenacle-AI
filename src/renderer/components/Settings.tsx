@@ -98,6 +98,7 @@ export function Settings({
   onClose,
   page,
   onPage,
+  openAt,
 }: {
   state: PublicState;
   open: boolean;
@@ -105,6 +106,8 @@ export function Settings({
   /** The page on show. The app holds it: other parts of the window open the dialog on one. */
   page: SettingsPageId;
   onPage: (page: SettingsPageId) => void;
+  /** The account the page opens on, when something outside the dialog sent it there. */
+  openAt?: string;
 }) {
   const t = useT();
   const dialog = useRef<HTMLDivElement>(null);
@@ -134,6 +137,11 @@ export function Settings({
   // main hides those views while it's open, and shows them again once it's closed.
   useEffect(() => (open ? hideServiceViews() : undefined), [open]);
 
+  // Opened from a strip of an account: its page opens on that account.
+  useEffect(() => {
+    if (open && openAt) setAccount(openAt);
+  }, [open, openAt]);
+
   // Only when it opens: a page change moves the focus itself.
   const opened = useRef(page);
   opened.current = page;
@@ -158,7 +166,7 @@ export function Settings({
       // Keep Tab inside the open panel: nothing behind it should be reachable while it's shown.
       if (e.key !== 'Tab') return;
       const focusable = dialog.current?.querySelectorAll<HTMLElement>(
-        'button:not([tabindex="-1"]):not(:disabled), input:not(:disabled), select:not(:disabled)'
+        'button:not([tabindex="-1"]):not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]'
       );
       if (!focusable || focusable.length === 0) return;
       const first = focusable[0];

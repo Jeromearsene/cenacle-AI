@@ -52,6 +52,9 @@ export interface Provider {
   sidePanel?: boolean;
   sentMessage?: SentMessageShape;
   autoSend?: AutoSendShape;
+  /** This service's own search has no stable, direct URL to a result (see shared/pinned.ts): a
+   * conversation of its accounts can never be pinned. Only Perplexity, for now. */
+  noPin?: boolean;
 }
 
 export const PROVIDERS: Record<string, Provider> = {
@@ -92,6 +95,7 @@ export const PROVIDERS: Record<string, Provider> = {
     label: 'Perplexity',
     url: 'https://www.perplexity.ai/',
     ua: 'clean',
+    noPin: true,
   },
 };
 

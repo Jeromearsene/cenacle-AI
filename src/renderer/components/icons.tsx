@@ -286,3 +286,42 @@ export const SearchIcon = ({ size = 15 }: { size?: number }) => (
     <path d="M17 17l-5-5" />
   </Icon>
 );
+
+/** A thumbtack: pin a conversation in place (see shared/pinned.ts), or that it already is one. */
+export const PinIcon = ({ size }: { size?: number }) => (
+  <ActionIcon size={size}>
+    <path d="M9.8 2.2l4 4-1.6 1.6.9 3.3-1.1 1.1-3-3-3.6 3.6-1-1 3.6-3.6-3-3 1.1-1.1 3.3.9z" />
+    <path d="M6.3 9.7L3 13" />
+  </ActionIcon>
+);
+
+/** A chevron pointing right: a section is collapsed; rotated 90° in CSS when it is expanded. */
+export const ChevronIcon = ({ size }: { size?: number }) => (
+  <ActionIcon size={size}>
+    <path d="M5.5 3.5l5 4.5-5 4.5" />
+  </ActionIcon>
+);
+
+/** A triangle with an exclamation mark: a pinned conversation that is no longer reachable. */
+export const WarningIcon = ({ size = 20 }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M10 3.2L17.6 16.4H2.4z" stroke-linejoin="round" />
+    <path d="M10 8.3v4" />
+    <circle cx="10" cy="14.6" r="0.9" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
+/** Two sheets: copy. */
+export const CopyIcon = () => (
+  <Icon size={14}>
+    <rect x="7" y="7" width="10" height="10" rx="2" />
+    <path d="M4 13H3V3h10v1" />
+  </Icon>
+);
+
+/** A tick: done. */
+export const CheckIcon = () => (
+  <Icon size={14}>
+    <path d="M4 10.5l4 4 8-9" />
+  </Icon>
+);

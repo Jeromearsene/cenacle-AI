@@ -5,6 +5,7 @@ import type { Locale } from './i18n';
 import type { SavedLayout } from './layouts';
 import type { ResourceUsage } from './metrics';
 import type { AccountNotifications, NotificationKey, NotificationSettings } from './notifications';
+import type { PinnedConversation } from './pinned';
 import type { QuotaInfo, QuotaSession, SavedUsage } from './quota';
 import type { ArmedResume, ResumeMode, ResumeStage } from './resume';
 import type { SearchResultEvent, SearchTarget } from './search';
@@ -42,6 +43,8 @@ export interface Account {
   lastUrl?: string;
   /** The user closed the side panel of the service's page: it is closed again when reloaded. */
   sidePanelClosed?: boolean;
+  /** The user asked not to be offered to set up the service's own notifications again. */
+  pushHintDismissed?: boolean;
   /**
    * Say hello when a usage window ends, so the next one starts by itself (see
    * main/auto-greeting.ts). Only for services that can be written to from a hidden page.
@@ -83,6 +86,8 @@ export interface PersistedState {
   providerIcons: Record<string, string>;
   /** The grid mode layout; null until it is first shown (then every account is in it). */
   grid: GridNode | null;
+  /** The pinned conversations (see shared/pinned.ts), in the order they were pinned. */
+  pinned: PinnedConversation[];
   /** The library of saved grid layouts, in the order the user sees it. */
   layouts: SavedLayout[];
   /** The layout saved or shown last: the one a changed grid can be written back to. */
@@ -148,6 +153,9 @@ export interface ProviderInfo {
   autoSend?: true;
   /** The usage limit of this service's accounts is followed. */
   usageBanner?: true;
+  /** This service's own search has no stable, direct URL to a result (see shared/pinned.ts): a
+   * conversation of its accounts can never be pinned. Only Perplexity, for now. */
+  noPin?: true;
   /** The service's own notifications reach the app through a push subscription it makes. */
   webPush?: true;
 }
@@ -175,6 +183,8 @@ export interface PublicState {
   /** The grid tree (grid mode only) and the area its cells are drawn in. */
   grid: GridNode | null;
   area: Area;
+  /** The pinned conversations (see shared/pinned.ts), in the order they were pinned. */
+  pinned: PinnedConversation[];
   /** The saved grid layouts (see shared/layouts.ts). */
   layouts: SavedLayout[];
   /** The layout saved or shown last (see `layoutStatus`). */
@@ -206,6 +216,8 @@ export interface PublicState {
    * them), by account id, with when a message last came (epoch milliseconds) or null.
    */
   push: Record<string, { lastAt: number | null }>;
+  /** The accounts a strip offers to set up the service's own notifications for. */
+  pushHints: string[];
   /** Accounts with a message waiting for the end of their usage window, by account id. */
   scheduled: Record<string, { text: string; newChat: boolean }>;
   /** Accounts interrupted by the limit: a resume offered to the user, or armed; by account id. */
@@ -235,6 +247,19 @@ export type ShortcutCapture = { target: CaptureTarget } & (
 );
 
 /** API exposed by the preload as `window.multi`. */
+/** An entry of the diagnostics journal, ready to be shown. */
+export interface JournalLine {
+  /** Stays the same for as long as the entry is kept. */
+  id: number;
+  /** Epoch milliseconds. */
+  at: number;
+  /** `[account]`, or `[app]`. */
+  who: string;
+  event: string;
+  /** `key=value ...`, empty when there is none. */
+  detail: string;
+}
+
 export interface MultiApi {
   platform: string;
   getState(): Promise<PublicState>;
@@ -279,6 +304,8 @@ export interface MultiApi {
    * with `acceptResume` until the limit is lifted.
    */
   dismissResume(id: string): Promise<boolean>;
+  /** "Do not ask again" on the strip that offers to set up an account's own notifications. */
+  dismissPushHint(id: string): Promise<boolean>;
   /**
    * Turns the wake from sleep on or off. Turning it on the first time asks macOS for an
    * administrator password, once, to allow it.
@@ -289,11 +316,17 @@ export interface MultiApi {
   /** Tries a system and a web notification, and says in a dialog what happened to each. */
   testNotifications(): Promise<void>;
   /**
-   * Saves the diagnostics journal of the last seven days as a text file in the Downloads folder and
-   * copies it. Returns the file's path, or null when it could not be saved (it is still copied).
-   * It holds what was decided about usage windows and scheduled messages, never their text.
+   * Saves the diagnostics journal of the last seven days as a text file in the Downloads folder.
+   * Returns the file's path, or null when it could not be saved. It holds what was decided about
+   * usage windows and scheduled messages, never their text.
    */
   exportDiagnostics(): Promise<string | null>;
+  /** Puts in the clipboard the same text as the exported file. */
+  copyDiagnostics(): Promise<void>;
+  /** The entries of the diagnostics journal, oldest first. */
+  getDiagnostics(): Promise<JournalLine[]>;
+  /** The journal has new entries: ask for them again. */
+  onDiagnosticsChanged(cb: () => void): () => void;
   removeAccount(id: string): Promise<boolean>;
   /** Moves an account just before (or, with `after`, just after) another one in the list. */
   moveAccount(id: string, targetId: string, after: boolean): Promise<boolean>;
@@ -302,11 +335,14 @@ export interface MultiApi {
   setLayout(mode: Layout): Promise<void>;
   /** Filters and groups the accounts of the sidebar (kept between launches). */
   setAccountView(view: AccountView): Promise<void>;
-  /** Drops an account on a cell of the grid: next to it (an edge) or in its place (center). */
-  placeAccount(id: string, targetId: string, zone: DropZone): Promise<void>;
+  /**
+   * Drops a leaf — an account or a pinned conversation (see shared/pinned.ts) — on a cell of the
+   * grid: next to it (an edge) or in its place (center).
+   */
+  placeLeaf(id: string, targetId: string, zone: DropZone): Promise<void>;
   /** Equal sizes for the whole grid, or for the split found at `path`. */
   equalizeGrid(path?: number[]): Promise<void>;
-  /** Takes an account out of the grid (it stays in the sidebar). */
+  /** Takes a leaf — an account or a pinned conversation — out of the grid (it stays in the sidebar). */
   removeFromGrid(id: string): Promise<void>;
   /** Sets the share of child `index` of the split found at `path`. */
   resizeGrid(path: number[], index: number, size: number): Promise<void>;
@@ -382,6 +418,19 @@ export interface MultiApi {
    * person may have kept typing since). False if it could not be opened at all.
    */
   openSearchHit(accountId: string, target: SearchTarget, query: string): Promise<boolean>;
+  /**
+   * Pins a conversation found by search, within its own account's session (see
+   * shared/pinned.ts) — the id of the new pin, or null when it couldn't be (the account is gone,
+   * the target isn't a direct `url` one — Perplexity's search has none — or the library is full).
+   */
+  addPinned(accountId: string, title: string, target: SearchTarget): Promise<string | null>;
+  /**
+   * Pins the conversation an account's own page is on right now, the same way `addPinned` pins
+   * one found by search. Null for the same reasons, or if that account's page has none open.
+   */
+  pinActiveConversation(accountId: string): Promise<string | null>;
+  /** Un-pins a conversation — also out of the grid, if it was dragged there. False if not found. */
+  removePinned(id: string): Promise<boolean>;
   /** The account switcher: what its panel shows (null when it is closed). */
   getSwitcherPanel(): Promise<SwitcherPanel | null>;
   onSwitcherPanel(cb: (panel: SwitcherPanel | null) => void): () => void;

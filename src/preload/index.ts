@@ -27,10 +27,18 @@ const api: MultiApi = {
   acceptResume: (id: string, replaceScheduled: boolean) =>
     ipcRenderer.invoke('accounts:acceptResume', id, replaceScheduled),
   dismissResume: (id: string) => ipcRenderer.invoke('accounts:dismissResume', id),
+  dismissPushHint: (id: string) => ipcRenderer.invoke('accounts:dismissPushHint', id),
   restoreScheduledMessage: (id: string) => ipcRenderer.invoke('accounts:restoreScheduled', id),
   setWakeMac: (enabled: boolean) => ipcRenderer.invoke('wake:set', enabled),
   removeWakePermission: () => ipcRenderer.invoke('wake:removePermission'),
   exportDiagnostics: () => ipcRenderer.invoke('diagnostics:export'),
+  copyDiagnostics: () => ipcRenderer.invoke('diagnostics:copy'),
+  getDiagnostics: () => ipcRenderer.invoke('diagnostics:get'),
+  onDiagnosticsChanged: (cb) => {
+    const listener = () => cb();
+    ipcRenderer.on('diagnostics:changed', listener);
+    return () => ipcRenderer.removeListener('diagnostics:changed', listener);
+  },
   testNotifications: () => ipcRenderer.invoke('notifications:test'),
   removeAccount: (id: string) => ipcRenderer.invoke('accounts:remove', id),
   moveAccount: (id, targetId, after) => ipcRenderer.invoke('accounts:move', id, targetId, after),
@@ -38,7 +46,7 @@ const api: MultiApi = {
     ipcRenderer.invoke('accounts:moveGroup', providerId, targetId, after),
   setLayout: (mode: Layout) => ipcRenderer.invoke('layout:set', mode),
   setAccountView: (view) => ipcRenderer.invoke('view:set', view),
-  placeAccount: (id, targetId, zone) => ipcRenderer.invoke('grid:place', id, targetId, zone),
+  placeLeaf: (id, targetId, zone) => ipcRenderer.invoke('grid:place', id, targetId, zone),
   equalizeGrid: (path) => ipcRenderer.invoke('grid:equalize', path),
   removeFromGrid: (id) => ipcRenderer.invoke('grid:remove', id),
   resizeGrid: (path, index, size) => ipcRenderer.invoke('grid:resize', path, index, size),
@@ -116,6 +124,10 @@ const api: MultiApi = {
   },
   openSearchHit: (accountId: string, target: SearchTarget, query: string) =>
     ipcRenderer.invoke('search:open', accountId, target, query),
+  addPinned: (accountId: string, title: string, target: SearchTarget) =>
+    ipcRenderer.invoke('pins:add', accountId, title, target),
+  pinActiveConversation: (accountId: string) => ipcRenderer.invoke('pins:pinActive', accountId),
+  removePinned: (id: string) => ipcRenderer.invoke('pins:remove', id),
 };
 
 contextBridge.exposeInMainWorld('multi', api);

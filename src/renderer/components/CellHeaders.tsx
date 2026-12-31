@@ -1,14 +1,17 @@
 import { Fragment } from 'preact';
 import { focusRing } from '../../shared/focus-ring';
 import { FOCUS_FRAME } from '../../shared/grid';
-import type { PublicState } from '../../shared/types';
+import type { Translate } from '../../shared/i18n';
+import type { PinnedConversation } from '../../shared/pinned';
+import type { PublicState, Rect } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { useNow } from '../use-now';
 import { useRecentChange } from '../use-recent-change';
 import { AutoButton } from './AutoButton';
 import { IconButton } from './IconButton';
-import { CloseIcon, GripIcon, ReloadIcon, SidebarIcon } from './icons';
+import { CloseIcon, GripIcon, PinIcon, ReloadIcon, SidebarIcon, WarningIcon } from './icons';
+import { PushHintStrip } from './PushHintStrip';
 import {
   QuotaBar,
   QuotaPill,
@@ -27,6 +30,8 @@ interface Props {
   shortcutOf: (id: string) => string | null;
   /** A press on the grip of a header: the start of a drag. */
   onDragStart: (id: string, event: PointerEvent) => void;
+  /** The strip that offers to set up an account's own notifications: how to do it. */
+  onSetupPush: (id: string) => void;
 }
 
 /** How long the frame keeps its transition after the focus changed: a little more than the
@@ -37,7 +42,14 @@ const FOCUS_SWITCH_MS = 250;
 const NARROW_CELL = 360;
 
 /** A header above each cell; the service views are placed by the main process. */
-export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragStart }: Props) {
+export function CellHeaders({
+  state,
+  isMac,
+  providerLabel,
+  shortcutOf,
+  onDragStart,
+  onSetupPush,
+}: Props) {
   const t = useT();
   const now = useNow(
     30_000,
@@ -74,11 +86,31 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
       )}
       {state.rects.map((r) => {
         const acc = state.accounts.find((a) => a.id === r.id);
-        if (!acc) return null;
+        if (!acc) {
+          const pin = state.pinned.find((p) => p.id === r.id);
+          return pin ? (
+            <PinnedCellHead
+              key={r.id}
+              rect={r}
+              pin={pin}
+              accountColor={state.accounts.find((a) => a.id === pin.accountId)?.color}
+              editable={editable}
+              onDragStart={onDragStart}
+              t={t}
+            />
+          ) : null;
+        }
         const current = grid && acc.id === state.activeId;
         const quota = state.quotas[acc.id];
         // The exact time from the page wins over the deduced one.
         const session = quota ? undefined : state.sessions[acc.id];
+        // Whether this account's own page is on a conversation it has pinned (see
+        // shared/pinned.ts): both sides are normalized by restorableUrl, so a plain string compare
+        // is enough — see main/index.ts's own comment on createPinnedView/remember.
+        const pinnedHere = state.pinned.find(
+          (p) => p.accountId === acc.id && p.target.kind === 'url' && p.target.url === acc.lastUrl
+        );
+        const canPin = !state.providers.find((p) => p.id === acc.provider)?.noPin;
         // On macOS the top row of headers is the title bar: it moves the window, so only the grip
         // starts a drag there. Everywhere else the whole header does. In grid mode the top row
         // starts below the margin kept for the frame, hence `<=`.
@@ -92,7 +124,7 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
         return (
           <Fragment key={r.id}>
             <div
-              class={`cell-head pointer-events-auto absolute flex items-center gap-2 border-b border-line pr-2 pl-3 ${windowDrag} ${current ? 'active' : ''} ${headerDrag ? 'cursor-grab' : ''}`}
+              class={`cell-head group pointer-events-auto absolute flex items-center gap-2 border-b border-line pr-2 pl-3 ${windowDrag} ${current ? 'active' : ''} ${headerDrag ? 'cursor-grab' : ''}`}
               onPointerDown={(e) => {
                 if (headerDrag && !(e.target as Element).closest('button')) onDragStart(acc.id, e);
               }}
@@ -156,7 +188,26 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
                   class="unread-dot size-[7px] flex-none rounded-full bg-accent"
                 />
               )}
-              {quota && !shortcutOf(acc.id) ? (
+              {pinnedHere ? (
+                <button
+                  type="button"
+                  title={t('pin.unpin')}
+                  class="pinned-badge group/pin flex flex-none cursor-pointer items-center gap-1 rounded-full border-0 px-2 py-0.5 text-[10px] font-semibold [-webkit-app-region:no-drag]"
+                  style={{
+                    background: `color-mix(in srgb, ${acc.color} 18%, var(--color-panel))`,
+                    color: `color-mix(in srgb, ${acc.color} 65%, var(--color-ink))`,
+                  }}
+                  onClick={() => void api.removePinned(pinnedHere.id)}
+                >
+                  <PinIcon size={11} />
+                  <span class="group-hover/pin:hidden group-focus/pin:hidden">
+                    {t('pin.pinnedLabel')}
+                  </span>
+                  <span class="hidden group-hover/pin:inline group-focus/pin:inline">
+                    {t('pin.unpin')}
+                  </span>
+                </button>
+              ) : quota && !shortcutOf(acc.id) ? (
                 <QuotaPill info={quota} now={now} t={t} locale={state.locale} withTime />
               ) : session && !shortcutOf(acc.id) ? (
                 <span class="flex-none text-[11px] text-quota-est">
@@ -169,6 +220,17 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
               ) : (
                 <span class="tag flex-none text-[11px] text-[color:var(--icon-ink)]">
                   {providerLabel(acc.provider)}
+                </span>
+              )}
+              {/* On hover, before it is pinned: pins the conversation this account's page is on
+                right now (see shared/pinned.ts). Gone once it is — the badge above takes over. */}
+              {canPin && !pinnedHere && (
+                <span class="pin-open flex-none opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                  <IconButton
+                    label={t('pin.pinOpen')}
+                    glyph={<PinIcon />}
+                    onClick={() => void api.pinActiveConversation(acc.id)}
+                  />
                 </span>
               )}
               {/* What the account sends by itself: the next one to go out, and its menu. */}
@@ -208,12 +270,126 @@ export function CellHeaders({ state, isMac, providerLabel, shortcutOf, onDragSta
                 />
               )}
             </div>
-            {r.stripH > 0 && (
-              <ResumeStrip rect={r} accountId={acc.id} scheduled={acc.id in state.scheduled} />
-            )}
+            {r.stripH > 0 &&
+              (state.resumes[acc.id] === 'proposed' ? (
+                <ResumeStrip rect={r} accountId={acc.id} scheduled={acc.id in state.scheduled} />
+              ) : (
+                state.pushHints.includes(acc.id) && (
+                  <PushHintStrip rect={r} accountId={acc.id} onSetup={onSetupPush} />
+                )
+              ))}
           </Fragment>
         );
       })}
     </div>
+  );
+}
+
+/**
+ * A pinned conversation's own header in the grid (see shared/pinned.ts): no quota, no session, no
+ * greeting — none of that applies to one specific conversation kept reachable on its own, and a
+ * pin is never the active account for any of it to attach to anyway (see main/index.ts's own
+ * comment on placeGridLeaf). A broken pin (no longer reachable) shows that plainly instead, with
+ * no page behind it at all — see main/index.ts's own comment on createPinnedView.
+ */
+function PinnedCellHead({
+  rect: r,
+  pin,
+  accountColor,
+  editable,
+  onDragStart,
+  t,
+}: {
+  rect: Rect;
+  pin: PinnedConversation;
+  accountColor: string | undefined;
+  editable: boolean;
+  onDragStart: (id: string, event: PointerEvent) => void;
+  t: Translate;
+}) {
+  const draggable = editable && !pin.broken;
+  return (
+    <Fragment>
+      <div
+        class={`cell-head pointer-events-auto absolute flex items-center gap-2 pr-2 pl-3 ${
+          pin.broken
+            ? 'rounded-t-lg border border-b-0 border-dashed border-danger bg-danger/10'
+            : 'border-b border-line'
+        } ${draggable ? 'cursor-grab' : ''}`}
+        onPointerDown={(e) => {
+          if (draggable && !(e.target as Element).closest('button')) onDragStart(pin.id, e);
+        }}
+        title={pin.broken ? t('pinned.brokenBody') : pin.title}
+        style={{
+          left: `${r.x}px`,
+          top: `${r.y}px`,
+          width: `${r.width}px`,
+          height: `${r.headerH - r.stripH}px`,
+          '--account': accountColor,
+        }}
+      >
+        {!pin.broken && editable && (
+          <button
+            type="button"
+            title={t('cell.move')}
+            aria-label={t('cell.move')}
+            class="grip -ml-1.5 grid size-[22px] flex-none cursor-grab place-items-center rounded-[5px] border-0 bg-transparent p-0 text-[color:var(--icon-ink)] [-webkit-app-region:no-drag] hover:bg-active hover:text-ink"
+            onPointerDown={(e) => onDragStart(pin.id, e)}
+          >
+            <GripIcon />
+          </button>
+        )}
+        {pin.broken ? (
+          <span class="flex-none text-danger">
+            <WarningIcon size={15} />
+          </span>
+        ) : (
+          <>
+            <span
+              class="dot size-[11px] flex-none rounded-full"
+              style={{ backgroundColor: accountColor }}
+            />
+            <span class="flex-none text-[color:var(--icon-ink)]">
+              <PinIcon />
+            </span>
+          </>
+        )}
+        <span
+          class={`name min-w-0 flex-1 truncate font-medium ${pin.broken ? 'text-muted italic' : ''}`}
+        >
+          {pin.title}
+        </span>
+        {pin.broken ? (
+          <button
+            type="button"
+            class="remove flex-none cursor-pointer border-0 bg-transparent p-0 text-[11px] font-medium text-muted underline [-webkit-app-region:no-drag]"
+            onClick={() => void api.removePinned(pin.id)}
+          >
+            {t('pinned.remove')}
+          </button>
+        ) : (
+          editable && (
+            <IconButton
+              label={t('cell.remove')}
+              glyph={<CloseIcon />}
+              onClick={() => void api.removeFromGrid(pin.id)}
+            />
+          )
+        )}
+      </div>
+      {pin.broken && (
+        <div
+          class="pointer-events-none absolute flex items-center justify-center rounded-b-lg border border-t-0 border-dashed border-danger bg-danger/10 text-[11px] text-danger"
+          style={{
+            left: `${r.x}px`,
+            top: `${r.y + r.headerH}px`,
+            width: `${r.width}px`,
+            height: `${Math.max(0, r.height - r.headerH)}px`,
+          }}
+        >
+          {t('pinned.brokenBody')}
+        </div>
+      )}
+    </Fragment>
   );
 }

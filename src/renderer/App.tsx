@@ -65,9 +65,19 @@ export function App() {
   // changes mode, and ⌘, / Ctrl+, / the menu open it even when the sidebar is hidden.
   const openSettingsRequest = useOpenSettingsRequest();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false);
+    setSettingsAccount(undefined);
+  }, []);
   // Kept while the app runs: the dialog opens again where it was left.
   const [settingsPage, setSettingsPage] = useState<SettingsPageId>('general');
+  // The account the dialog opens on (its Notifications page), when a strip sent it there.
+  const [settingsAccount, setSettingsAccount] = useState<string | undefined>(undefined);
+  const setupPush = useCallback((id: string) => {
+    setSettingsAccount(id);
+    setSettingsPage('notifications');
+    setSettingsOpen(true);
+  }, []);
   const manageLayouts = useCallback(() => {
     setSettingsPage('layouts');
     setSettingsOpen(true);
@@ -159,6 +169,7 @@ export function App() {
             layoutHint={layoutHint}
             settingsHint={settingsHint}
             onDragStart={(id, e) => startAccountDrag(id, e, true)}
+            onPinDragStart={(id, e) => startAccountDrag(id, e, false)}
             drag={drag}
             settingsOpen={settingsOpen}
             onToggleSettings={toggleSettings}
@@ -189,6 +200,7 @@ export function App() {
           providerLabel={providerLabel}
           shortcutOf={shortcutOf}
           onDragStart={startAccountDrag}
+          onSetupPush={setupPush}
         />
         <GridOverlay
           state={state}
@@ -202,6 +214,7 @@ export function App() {
           onClose={closeSettings}
           page={settingsPage}
           onPage={setSettingsPage}
+          openAt={settingsAccount}
         />
         {savingLayout && <SaveLayoutDialog state={state} onClose={closeSaveLayout} />}
         <SearchPanel state={state} isMac={isMac} open={searchOpen} onClose={closeSearch} />

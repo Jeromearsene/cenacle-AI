@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { MessageKey } from '../../../shared/i18n';
 import {
   kindsOf,
@@ -60,6 +60,10 @@ export function NotificationsPage({
 }) {
   const t = useT();
   const [picked, setPicked] = useState(initial ?? ALL);
+  // The account a link sent the dialog to can come after the page is up.
+  useEffect(() => {
+    if (initial) setPicked(initial);
+  }, [initial]);
   const [testing, setTesting] = useState(false);
   // An account removed meanwhile gives back the common list.
   const account = state.accounts.find((a) => a.id === picked);

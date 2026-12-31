@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { highlightSegments, type TextSegment } from '../../shared/highlight';
+import type { PinnedConversation } from '../../shared/pinned';
 import type { SearchResultEvent } from '../../shared/search';
 import {
   applySearchResult,
@@ -19,8 +20,23 @@ import { api } from '../use-multi';
 import { Backdrop } from './Backdrop';
 import { CountPill } from './CountPill';
 import { IconButton } from './IconButton';
-import { SearchIcon } from './icons';
+import { PinIcon, SearchIcon } from './icons';
 import { ProviderLogo } from './ProviderLogo';
+
+/** The existing pin (see shared/pinned.ts) this search hit already has, if any. Compared with the
+ * hit's own url, fragment cut off, approximating restorableUrl's own normalization well enough to
+ * decide whether to show the hit as already pinned — the exact check is in main/index.ts. */
+function pinnedFor(
+  pinned: readonly PinnedConversation[],
+  accountId: string,
+  hit: FlatHit['hit']
+): PinnedConversation | undefined {
+  if (hit.target.kind !== 'url') return undefined;
+  const url = hit.target.url.split('#')[0];
+  return pinned.find(
+    (p) => p.accountId === accountId && p.target.kind === 'url' && p.target.url === url
+  );
+}
 
 // Typing drives every account's own, live search (see search-drive.ts): each keystroke would mean
 // reopening and retyping into four or more real pages, so this waits for a pause before firing.
@@ -74,13 +90,21 @@ function HitRow({
   selected,
   onHover,
   onOpen,
+  accountId,
+  accountColor,
+  pinned,
 }: {
   hit: FlatHit['hit'];
   query: string;
   selected: boolean;
   onHover: () => void;
   onOpen: () => void;
+  accountId: string;
+  accountColor: string;
+  /** The pin this exact hit already has, if any (see pinnedFor above). */
+  pinned: PinnedConversation | undefined;
 }) {
+  const t = useT();
   return (
     // This follows the combobox/listbox pattern (ARIA 1.2): the search input above keeps real
     // keyboard focus the whole time, and ArrowUp/ArrowDown/Enter are handled once, globally, by
@@ -92,7 +116,7 @@ function HitRow({
       role="option"
       aria-selected={selected}
       data-selected={selected || undefined}
-      class={`flex cursor-pointer items-baseline justify-between gap-3.5 rounded-[7px] px-2 py-1.5 ${selected ? 'bg-hover' : 'hover:bg-hover'}`}
+      class={`group flex cursor-pointer items-baseline justify-between gap-3.5 rounded-[7px] px-2 py-1.5 ${selected ? 'bg-hover' : 'hover:bg-hover'}`}
       onMouseEnter={onHover}
       onClick={onOpen}
     >
@@ -108,6 +132,27 @@ function HitRow({
       </div>
       {hit.date && (
         <span class="flex-none whitespace-nowrap text-[11px] text-muted">{hit.date}</span>
+      )}
+      {/* Perplexity has none of these (see shared/pinned.ts's own comment on addPinned): its
+        search has no direct, stable url, only a `replay` target. */}
+      {hit.target.kind === 'url' && (
+        <button
+          type="button"
+          title={pinned ? t('pin.unpin') : t('pin.pinOpen')}
+          aria-label={pinned ? t('pin.unpin') : t('pin.pinOpen')}
+          class={`flex flex-none cursor-pointer flex-col items-center gap-0.5 self-center rounded-md border-0 bg-transparent p-1 [-webkit-app-region:no-drag] ${
+            pinned ? '' : 'opacity-40 hover:opacity-100 group-hover:opacity-100'
+          }`}
+          style={{ color: pinned ? accountColor : undefined }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (pinned) void api.removePinned(pinned.id);
+            else void api.addPinned(accountId, hit.title, hit.target);
+          }}
+        >
+          <PinIcon />
+          {pinned && <span class="text-[9px] font-semibold">{t('pin.pinnedLabel')}</span>}
+        </button>
       )}
     </div>
   );
@@ -348,6 +393,9 @@ export function SearchPanel({
                       selected={startIndex + i === selected}
                       onHover={() => setSelected(startIndex + i)}
                       onOpen={() => void openHit({ accountId: acc.id, hit, query: group.query })}
+                      accountId={acc.id}
+                      accountColor={acc.color}
+                      pinned={pinnedFor(state.pinned, acc.id, hit)}
                     />
                   ))}
                 </div>

@@ -1,5 +1,39 @@
 # cenacle-ai
 
+## 1.5.0
+
+### Minor Changes
+
+- [#322](https://github.com/Jeromearsene/cenacle-AI/pull/322) [`b20902f`](https://github.com/Jeromearsene/cenacle-AI/commit/b20902fe1e5da81947cd05f927222631310a5cb4) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The Diagnostics page of the settings now shows the lines of the journal, live, with a button to copy it. Exporting saves the file without touching the clipboard any more.
+
+### Patch Changes
+
+- [#327](https://github.com/Jeromearsene/cenacle-AI/pull/327) [`8dc09c5`](https://github.com/Jeromearsene/cenacle-AI/commit/8dc09c5715a6e9dda8e0982672a5988b126219d6) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - A service's settings page is no longer reopened at the next load or launch: an account left on one (ChatGPT's "Back to the app" does nothing on a page that was reloaded) reopens on its last conversation or on the home page instead of staying stuck there.
+
+- [#311](https://github.com/Jeromearsene/cenacle-AI/pull/311) [`d41262b`](https://github.com/Jeromearsene/cenacle-AI/commit/d41262bf09f2fa1a0ebc0d6e14ae14fd122b83f2) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - A strip offers to set up Claude's own notifications the first time a message is sent from an account that has none (with the steps, or "do not ask again").
+
+## 1.4.0
+
+### Minor Changes
+
+- [#310](https://github.com/Jeromearsene/cenacle-AI/pull/310) [`58b8d6b`](https://github.com/Jeromearsene/cenacle-AI/commit/58b8d6b25a91be92edd5396f31d698197fdbc2eb) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - One button per account now holds the scheduled message, the resume and the automatic greeting. It shows the next one to go out, stays in the same place, and opens a menu with all three in the order they are sent.
+
+- [#297](https://github.com/Jeromearsene/cenacle-AI/pull/297) [`eed84d7`](https://github.com/Jeromearsene/cenacle-AI/commit/eed84d7a553a22ec20b2d1db7e0faa8e867eeff3) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Pin a conversation within an account to keep it in the sidebar's own "Pinned" section, and arrange it on the grid the same way as an account.
+
+### Patch Changes
+
+- [#309](https://github.com/Jeromearsene/cenacle-AI/pull/309) [`9b5f1bf`](https://github.com/Jeromearsene/cenacle-AI/commit/9b5f1bfa5c97b581e519fbe1f57816e9a26dce46) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The keys of the push subscriptions are now encrypted with the key the system keeps for the app (Keychain, DPAPI, keyring) when there is one.
+
+- [#305](https://github.com/Jeromearsene/cenacle-AI/pull/305) [`6e4d0ee`](https://github.com/Jeromearsene/cenacle-AI/commit/6e4d0ee184cc80d6dd1bb4482d612b5ec0a6f1e9) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Settings → Notifications now says which Claude accounts have their own notifications set up, when the last one came for each, and offers to open an account that is not set up yet.
+
+- [#306](https://github.com/Jeromearsene/cenacle-AI/pull/306) [`21a10b0`](https://github.com/Jeromearsene/cenacle-AI/commit/21a10b0d88f9c311643f0433d42b32cd6d6eeac5) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - When many notifications of the services come at once (the app was closed for a while), the first three are shown and the others are told in one line, so a long absence does not bury the screen.
+
+- [#304](https://github.com/Jeromearsene/cenacle-AI/pull/304) [`f73b45f`](https://github.com/Jeromearsene/cenacle-AI/commit/f73b45f3cb0d5db4c38990f2f4ecbc41602ec38f) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The "Full" / "90%+" pill now ends the line of the usage bar, so it no longer wraps in a narrow sidebar.
+
+- [#312](https://github.com/Jeromearsene/cenacle-AI/pull/312) [`8542ed6`](https://github.com/Jeromearsene/cenacle-AI/commit/8542ed600e47742684c54a2bd52c0fe0c2f1b2fc) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The notification diagnostics are lighter: the page's visibility is no longer journaled, and a page that keeps asking whether it may notify is noted once per answer instead of at every question.
+
+- [#315](https://github.com/Jeromearsene/cenacle-AI/pull/315) [`ca77254`](https://github.com/Jeromearsene/cenacle-AI/commit/ca77254de457b841609b56648e13117ea23e72ee) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The usage banner is read in two more forms: a reset time that the page's text runs into the following words ("à 11:30Mettre à niveau"), and a reset given as a duration ("dans 2 h 30", "in 45 min"), which used to be taken for a time of day.
+
 ## 1.3.0
 
 ### Minor Changes

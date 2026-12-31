@@ -10,6 +10,7 @@ import {
   parseAccountNotifications,
   parseNotifications,
 } from '../shared/notifications';
+import { parsePinned } from '../shared/pinned';
 import { activeFilter } from '../shared/provider-view';
 import type { SavedUsage } from '../shared/quota';
 import {
@@ -82,6 +83,7 @@ export function defaultState(): PersistedState {
     accountView: { filter: null, sort: 'manual' },
     providerIcons: {},
     grid: null,
+    pinned: [],
     layouts: [],
     currentLayout: null,
     bounds: null,
@@ -131,6 +133,8 @@ function parseAccount(a: unknown): Account | null {
     ...(isResumeMode(a.resumeMode) ? { resumeMode: a.resumeMode } : {}),
     // state v1 to v6: no "sidePanelClosed" field, the side panel was left as the service opens it
     ...(a.sidePanelClosed === true ? { sidePanelClosed: true as const } : {}),
+    // state before the strip that offers the service's own notifications: it is offered again
+    ...(a.pushHintDismissed === true ? { pushHintDismissed: true as const } : {}),
     ...(notifications ? { notifications } : {}),
   };
 }
@@ -286,14 +290,20 @@ export function parseState(raw: unknown): PersistedState {
   const accounts = raw.accounts.map(parseAccount).filter((a): a is Account => a !== null);
   const first = accounts[0];
   if (!first) return defaultState();
-  // Accounts that no longer exist leave the grid; an empty grid (null) is rebuilt when shown.
-  const grid = pruneTo(parseGrid(raw.grid), new Set(accounts.map((a) => a.id)));
+  const accountIds = new Set(accounts.map((a) => a.id));
+  // state v1 to v6: no "pinned" field, nothing was pinned
+  const pinned = parsePinned(raw.pinned, accountIds);
+  // A pinned conversation is a grid leaf like an account (see shared/pinned.ts), so it stays valid
+  // wherever a leaf id is checked below, even though it is never itself an account.
+  const leafIds = new Set([...accountIds, ...pinned.map((p) => p.id)]);
+  // Accounts and pins that no longer exist leave the grid; an empty grid (null) is rebuilt when
+  // shown.
+  const grid = pruneTo(parseGrid(raw.grid), leafIds);
   // state v1 to v6: no "layoutShortcut" field either, the layout shortcut was fixed; and no
   // "switcherShortcut" field, Control+Tab was always the shortcut to the next account
   const shortcuts = parseShortcuts(raw.sidebarShortcut, raw.layoutShortcut, raw.switcherShortcut);
   // A layout cannot take a shortcut the app uses.
-  const accountIds = new Set(accounts.map((a) => a.id));
-  const layouts = parseLayouts(raw.layouts, accountIds, appShortcuts(shortcuts));
+  const layouts = parseLayouts(raw.layouts, leafIds, appShortcuts(shortcuts));
   return {
     version: 6,
     accounts,
@@ -303,6 +313,7 @@ export function parseState(raw: unknown): PersistedState {
     accountView: parseAccountView(raw.accountView, accounts),
     providerIcons: parseProviderIcons(raw.providerIcons, isProviderId),
     grid,
+    pinned,
     // state v1 to v6: no "layouts" field, no layout was saved
     layouts,
     currentLayout: layouts.find((l) => l.id === raw.currentLayout)?.id ?? null,

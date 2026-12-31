@@ -18,6 +18,8 @@ In **Grid** mode every account is a cell with its own header. At first they sit 
 - A new account is added to the grid when there is room for it.
 - **Focus**: the cell that has the focus is framed in the color of its account (darker where the color would not stand out from the gaps between cells), with a tinted header, a ribbon of that color along its top edge and a bold name; the headers of the other cells step back. The usage bar, when the account has one, runs along the bottom edge of the header. The frame slides to the next cell when the focus changes. With a single cell there is no frame.
 
+A [pinned conversation](usage.md#pinned-conversations) can be dragged onto the grid the same way as an account, from the sidebar or a cell header, and removed from it the same way too (✕ only takes it off the grid; it stays pinned). Unlike an account, it is never the active account, and it is never added to the grid on its own — only when you drag it there yourself.
+
 Changes of layout, and of focus, glide instead of jumping (unless the system asks for reduced motion).
 
 ![Dragging an account over a cell: the cell is highlighted and offers to swap](images/grid-drag.png)

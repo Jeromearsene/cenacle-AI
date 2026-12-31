@@ -265,6 +265,25 @@ test.describe('grid layout: sizes, rows, the whole-grid edges (without launching
     expect(fresh.activeId).toBe('b');
   });
 
+  test('syncing: a pinned conversation on the grid stays, but is never built from scratch or made active', () => {
+    // dragged on deliberately (see shared/pinned.ts), so a grid that already has it keeps it...
+    const withPin = syncGrid(gridFromIds(['a', 'pin1']), ['a', 'b'], 'a', area, ['pin1']);
+    expect(leaves(withPin.grid).sort()).toEqual(['a', 'pin1']);
+    expect(withPin.activeId).toBe('a');
+    // ...an account that is gone still leaves, even with a pin on the grid...
+    const prunedAccount = syncGrid(gridFromIds(['a', 'gone', 'pin1']), ['a'], 'a', area, ['pin1']);
+    expect(leaves(prunedAccount.grid).sort()).toEqual(['a', 'pin1']);
+    // ...a pin that is unpinned leaves too, same as an account that is removed...
+    const prunedPin = syncGrid(gridFromIds(['a', 'pin1']), ['a'], 'a', area, []);
+    expect(leaves(prunedPin.grid)).toEqual(['a']);
+    // ...and a from-scratch arrangement (no grid yet) never includes a pin on its own.
+    const fromScratch = syncGrid(null, ['a', 'b'], 'a', area, ['pin1']);
+    expect(leaves(fromScratch.grid).sort()).toEqual(['a', 'b']);
+    // a pin can never become activeId, even when it is the only leaf left in the grid
+    const onlyPin = syncGrid(gridFromIds(['pin1']), ['a'], 'a', area, ['pin1']);
+    expect(onlyPin.activeId).toBe('a');
+  });
+
   test('equal sizes, for the whole tree or for one split', () => {
     const uneven = row([column([leaf('a'), leaf('b')], [0.8, 0.2]), leaf('c')], [0.7, 0.3]);
     const all = equalizeAll(uneven) as { sizes: number[]; children: { sizes: number[] }[] };

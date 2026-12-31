@@ -20,6 +20,15 @@
  * result that still carries this `resultId`. */
 export type SearchTarget = { kind: 'url'; url: string } | { kind: 'replay'; resultId: string };
 
+/** Validates a target read from state.json or an IPC call (anything can be in there). */
+export function isSearchTarget(value: unknown): value is SearchTarget {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  if (v.kind === 'url') return typeof v.url === 'string';
+  if (v.kind === 'replay') return typeof v.resultId === 'string';
+  return false;
+}
+
 export interface SearchHit {
   /** Which account this result belongs to (for grouping and the per-account color in the
    * unified panel). */

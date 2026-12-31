@@ -124,7 +124,7 @@ export function useAccountDrag(state: PublicState | null) {
             slot = slotFor(e.clientX, e.clientY);
           }
           // The pointer is over the grid or over the list, never both.
-          if (!cancelled && over?.allowed) void api.placeAccount(id, over.target, over.zone);
+          if (!cancelled && over?.allowed) void api.placeLeaf(id, over.target, over.zone);
           else if (!cancelled && slot) void api.moveAccount(id, slot.targetId, slot.after);
           void api.setDragging(false);
           swallowNextClick();

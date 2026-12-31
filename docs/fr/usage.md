@@ -36,6 +36,18 @@
 - Un compte qui n'est pas affiché actuellement (exclu de la grille, ou simplement pas ouvert depuis un moment) est quand même cherché : Cénacle charge sa page hors écran pour l'occasion.
 - Intégré pour Claude, ChatGPT, Gemini et Perplexity. Un service que tu ajoutes toi-même ([Ajouter un service](services.md#ajouter-un-service)) n'en a pas encore, donc il ne contribue à aucun résultat tant qu'une recherche n'a pas été écrite pour lui (voir [Limites connues](services.md#limites-connues)).
 
+## Conversations épinglées
+
+Épingle une conversation d'un compte pour la garder à portée de main, quoi que la page de ce compte affiche ensuite.
+
+- **L'épingler** : survole l'en-tête d'une case sur la conversation à garder et clique sur l'icône punaise qui apparaît (ou, depuis un résultat de la [recherche globale](#recherche-globale), la même icône sur sa ligne). Une conversation épinglée affiche un badge **Épinglé** dans l'en-tête de sa propre case, à la place de la pastille d'usage ; clique sur le badge, ou sur **Désépingler**, pour la retirer.
+- Elle est listée dans une section **Épinglé** de la barre latérale, sous la section **Espaces** de tes comptes — chacune a sa propre flèche de repli, pour masquer celle dont tu ne te sers pas.
+- **Glisse-la sur la grille**, depuis la barre latérale ou le rail d'icônes, comme tu le ferais pour un compte ([La grille](grid.md)) : elle devient sa propre case, avec le titre de la conversation dans son en-tête et la couleur du compte d'où elle vient comme pastille — mais jamais le compte actif, et jamais reconstruite toute seule quand la grille est réorganisée.
+- **La retirer de la grille** (le **✕** de son en-tête) ne fait que la sortir de la grille ; l'épingle elle-même, et sa place dans la barre latérale, restent. **La désépingler** — depuis son badge, sa ligne dans la barre latérale, ou son en-tête dans la grille — la retire partout.
+- Si une conversation épinglée ne peut plus être atteinte, sa ligne et sa case (si elle est dans la grille) l'indiquent en italique avec une courte explication, au lieu de proposer de la glisser ou de la rouvrir ; **Retirer** l'efface.
+- Pas proposé sur **Perplexity** : sa recherche n'a pas d'adresse directe et stable vers un résultat.
+- Les épingles sont conservées d'un lancement à l'autre, comme le reste de `state.json`.
+
 ## Raccourcis
 
 Sur macOS, ⌘ est la touche Commande ; sous Windows et Linux, utilise Ctrl à la place.

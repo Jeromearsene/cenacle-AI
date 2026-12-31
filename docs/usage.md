@@ -36,6 +36,18 @@
 - An account that is not currently shown (excluded from the grid, or simply not opened in a while) is searched too: Cénacle loads its page off-screen just for this.
 - Built in for Claude, ChatGPT, Gemini and Perplexity. A service you add yourself ([Adding a service](services.md#adding-a-service)) has none of its own yet, so it contributes nothing to a search until one is written for it (see [Known limitations](services.md#known-limitations)).
 
+## Pinned conversations
+
+Pin one conversation of an account to keep it within reach, whatever else that account's own page goes to afterwards.
+
+- **Pin it**: hover a cell's header on the conversation you want to keep and click the pin icon that appears (or, from a [global search](#global-search) result, the same icon on its row). A pinned conversation gets a **Pinned** badge in its own cell header, in place of the usage pill; click the badge, or **Unpin**, to remove it.
+- It is listed under a **Pinned** section of the sidebar, below your accounts' own **Spaces** section — each has its own collapse arrow, so you can fold away the one you are not using.
+- **Drag it onto the grid**, from the sidebar or the icon rail, the same way you would an account ([The grid](grid.md)): it becomes its own cell, with the conversation's title in its header and the color of the account it came from as its dot — but never the active account, and never built back from scratch when the grid is rearranged.
+- **Removing it from the grid** (its header's **✕**) only takes it off the grid; the pin itself, and its place in the sidebar, stay. **Unpinning** it — from its badge, the sidebar row, or its header on the grid — removes it everywhere.
+- If a pinned conversation can no longer be reached, its row and its cell (if it is on the grid) show it in italics with a short explanation, instead of letting you drag or reopen it; **Remove** clears it.
+- Not offered on **Perplexity**: its search has no stable, direct address for a result to pin.
+- Pins are kept between launches, like everything else in `state.json`.
+
 ## Shortcuts
 
 On macOS ⌘ is the Command key; on Windows and Linux use Ctrl instead.

@@ -49,6 +49,7 @@ import {
   layoutAllowed,
   leaves,
   placeLeaf,
+  pruneTo,
   removeLeaf,
   resizeSplit,
   syncGrid,
@@ -81,6 +82,13 @@ import {
   type NotificationKind,
   notificationAllowed,
 } from '../shared/notifications';
+import {
+  addPinned as addPinnedEntry,
+  type PinnedConversation,
+  prunePinned,
+  removePinned as removePinnedEntry,
+  setPinnedBroken,
+} from '../shared/pinned';
 import { activeFilter, displayOrder, moveGroup } from '../shared/provider-view';
 import { formatTime, parseBanner, type QuotaInfo } from '../shared/quota';
 import {
@@ -91,7 +99,7 @@ import {
   type ResumeMode,
   type ResumeStage,
 } from '../shared/resume';
-import type { SearchResultEvent, SearchTarget } from '../shared/search';
+import { isSearchTarget, type SearchResultEvent, type SearchTarget } from '../shared/search';
 import {
   acceleratorFromChord,
   acceleratorTaken,
@@ -364,6 +372,9 @@ let recording: { id: string; probe: ResponseProbe | null; answers: string } | nu
 // folder of every account, whatever the service. Changing it would lose the sign-ins.
 const partitionOf = (id: string) => `persist:claude-${id}`;
 const findAccount = (id: string) => state.accounts.find((a) => a.id === id);
+const findPinned = (id: string) => state.pinned.find((p) => p.id === id);
+/** Whether `id` is something the grid can hold: an account or a pinned conversation. */
+const isLeafId = (id: string) => !!findAccount(id) || !!findPinned(id);
 const stateFile = () => path.join(app.getPath('userData'), 'state.json');
 
 // ------------------------------------------------------------------ diagnostics journal
@@ -1448,6 +1459,9 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
     if (!current || next === null || current.lastUrl === next) return;
     current.lastUrl = next;
     scheduleSave();
+    // So a pinned tile's "Épinglé" badge (see CellHeaders.tsx) notices the account navigated to
+    // the conversation it points at without waiting for some unrelated state change to push it.
+    notify();
   };
   wc.on('did-navigate', (_event, url) => remember(url));
   wc.on('did-navigate-in-page', (_event, url, isMainFrame) => {
@@ -1474,6 +1488,51 @@ function destroyView(id: string): void {
 function activeContents(): WebContents | null {
   const view = views.get(state.activeId);
   return view && !view.webContents.isDestroyed() ? view.webContents : null;
+}
+
+// A pin's target is validated down to a `{kind:'url'}` one at creation time (see shared/pinned.ts'
+// addPinned/parsePinned), so this is really just a type narrowing, never an actual fallback.
+const pinnedUrl = (pin: PinnedConversation): string | null =>
+  pin.target.kind === 'url' ? pin.target.url : null;
+
+/** A pinned conversation's own page (see shared/pinned.ts): its account's session, no quota or
+ * limit wiring, no greeting, no history — none of that applies to one specific conversation kept
+ * reachable on its own, and a pin is never the active account for any of it to attach to anyway. */
+function createPinnedView(
+  pin: PinnedConversation,
+  url: string,
+  parent: BrowserWindow
+): WebContentsView {
+  const provider = providerOf(pin.provider);
+  const partition = partitionOf(pin.accountId);
+  const view = new WebContentsView({
+    webPreferences: {
+      partition,
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      preload: path.join(__dirname, '../preload/service.js'),
+    },
+  });
+  const wc = view.webContents;
+  const onWindowOpen = makeWindowOpenHandler(provider);
+  wc.setWindowOpenHandler(onWindowOpen);
+  attachContextMenu(wc, t);
+  wc.on('did-create-window', (child) => {
+    child.webContents.setWindowOpenHandler(onWindowOpen);
+    attachContextMenu(child.webContents, t);
+  });
+  // -3 is a load Chromium cancelled itself (e.g. this very navigation, superseded right away) —
+  // not a sign the conversation is actually gone, unlike every other failure.
+  wc.on('did-fail-load', (_event, errorCode) => {
+    if (errorCode !== -3) markPinnedBroken(pin.id, true);
+  });
+  wc.loadURL(url).catch(() => {
+    /* offline: did-fail-load (above) marks the pin broken; "reload" is not offered on one */
+  });
+  parent.contentView.addChildView(view);
+  views.set(pin.id, view);
+  return view;
 }
 
 // ------------------------------------------------------------------ layout
@@ -1509,7 +1568,8 @@ function syncGridState(): void {
     state.grid,
     state.accounts.map((a) => a.id),
     state.activeId,
-    gridArea(win)
+    gridArea(win),
+    state.pinned.map((p) => p.id)
   );
   state.grid = synced.grid;
   if (state.layout === 'grid') state.activeId = synced.activeId;
@@ -1528,6 +1588,17 @@ function computeRects(w: BrowserWindow): { rects: Rect[]; dividers: Divider[] } 
   return { rects: [toRect({ id: state.activeId, ...contentArea(w) })], dividers: [] };
 }
 
+/** The page a leaf of the grid should show: an account's, or a pinned conversation's own one (see
+ * shared/pinned.ts) — null for a broken pin, which gets no page of its own at all (see
+ * createPinnedView's own comment). */
+function openLeafView(id: string, parent: BrowserWindow): WebContentsView | null {
+  const acc = findAccount(id);
+  if (acc) return createView(acc, parent);
+  const pin = findPinned(id);
+  const url = pin && !pin.broken ? pinnedUrl(pin) : null;
+  return pin && url ? createPinnedView(pin, url, parent) : null;
+}
+
 /** Puts each service page where its cell is, and hides the ones that have no cell. */
 function placeViews(list: Rect[]): void {
   if (!win || win.isDestroyed()) return;
@@ -1541,9 +1612,8 @@ function placeViews(list: Rect[]): void {
   }
   const shown = new Set(list.map((r) => r.id));
   for (const r of list) {
-    const acc = findAccount(r.id);
-    if (!acc) continue;
-    const view = views.get(r.id) ?? createView(acc, win);
+    const view = views.get(r.id) ?? openLeafView(r.id, win);
+    if (!view) continue;
     view.setBounds({
       x: r.x,
       y: r.y + r.headerH,
@@ -1643,7 +1713,7 @@ function publicState(): PublicState {
     theme: state.theme,
     palette: PALETTE,
     providers: Object.values(PROVIDERS).map(
-      ({ id, label, autoSend, usageBanner, webPush: push }) => {
+      ({ id, label, autoSend, usageBanner, noPin, webPush: push }) => {
         const icon = bundledIcons[id] ?? state.providerIcons[id];
         return {
           id,
@@ -1651,6 +1721,7 @@ function publicState(): PublicState {
           ...(icon ? { icon } : {}),
           ...(autoSend ? { autoSend: true as const } : {}),
           ...(usageBanner ? { usageBanner: true as const } : {}),
+          ...(noPin ? { noPin: true as const } : {}),
           ...(push ? { webPush: true as const } : {}),
         };
       }
@@ -1663,6 +1734,7 @@ function publicState(): PublicState {
     rects,
     dividers,
     grid: state.layout === 'grid' ? state.grid : null,
+    pinned: state.pinned,
     layouts: state.layouts,
     currentLayout: state.currentLayout,
     // Follows `displaySidebarW`, not `state.sidebarW`, so the content area (and the grid cells
@@ -1826,21 +1898,25 @@ function setAccountView(filter: unknown, sort: unknown): void {
   refresh({ relayout: false });
 }
 
-/** Drops an account on a cell of the grid, unless a cell would get too small. */
-function placeAccount(id: string, targetId: string, zone: DropZone): boolean {
-  if (state.layout !== 'grid' || !win || !findAccount(id) || !findAccount(targetId)) return false;
+/** Drops a leaf — an account or a pinned conversation (see shared/pinned.ts) — on a cell of the
+ * grid, unless a cell would get too small. */
+function placeGridLeaf(id: string, targetId: string, zone: DropZone): boolean {
+  if (state.layout !== 'grid' || !win || !isLeafId(id) || !isLeafId(targetId)) return false;
   const next = placeLeaf(state.grid, id, targetId, zone);
   if (!next || next === state.grid || !layoutAllowed(state.grid, next, gridArea(win))) {
     return false;
   }
   state.grid = next;
-  state.activeId = id;
+  // A pinned conversation is never the active account (see shared/pinned.ts): it has no page of
+  // its own quota, history or greeting to attach one to, and reaching it is a drag, not a click.
+  const acc = findAccount(id);
+  if (acc) state.activeId = id;
   // The drop ends the drag (the interface says so right after): the pages come back by gliding
   // from where they were, which they could not do while the drag was still on.
   dragging = false;
   refresh({ animate: true });
   // The dropped account is the active one: what is typed next goes to it.
-  activeContents()?.focus();
+  if (acc) activeContents()?.focus();
   return true;
 }
 
@@ -2301,14 +2377,6 @@ function runSearch(query: string): number {
   return gen;
 }
 
-function isSearchTarget(value: unknown): value is SearchTarget {
-  if (typeof value !== 'object' || value === null) return false;
-  const v = value as Record<string, unknown>;
-  if (v.kind === 'url') return typeof v.url === 'string';
-  if (v.kind === 'replay') return typeof v.resultId === 'string';
-  return false;
-}
-
 /**
  * Opens one search result's conversation (see SearchTarget): brings that account's page on
  * screen (revealAccount), then either navigates it straight to the URL the result carries, or —
@@ -2330,6 +2398,70 @@ async function openSearchHit(
     return true;
   }
   return openReplay(wc, acc.provider, target.resultId, query);
+}
+
+/**
+ * Pins a conversation — found by search, or the one an account's page is on right now (see
+ * pinActiveConversation) — within that account's own session (see shared/pinned.ts). The id of the
+ * new pin, or null when it couldn't be: the account is gone, the target isn't a direct `url` one
+ * (Perplexity's search has none), the url is not one restorableUrl accepts (an OAuth page, a
+ * different origin…), or the library is full.
+ */
+function pinConversation(accountId: string, title: unknown, target: SearchTarget): string | null {
+  const acc = findAccount(accountId);
+  const url =
+    acc && !providerOf(acc.provider).noPin && target.kind === 'url'
+      ? restorableUrl(target.url, urlOf(acc))
+      : null;
+  if (!acc || !url) return null;
+  const id = randomBytes(4).toString('hex');
+  const next = addPinnedEntry(
+    state.pinned,
+    id,
+    accountId,
+    acc.provider,
+    title,
+    { kind: 'url', url },
+    Date.now()
+  );
+  if (!next) return null;
+  state.pinned = next;
+  refresh({ relayout: false });
+  return id;
+}
+
+/**
+ * Pins the conversation an account's own page is on right now, the same way pinConversation pins
+ * one found by search. Null for the same reasons, or if that account has no page open at all.
+ */
+function pinActiveConversation(accountId: string): string | null {
+  const wc = views.get(accountId)?.webContents;
+  if (!wc || wc.isDestroyed()) return null;
+  return pinConversation(accountId, wc.getTitle(), { kind: 'url', url: wc.getURL() });
+}
+
+/** Un-pins a conversation: out of the sidebar, and out of the grid too if it had been dragged
+ * there (same as removeAccount, which a deleted account's own pins go through instead — see
+ * there). False if there is no such pin. */
+function unpinConversation(id: string): boolean {
+  const next = removePinnedEntry(state.pinned, id);
+  if (!next) return false;
+  state.pinned = next;
+  destroyView(id);
+  if (state.grid) state.grid = removeLeaf(state.grid, id);
+  refresh({ animate: true });
+  return true;
+}
+
+/** Marks a pin reachable or not (see shared/pinned.ts). A view already open for it is torn down
+ * either way, so `placeViews` decides fresh whether to make one next — see its own and
+ * createPinnedView's comments. No-op if the pin is already in that state, or doesn't exist. */
+function markPinnedBroken(id: string, broken: boolean): void {
+  const next = setPinnedBroken(state.pinned, id, broken);
+  if (!next) return;
+  state.pinned = next;
+  destroyView(id);
+  refresh({ relayout: false });
 }
 
 function renameAccount(id: string, name: unknown): boolean {
@@ -2388,12 +2520,19 @@ async function removeAccount(id: string): Promise<boolean> {
   cancelledSchedules.delete(id);
   requestLogs.delete(id);
   unread.forget(id);
+  // Every pin on this account's own session goes with it (see shared/pinned.ts): its partition is
+  // wiped whole just below, so none of them would still point at anything real.
+  for (const pin of state.pinned) if (pin.accountId === id) destroyView(pin.id);
   const ses = session.fromPartition(partitionOf(id));
   await ses.clearStorageData().catch(() => {});
   await ses.clearCache().catch(() => {});
   state.accounts = state.accounts.filter((a) => a.id !== id);
-  if (state.grid) state.grid = removeLeaf(state.grid, id);
-  state.layouts = pruneLayouts(state.layouts, new Set(state.accounts.map((a) => a.id)));
+  state.pinned = prunePinned(state.pinned, new Set(state.accounts.map((a) => a.id)));
+  // A leaf of the grid, or of a saved layout, is an account or a pin (see shared/pinned.ts) — so
+  // what is still valid there is the union of both, not accounts alone.
+  const leafIds = new Set([...state.accounts.map((a) => a.id), ...state.pinned.map((p) => p.id)]);
+  if (state.grid) state.grid = pruneTo(state.grid, leafIds);
+  state.layouts = pruneLayouts(state.layouts, leafIds);
   const first = state.accounts[0];
   if (state.activeId === id && first) state.activeId = first.id;
   refresh();
@@ -3185,7 +3324,7 @@ handle('view:set', (view) => {
 handle(
   'grid:place',
   (id, targetId, zone) =>
-    isId(id) && isId(targetId) && isDropZone(zone) && placeAccount(id, targetId, zone)
+    isId(id) && isId(targetId) && isDropZone(zone) && placeGridLeaf(id, targetId, zone)
 );
 handle('grid:remove', (id) => isId(id) && removeFromGrid(id));
 /** The path of a split in the grid tree, as sent by the interface. */
@@ -3239,6 +3378,15 @@ handle('search:open', (accountId, target, query) =>
     ? openSearchHit(accountId, target, query)
     : false
 );
+handle('pins:add', (accountId, title, target) =>
+  isId(accountId) && typeof title === 'string' && isSearchTarget(target)
+    ? pinConversation(accountId, title, target)
+    : null
+);
+handle('pins:pinActive', (accountId) =>
+  isId(accountId) ? pinActiveConversation(accountId) : null
+);
+handle('pins:remove', (id) => isId(id) && unpinConversation(id));
 
 // ------------------------------------------------------------------ menu
 

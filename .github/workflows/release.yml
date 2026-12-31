@@ -16,7 +16,8 @@ name: Release
 #   workflows) pass, which is what makes `brew upgrade` offer the new version. A failure leaves
 #   it open for a manual look instead. It is opened with the CASK_PR_TOKEN secret (see
 #   docs/development.md): GitHub holds back the checks of a pull request opened with the
-#   workflow's own token until somebody approves them.
+#   workflow's own token until somebody approves them. The "Version packages" pull request is
+#   opened with it too, for the same reason.
 # - each time the "Version packages" pull request is opened or updated, the screenshots of the
 #   docs and the website are retaken from main and pushed to it when they changed: they are
 #   released together with the version they show. If that pull request is merged before they
@@ -76,9 +77,14 @@ jobs:
           publish-script: yarn changeset tag
           pr-title: "Version packages"
           commit-message: "chore: version packages"
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          # The pull request is opened with the CASK_PR_TOKEN secret when there is one (see
+          # docs/development.md): GitHub holds back the checks of a pull request opened with the
+          # workflow's own token until somebody approves them, and approving them is pointless
+          # (they are skipped, see ci.yml) and shows as a failure when the pull request is merged
+          # first. Without the secret, nothing changes.
+          github-token: ${{ secrets.CASK_PR_TOKEN || secrets.GITHUB_TOKEN }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.CASK_PR_TOKEN || secrets.GITHUB_TOKEN }}
       - name: Name the tag to build
         id: tag
         if: steps.changesets.outputs.published == 'true'

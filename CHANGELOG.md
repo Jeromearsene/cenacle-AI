@@ -1,5 +1,17 @@
 # cenacle-ai
 
+## 1.5.0
+
+### Minor Changes
+
+- [#322](https://github.com/Jeromearsene/cenacle-AI/pull/322) [`b20902f`](https://github.com/Jeromearsene/cenacle-AI/commit/b20902fe1e5da81947cd05f927222631310a5cb4) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The Diagnostics page of the settings now shows the lines of the journal, live, with a button to copy it. Exporting saves the file without touching the clipboard any more.
+
+### Patch Changes
+
+- [#327](https://github.com/Jeromearsene/cenacle-AI/pull/327) [`8dc09c5`](https://github.com/Jeromearsene/cenacle-AI/commit/8dc09c5715a6e9dda8e0982672a5988b126219d6) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - A service's settings page is no longer reopened at the next load or launch: an account left on one (ChatGPT's "Back to the app" does nothing on a page that was reloaded) reopens on its last conversation or on the home page instead of staying stuck there.
+
+- [#311](https://github.com/Jeromearsene/cenacle-AI/pull/311) [`d41262b`](https://github.com/Jeromearsene/cenacle-AI/commit/d41262bf09f2fa1a0ebc0d6e14ae14fd122b83f2) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - A strip offers to set up Claude's own notifications the first time a message is sent from an account that has none (with the steps, or "do not ask again").
+
 ## 1.4.0
 
 ### Minor Changes

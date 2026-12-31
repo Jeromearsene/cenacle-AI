@@ -69,6 +69,21 @@ jobs:
           node-version: 22
           cache: yarn
       - run: yarn install --immutable
+      # The token that opens the pull request (see below). An expired or revoked token would stop
+      # the versioning and the tagging altogether, not only the pull request: it is tried first,
+      # and the workflow's own token is used when it does not work.
+      - name: Check the token that opens the pull request
+        id: token
+        shell: bash
+        run: |
+          if [ -n "$CASK_PR_TOKEN" ] && GH_TOKEN="$CASK_PR_TOKEN" gh api "repos/$GITHUB_REPOSITORY" --silent; then
+            echo "personal=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "personal=false" >> "$GITHUB_OUTPUT"
+            [ -z "$CASK_PR_TOKEN" ] || echo "::warning::The CASK_PR_TOKEN secret does not work (expired or revoked?): the workflow's own token is used, and the checks of the pull request wait for an approval."
+          fi
+        env:
+          CASK_PR_TOKEN: ${{ secrets.CASK_PR_TOKEN }}
       - name: Open the "Version packages" PR, or tag the release
         id: changesets
         uses: changesets/action@v2
@@ -77,14 +92,13 @@ jobs:
           publish-script: yarn changeset tag
           pr-title: "Version packages"
           commit-message: "chore: version packages"
-          # The pull request is opened with the CASK_PR_TOKEN secret when there is one (see
-          # docs/development.md): GitHub holds back the checks of a pull request opened with the
-          # workflow's own token until somebody approves them, and approving them is pointless
-          # (they are skipped, see ci.yml) and shows as a failure when the pull request is merged
-          # first. Without the secret, nothing changes.
-          github-token: ${{ secrets.CASK_PR_TOKEN || secrets.GITHUB_TOKEN }}
+          # With the personal token (CASK_PR_TOKEN, see docs/development.md) when it works: GitHub
+          # holds back the checks of a pull request opened with the workflow's own token until
+          # somebody approves them, and approving them is pointless (they are skipped, see ci.yml)
+          # and shows as a failure when the pull request is merged first.
+          github-token: ${{ steps.token.outputs.personal == 'true' && secrets.CASK_PR_TOKEN || secrets.GITHUB_TOKEN }}
         env:
-          GITHUB_TOKEN: ${{ secrets.CASK_PR_TOKEN || secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.token.outputs.personal == 'true' && secrets.CASK_PR_TOKEN || secrets.GITHUB_TOKEN }}
       - name: Name the tag to build
         id: tag
         if: steps.changesets.outputs.published == 'true'

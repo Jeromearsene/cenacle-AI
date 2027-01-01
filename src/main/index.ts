@@ -159,6 +159,7 @@ import {
   type WebOutcome,
   webProbeScript,
 } from './notification-test';
+import { createNotificationTracker } from './notification-tracker';
 import { isPermissionAllowed } from './permissions';
 import {
   iconCandidates,
@@ -345,6 +346,9 @@ let diagnosingSearch = false;
 let saveTimer: NodeJS.Timeout | null = null;
 // Accounts that raised a notification nobody has looked at yet (see unread.ts).
 const unread = createUnread(onUnreadChange);
+// System notifications still open, closed again once the user is back where they point (see
+// notification-tracker.ts).
+const notificationTracker = createNotificationTracker();
 // Dev builds only: the POST requests each account's page made (see send-capture.ts).
 const requestLogs = new Map<string, RequestLog>();
 function requestLogOf(id: string): RequestLog {
@@ -708,13 +712,17 @@ function setNotification(id: string | null, key: NotificationKey, shown: boolean
 }
 
 // A system notification about an account: its name and color dot, and a click that goes to it.
+// `chat` is the conversation it is about (see notification-tracker.ts), when there is one: the
+// notification then closes by itself once the user is back on that very conversation, instead of
+// lingering in the notification center.
 function notifyAccount(
   acc: Account,
   kind: NotificationKind,
   title: string,
   body: string,
   /** What the click does besides showing the account. */
-  then?: () => void
+  then?: () => void,
+  chat?: string
 ): void {
   if (!Notification.isSupported() || !allows(acc, kind)) return;
   const id = acc.id;
@@ -723,6 +731,8 @@ function notifyAccount(
     body,
     icon: nativeImage.createFromDataURL(dotDataUrl(acc.color)),
   });
+  const forget = notificationTracker.track(id, chat, n);
+  n.once('close', forget);
   n.on('click', () => {
     if (win && !win.isDestroyed()) {
       if (win.isMinimized()) win.restore();
@@ -733,6 +743,22 @@ function notifyAccount(
     then?.();
   });
   n.show();
+}
+
+// The account `id` is in front and on screen: closes the system notifications it makes moot (see
+// notification-tracker.ts). Called whenever that could have just become true (the view gained
+// focus, the window came back, the account's page navigated).
+function checkNotificationsSeen(id: string): void {
+  if (!win || win.isDestroyed() || !win.isFocused()) return;
+  const view = views.get(id);
+  if (!view || view.webContents.isDestroyed() || !view.getVisible()) return;
+  let chat: string | undefined;
+  try {
+    chat = new URL(view.webContents.getURL()).pathname;
+  } catch {
+    chat = undefined;
+  }
+  notificationTracker.seen(id, chat);
 }
 
 // ------------------------------------------------------------------ automatic messages
@@ -842,7 +868,9 @@ const autoMessage = createAutoMessage({
       t(SENT_TITLES[job.kind]),
       end === undefined
         ? t('autoGreeting.sentBodyUnknown')
-        : t('autoGreeting.sentBody', { time: formatTime(end, locale) })
+        : t('autoGreeting.sentBody', { time: formatTime(end, locale) }),
+      undefined,
+      chatPath(conversationUrl, urlOf(acc))
     );
   },
   // A scheduled message that finds a window open stays scheduled; without this, nothing says so.
@@ -1485,6 +1513,7 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
       return;
     }
     unread.clear(acc.id);
+    checkNotificationsSeen(acc.id);
     if (state.activeId !== acc.id && findAccount(acc.id)) {
       state.activeId = acc.id;
       refresh({ relayout: false });
@@ -1502,9 +1531,14 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
     // the conversation it points at without waiting for some unrelated state change to push it.
     notify();
   };
-  wc.on('did-navigate', (_event, url) => remember(url));
+  wc.on('did-navigate', (_event, url) => {
+    remember(url);
+    checkNotificationsSeen(acc.id);
+  });
   wc.on('did-navigate-in-page', (_event, url, isMainFrame) => {
-    if (isMainFrame) remember(url);
+    if (!isMainFrame) return;
+    remember(url);
+    checkNotificationsSeen(acc.id);
   });
   wc.loadURL(restorableUrl(acc.lastUrl, urlOf(acc)) ?? urlOf(acc)).catch(() => {
     /* offline: Chromium's error page is shown, "reload" tries again */
@@ -2561,6 +2595,7 @@ async function removeAccount(id: string): Promise<boolean> {
   cancelledSchedules.delete(id);
   requestLogs.delete(id);
   unread.forget(id);
+  notificationTracker.forget(id);
   // Every pin on this account's own session goes with it (see shared/pinned.ts): its partition is
   // wiped whole just below, so none of them would still point at anything real.
   for (const pin of state.pinned) if (pin.accountId === id) destroyView(pin.id);
@@ -3158,17 +3193,18 @@ function onPushMessage(id: string, received: PushReceived): void {
   // Past the limit of a rush, the mark in the sidebar stays and the rest is told at the end.
   if (allows(acc, 'site') && !pushBurst.allow()) return;
   // A push that could not be read still means the service has something to show.
+  const path = chatPath(content?.chat, origin);
   notifyAccount(
     acc,
     'site',
     content?.title ?? t('push.fallbackTitle'),
     content?.body ?? (content ? '' : t('push.fallbackBody')),
     () => {
-      const path = chatPath(content?.chat, origin);
       const open = Boolean(path) && !view.webContents.isDestroyed();
       journal.record('push-opened', who(id), { chat: Boolean(path), loaded: open });
       if (path && open) void view.webContents.loadURL(new URL(path, origin).href);
-    }
+    },
+    path
   );
   if (!win.isFocused() && allows(acc, 'site')) {
     if (isMac) app.dock?.bounce('informational');
@@ -3749,6 +3785,7 @@ function createWindow(): void {
   // Coming back to the app: the account on screen counts as seen.
   w.on('focus', () => {
     if (views.get(state.activeId)?.getVisible()) unread.clear(state.activeId);
+    checkNotificationsSeen(state.activeId);
   });
 
   const relayout = () => {

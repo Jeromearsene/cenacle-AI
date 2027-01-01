@@ -187,6 +187,8 @@ export interface PushContent {
   inner: string;
   /** The same for the `request` inside that text, where Claude keeps what the message is about. */
   request: string;
+  /** The same for the fields of the message itself, where a service has no `data` around them. */
+  top: string;
 }
 
 const clean = (value: unknown, max: number): string | undefined =>
@@ -199,13 +201,39 @@ const asObject = (value: unknown): Record<string, unknown> | undefined =>
     ? (value as Record<string, unknown>)
     : undefined;
 
+/**
+ * How a service names a conversation: the path of its page, and, where its messages carry only an
+ * id, the path that id makes.
+ */
+export interface ChatShape {
+  path: RegExp;
+  fromId?: (id: string) => string;
+}
+
+const CLAUDE_CHAT: ChatShape = {
+  path: /^\/chat\/[0-9a-fA-F-]{8,64}$/,
+  fromId: (id) => `/chat/${id}`,
+};
+
+/** The conversations of each service that has push. What Perplexity's messages hold is not known yet: its thread pages only. */
+const CHAT_SHAPES: Record<string, ChatShape> = {
+  claude: CLAUDE_CHAT,
+  perplexity: { path: /^\/(search|page)\/[A-Za-z0-9._~-]{3,200}$/ },
+};
+
+export const chatShapeOf = (provider: string): ChatShape => CHAT_SHAPES[provider] ?? CLAUDE_CHAT;
+
 /** Only a conversation of the service itself: a path, or an address on its own origin. */
-export function chatPath(target: unknown, origin: string): string | undefined {
+export function chatPath(
+  target: unknown,
+  origin: string,
+  shape: ChatShape = CLAUDE_CHAT
+): string | undefined {
   if (typeof target !== 'string' || target.length > 300) return undefined;
   try {
     const url = new URL(target, origin);
     if (url.origin !== new URL(origin).origin) return undefined;
-    return /^\/chat\/[0-9a-fA-F-]{8,64}$/.test(url.pathname) ? url.pathname : undefined;
+    return shape.path.test(url.pathname) ? url.pathname : undefined;
   } catch {
     return undefined;
   }
@@ -270,15 +298,27 @@ const inner = (place: Record<string, unknown> | undefined): Record<string, unkno
 
 // The conversation a message is about: an address of the service itself in the usual fields or in
 // any text of the message, or else the id of a conversation named as such.
-function findChat(places: Array<Record<string, unknown>>, origin: string): string | undefined {
-  for (const name of ['targetUrl', 'click_action', 'link', 'url']) {
+function findChat(
+  places: Array<Record<string, unknown>>,
+  origin: string,
+  shape: ChatShape
+): string | undefined {
+  for (const name of [
+    'targetUrl',
+    'click_action',
+    'link',
+    'url',
+    'path',
+    'deep_link',
+    'deeplink',
+  ]) {
     for (const place of places) {
-      const chat = chatPath(place[name], origin);
+      const chat = chatPath(place[name], origin, shape);
       if (chat) return chat;
     }
   }
   for (const place of places) {
-    const chat = searchChat(place, origin, 0);
+    const chat = searchChat(place, origin, shape, 0);
     if (chat) return chat;
   }
   return undefined;
@@ -289,36 +329,53 @@ function findChat(places: Array<Record<string, unknown>>, origin: string): strin
 function searchChat(
   object: Record<string, unknown>,
   origin: string,
+  shape: ChatShape,
   depth: number
 ): string | undefined {
   for (const [name, value] of Object.entries(object).slice(0, 40)) {
     if (typeof value === 'string') {
-      const chat = chatPath(value, origin);
+      const chat = chatPath(value, origin, shape);
       if (chat) return chat;
-      if (/^(conversation|chat)_?(uuid|id)$/i.test(name) && UUID.test(value))
-        return `/chat/${value}`;
+      if (shape.fromId && /^(conversation|chat)_?(uuid|id)$/i.test(name) && UUID.test(value))
+        return shape.fromId(value);
     }
   }
   if (depth >= 3) return undefined;
   for (const value of Object.values(object).slice(0, 40)) {
     const nested = asObject(value) ?? (typeof value === 'string' ? json(value) : undefined);
-    const chat = nested ? searchChat(nested, origin, depth + 1) : undefined;
+    const chat = nested ? searchChat(nested, origin, shape, depth + 1) : undefined;
     if (chat) return chat;
   }
   return undefined;
 }
+
+// Printable text with no structure in it (nothing that starts like JSON, no control character).
+const isSentence = (text: string): boolean =>
+  text.length > 0 &&
+  text.length <= 500 &&
+  !'{['.includes(text[0] as string) &&
+  [...text].every((char) => (char.codePointAt(0) ?? 0) >= 32);
 
 /**
  * What a push message says, whichever of the usual places a service puts it in (the message itself,
  * its `data`, its `notification`): a title, a text, and the conversation. Anything unreadable
  * gives nothing.
  */
-export function readContent(plain: Uint8Array, origin: string): PushContent | undefined {
+export function readContent(
+  plain: Uint8Array,
+  origin: string,
+  shape: ChatShape = CLAUDE_CHAT
+): PushContent | undefined {
+  const text = Buffer.from(plain).toString('utf8');
   let parsed: unknown;
   try {
-    parsed = JSON.parse(Buffer.from(plain).toString('utf8'));
+    parsed = JSON.parse(text);
   } catch {
-    return undefined;
+    // A message that is only a sentence: it is the text to show.
+    const sentence = isSentence(text) ? clean(text, 300) : undefined;
+    return sentence
+      ? { body: sentence, shape: 'text', data: '', inner: '', request: '', top: '' }
+      : undefined;
   }
   const root = asObject(parsed);
   if (!root) return undefined;
@@ -330,7 +387,13 @@ export function readContent(plain: Uint8Array, origin: string): PushContent | un
     asObject(data?.notification),
     root,
   ].filter((place): place is Record<string, unknown> => place !== undefined);
-  const find = (name: string) => places.map((place) => place[name]).find((v) => v !== undefined);
+  const find = (...names: string[]) => {
+    for (const name of names) {
+      const found = places.map((place) => place[name]).find((v) => v !== undefined);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  };
   const names = new Set<string>();
   fieldNames(root, names, 0);
   fieldNames(inner(data), names, 1);
@@ -339,10 +402,11 @@ export function readContent(plain: Uint8Array, origin: string): PushContent | un
     data: kinds(data),
     inner: kinds(inner(data)),
     request: kinds(asObject(inner(data)?.request)),
+    top: kinds(root),
   };
-  const title = clean(find('title'), 200);
-  const body = clean(find('body'), 300);
-  const chat = findChat(places, origin);
+  const title = clean(find('title', 'heading', 'headline'), 200);
+  const body = clean(find('body', 'message', 'text', 'description'), 300);
+  const chat = findChat(places, origin, shape);
   if (title) content.title = title;
   if (body) content.body = body;
   if (chat) content.chat = chat;

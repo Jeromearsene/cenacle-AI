@@ -224,6 +224,7 @@ import {
 import { createFakeRun, createRun, runNow } from './wake-run';
 import {
   chatPath,
+  chatShapeOf,
   createWebPush,
   isServerKey,
   type PushReceived,
@@ -3188,7 +3189,8 @@ function onPushMessage(id: string, received: PushReceived): void {
   const view = views.get(id);
   if (!acc || !view) return;
   const origin = new URL(view.webContents.getURL()).origin;
-  const content = received.plain ? readContent(received.plain, origin) : undefined;
+  const chatShape = chatShapeOf(acc.provider);
+  const content = received.plain ? readContent(received.plain, origin, chatShape) : undefined;
   journal.record('push-received', who(id), {
     bytes: received.bytes,
     ...(received.encoding ? { encoding: received.encoding } : {}),
@@ -3202,6 +3204,7 @@ function onPushMessage(id: string, received: PushReceived): void {
     ...(content?.data ? { data: content.data } : {}),
     ...(content?.inner ? { inner: content.inner } : {}),
     ...(content?.request ? { request: content.request } : {}),
+    ...(content?.top ? { top: content.top } : {}),
   });
   if (!win || win.isDestroyed()) return;
   const seen = win.isFocused() && view.getVisible();
@@ -3210,7 +3213,7 @@ function onPushMessage(id: string, received: PushReceived): void {
   // Past the limit of a rush, the mark in the sidebar stays and the rest is told at the end.
   if (allows(acc, 'site') && !pushBurst.allow()) return;
   // A push that could not be read still means the service has something to show.
-  const path = chatPath(content?.chat, origin);
+  const path = chatPath(content?.chat, origin, chatShape);
   notifyAccount(
     acc,
     'site',

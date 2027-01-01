@@ -4,6 +4,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import {
   chatPath,
+  chatShapeOf,
   createWebPush,
   isServerKey,
   readContent,
@@ -232,10 +233,17 @@ test.describe('what a message says', () => {
     ).toBeUndefined();
   });
 
-  test('what is not an object, or not JSON, gives nothing', () => {
-    expect(readContent(Buffer.from('plain text'), origin)).toBeUndefined();
+  test('what is not an object, or not JSON, gives nothing, unless it is a sentence', () => {
     expect(readContent(Buffer.from('[1,2]'), origin)).toBeUndefined();
     expect(readContent(Buffer.from('"x"'), origin)).toBeUndefined();
+    expect(readContent(Buffer.from('{broken'), origin)).toBeUndefined();
+    expect(readContent(Buffer.from('bad\u0001text'), origin)).toBeUndefined();
+    expect(readContent(Buffer.alloc(0), origin)).toBeUndefined();
+    // A message that is only a sentence is the text to show.
+    expect(readContent(Buffer.from('Your answer is ready'), origin)).toMatchObject({
+      body: 'Your answer is ready',
+      shape: 'text',
+    });
   });
 
   test('a conversation is only one of the service itself', () => {
@@ -271,5 +279,60 @@ test.describe('the state of the connection', () => {
     expect(states[0]).toBe('connecting');
     push.stop();
     await fake.close();
+  });
+});
+
+test.describe('what a message of Perplexity says', () => {
+  const origin = 'https://www.perplexity.ai';
+  const shape = chatShapeOf('perplexity');
+  const read = (value: unknown) => readContent(Buffer.from(JSON.stringify(value)), origin, shape);
+
+  test('its thread pages are taken for a conversation, and only those', () => {
+    expect(chatPath('/search/is-the-line-open-AbC123', origin, shape)).toBe(
+      '/search/is-the-line-open-AbC123'
+    );
+    expect(chatPath(`${origin}/page/my-page-x1`, origin, shape)).toBe('/page/my-page-x1');
+    expect(chatPath('/chat/3f2a1c9e-1111-4222-8333-444455556666', origin, shape)).toBeUndefined();
+    expect(chatPath('https://evil.example/search/abc', origin, shape)).toBeUndefined();
+    expect(chatPath('/search/a/b', origin, shape)).toBeUndefined();
+    expect(chatPath('/settings', origin, shape)).toBeUndefined();
+    // Another service's shape is its own: a Claude path is not one of Perplexity.
+    expect(chatShapeOf('unknown').path.test('/chat/3f2a1c9e-1111')).toBe(true);
+  });
+
+  test('a title, a text and a thread are found in the usual places, under other names too', () => {
+    expect(
+      read({ title: 'Done', body: 'Your answer is ready', url: '/search/the-answer-Q1w2e3' })
+    ).toMatchObject({
+      title: 'Done',
+      body: 'Your answer is ready',
+      chat: '/search/the-answer-Q1w2e3',
+    });
+    expect(
+      read({ heading: 'H', message: 'M', deep_link: `${origin}/search/x-yz789` })
+    ).toMatchObject({ title: 'H', body: 'M', chat: '/search/x-yz789' });
+    expect(read({ data: { text: 'T', path: '/search/abc-123' } })).toMatchObject({
+      body: 'T',
+      chat: '/search/abc-123',
+    });
+    // The usual names come first.
+    expect(read({ title: 'A', heading: 'B', body: 'C', message: 'D' })).toMatchObject({
+      title: 'A',
+      body: 'C',
+    });
+  });
+
+  test('the kinds of the fields of the message itself are kept, never a value', () => {
+    const content = read({
+      title: 'secret words',
+      url: '/search/abc-123',
+      count: 2,
+      thread_id: '3f2a1c9e-1111-4222-8333-444455556666',
+    });
+    expect(content?.top).toBe('title=str url=path count=num thread_id=uuid');
+    expect(content?.top).not.toContain('secret');
+    // A conversation is not found by the id alone, as Perplexity's id is not known to be a page.
+    expect(content?.chat).toBe('/search/abc-123');
+    expect(read({ thread_id: '3f2a1c9e-1111-4222-8333-444455556666' })?.chat).toBeUndefined();
   });
 });

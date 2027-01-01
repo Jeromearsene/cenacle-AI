@@ -6,7 +6,7 @@ import type { PublicState } from '../../shared/types';
 import { useT } from '../i18n';
 import { api } from '../use-multi';
 import { hideServiceViews } from '../views-hidden';
-import { EqualizeIcon } from './icons';
+import { ChevronIcon, EqualizeIcon } from './icons';
 import { LayoutThumbnail } from './LayoutThumbnail';
 
 const ENTRY_CLASS =
@@ -194,7 +194,9 @@ export function LayoutSwitcher({ state, variant, onSave, onManage }: Props) {
             <span class="min-w-0 flex-1 truncate text-left text-ink">
               {name ?? t('settings.layouts')}
             </span>
-            <span aria-hidden="true">▾</span>
+            <span aria-hidden="true" class="inline-flex flex-none rotate-90">
+              <ChevronIcon size={12} />
+            </span>
           </>
         )}
       </button>

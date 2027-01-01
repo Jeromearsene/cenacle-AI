@@ -5,6 +5,7 @@ import type { MessageKey } from '../../../shared/i18n';
 import { formatAccelerator, type ShortcutTarget } from '../../../shared/shortcuts';
 import { useT } from '../../i18n';
 import { api } from '../../use-multi';
+import { ChevronIcon } from '../icons';
 
 export const isMac = api.platform === 'darwin';
 
@@ -134,8 +135,11 @@ export function Disclosure({
         onClick={() => setOpen(!open)}
       >
         <span class="flex min-w-0 flex-1">{title}</span>
-        <span aria-hidden="true" class={`flex-none text-muted ${open ? 'rotate-180' : ''}`}>
-          ▾
+        <span
+          aria-hidden="true"
+          class={`inline-flex flex-none text-muted ${open ? '-rotate-90' : 'rotate-90'}`}
+        >
+          <ChevronIcon />
         </span>
       </button>
       {open && <div class="px-3.5 pb-3">{children}</div>}

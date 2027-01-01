@@ -1,5 +1,15 @@
 # cenacle-ai
 
+## 1.6.0
+
+### Minor Changes
+
+- [#323](https://github.com/Jeromearsene/cenacle-AI/pull/323) [`600a683`](https://github.com/Jeromearsene/cenacle-AI/commit/600a6835518af98b5f7302a2c53f1bdef370c787) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - On macOS, notifications have their own sounds: one for what the services say, another for what Cénacle says.
+
+### Patch Changes
+
+- [#334](https://github.com/Jeromearsene/cenacle-AI/pull/334) [`de03c87`](https://github.com/Jeromearsene/cenacle-AI/commit/de03c8706ebd525f623460174d954a6bbc4bdfd6) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The diagnostics journal no longer fills up with connection errors of the push service while the computer sleeps (they were 97 % of the lines), and tells how long a real trouble lasted once the connection is back.
+
 ## 1.5.1
 
 ### Patch Changes

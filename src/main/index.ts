@@ -3373,6 +3373,7 @@ handle('accounts:add', (providerId) =>
   addAccount(isProviderId(providerId) ? providerId : DEFAULT_PROVIDER)
 );
 handle('accounts:select', (id) => isId(id) && selectAccount(id));
+handle('accounts:reveal', (id) => isId(id) && revealAccount(id));
 handle('accounts:rename', (id, name) => isId(id) && renameAccount(id, name));
 handle('accounts:setColor', (id, color) => isId(id) && setAccountColor(id, color));
 handle('wake:set', (enabled) => (typeof enabled === 'boolean' ? setWake(enabled) : 'failed'));

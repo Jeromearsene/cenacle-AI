@@ -1,4 +1,13 @@
-import { evalIn, expect, savedState, test, waitForServices } from './fixtures';
+import {
+  addAccount,
+  evalIn,
+  expect,
+  openSettings,
+  publicState,
+  savedState,
+  test,
+  waitForServices,
+} from './fixtures';
 
 // What a conversation page does when a reply starts: a streaming reply shows up.
 const REPLY_STARTS = `(() => {
@@ -45,6 +54,39 @@ test.describe('the strip that offers to set up the own notifications of an accou
     );
     await sidebar.waitForTimeout(800);
     await expect(strip).toHaveCount(0);
+  });
+
+  test('"Open the account" shows an account that is not in the grid', async ({
+    launch,
+    service,
+  }) => {
+    const { app, sidebar } = await launch();
+    await waitForServices(app, service.url, 1);
+    await addAccount(sidebar, 'Claude');
+    await waitForServices(app, service.url, 2);
+    const [first, second] = (await publicState(sidebar)).accounts.map((a) => a.id) as [
+      string,
+      string,
+    ];
+    await sidebar.evaluate(async (id) => {
+      const { multi } = window as unknown as {
+        multi: {
+          setLayout(mode: string): Promise<void>;
+          removeFromGrid(id: string): Promise<void>;
+        };
+      };
+      await multi.setLayout('grid');
+      await multi.removeFromGrid(id);
+    }, second);
+    await expect.poll(async () => (await publicState(sidebar)).activeId).toBe(first);
+
+    const panel = await openSettings(sidebar, 'notifications');
+    await panel.getByRole('radio', { name: 'Claude 2' }).click();
+    await panel.getByTestId('push-open').click();
+
+    await expect(panel).toHaveCount(0);
+    await expect.poll(async () => (await publicState(sidebar)).activeId).toBe(second);
+    expect((await publicState(sidebar)).layout).toBe('single');
   });
 
   test('is not offered again to an account that asked not to be', async ({

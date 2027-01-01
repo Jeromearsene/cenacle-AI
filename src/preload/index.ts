@@ -11,6 +11,7 @@ const api: MultiApi = {
   getState: () => ipcRenderer.invoke('state:get'),
   addAccount: (providerId: string) => ipcRenderer.invoke('accounts:add', providerId),
   selectAccount: (id: string) => ipcRenderer.invoke('accounts:select', id),
+  revealAccount: (id: string) => ipcRenderer.invoke('accounts:reveal', id),
   renameAccount: (id: string, name: string) => ipcRenderer.invoke('accounts:rename', id, name),
   setAccountColor: (id: string, color: string) =>
     ipcRenderer.invoke('accounts:setColor', id, color),

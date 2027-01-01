@@ -265,6 +265,9 @@ export interface MultiApi {
   getState(): Promise<PublicState>;
   addAccount(providerId: string): Promise<string>;
   selectAccount(id: string): Promise<boolean>;
+  /** Selects an account and puts its page on screen, leaving a grid it is not in for the single
+   * view. False when the account does not exist. */
+  revealAccount(id: string): Promise<boolean>;
   renameAccount(id: string, name: string): Promise<boolean>;
   /** Gives an account another color (`#rrggbb`). False when it cannot be done. */
   setAccountColor(id: string, color: string): Promise<boolean>;

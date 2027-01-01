@@ -329,7 +329,7 @@ function PushStatus({
           data-testid="push-open"
           class={BUTTON_CLASS}
           onClick={() => {
-            void api.selectAccount(account.id);
+            void api.revealAccount(account.id);
             onShown?.();
           }}
         >

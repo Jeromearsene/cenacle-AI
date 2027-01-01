@@ -42,6 +42,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The Intel job carries a Homebrew warning: Intel Macs are no longer supported (Tier 3).
+          # It is expected, and the job stays the only install test of the Intel disk image.
+          # Remove it if Homebrew itself makes it fail, and in summer 2027 at the latest: Homebrew
+          # drops Intel in or after September 2027, and GitHub retires `macos-15-intel` that
+          # autumn. The cask pull request waits for this job to pass before it merges itself.
           - { name: Apple Silicon, os: macos-latest, arch: arm64 }
           - { name: Intel, os: macos-15-intel, arch: x86_64 }
     steps:

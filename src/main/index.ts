@@ -370,6 +370,9 @@ const sessionRecorder = createSessionRecorder();
 let pushFirstRun = false;
 // The push subscriptions of the accounts (see web-push.ts), once there is one.
 let webPush: WebPush | undefined;
+// The computer sleeps (see `powerMonitor` below), and since when the push connection has been in trouble.
+let asleep = false;
+let pushTroubleAt: number | null = null;
 let recording: { id: string; probe: ResponseProbe | null; answers: string } | null = null;
 
 // The "claude-" prefix is historical (the tool only handled Claude): it names the session
@@ -3138,7 +3141,18 @@ function startWebPush(): WebPush {
       }
     },
     onMessage: (id, received) => onPushMessage(id, received),
-    onProblem: (what) => journal.record('push-problem', undefined, { what }),
+    onProblem: (what) => {
+      // The connection drops by itself while the computer sleeps: that is not worth a line.
+      if (asleep) return;
+      pushTroubleAt ??= Date.now();
+      journal.record('push-problem', undefined, { what });
+    },
+    // How long a trouble lasted, once the connection is back.
+    onState: (state) => {
+      if (state !== 'connected' || pushTroubleAt === null) return;
+      journal.record('push-connected', undefined, { afterMs: Date.now() - pushTroubleAt });
+      pushTroubleAt = null;
+    },
   });
   webPush.start();
   return webPush;
@@ -3856,8 +3870,14 @@ if (!app.requestSingleInstanceLock()) {
     // The accounts that have a push subscription hear again from their service at once.
     if (fs.existsSync(webPushFile())) startWebPush();
     // A computer that sleeps leaves the usage timers late: check them as soon as it wakes.
-    powerMonitor.on('suspend', () => journal.record('power-suspend'));
+    powerMonitor.on('suspend', () => {
+      asleep = true;
+      journal.record('power-suspend');
+    });
     powerMonitor.on('resume', () => {
+      asleep = false;
+      // What went wrong before the sleep is not the trouble of the wake-up.
+      pushTroubleAt = null;
       journal.record('power-resume');
       quota.resume();
       webPush?.reconnect();

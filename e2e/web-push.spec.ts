@@ -254,3 +254,22 @@ test.describe('what a message says', () => {
     expect(content?.body).toHaveLength(300);
   });
 });
+
+test.describe('the state of the connection', () => {
+  test('the state of the connection to the push service is passed on', async () => {
+    const fake = await startFakeAutopush();
+    const states: string[] = [];
+    const push = createWebPush({
+      url: fake.url,
+      load: () => undefined,
+      save: () => {},
+      onMessage: () => {},
+      onState: (state) => states.push(state),
+    });
+    push.start();
+    await until(() => states.includes('connected'));
+    expect(states[0]).toBe('connecting');
+    push.stop();
+    await fake.close();
+  });
+});

@@ -29,7 +29,7 @@ afterSign: scripts/signing/sign-mac.mjs
 mac:
   category: public.app-category.productivity
   icon: resources/icon.icns
-  # Notification sounds, outside app.asar so that afplay can read them.
+  # Notification sounds, outside app.asar: macOS and the app read them from there.
   extraResources:
     - { from: resources/sounds, to: . }
   # Ad-hoc signature: no certificate, no Apple account. Electron's documentation says macOS only

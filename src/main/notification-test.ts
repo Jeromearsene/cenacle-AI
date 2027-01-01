@@ -69,11 +69,7 @@ export function webProbeScript(title: string, body: string, timeoutMs = TIMEOUT_
     const cfg = window[Symbol.for('cenacle.notifications')];
     try {
       if (cfg) cfg.testing = true;
-      // Silent: it is raised with the system one, and would cover that one's sound.
-      const n = new Notification(${JSON.stringify(title)}, {
-        body: ${JSON.stringify(body)},
-        silent: true,
-      });
+      const n = new Notification(${JSON.stringify(title)}, { body: ${JSON.stringify(body)} });
       n.addEventListener('show', () => finish('show'));
       n.addEventListener('error', () => finish('error'));
       setTimeout(() => finish('timeout'), ${Math.max(0, Math.floor(timeoutMs))});

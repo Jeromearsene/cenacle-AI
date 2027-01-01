@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -153,7 +152,7 @@ import { OAUTH_PATH, restorableUrl } from './last-url';
 import type { LimitAnswer } from './limit-answer';
 import { createLimitReader, type LimitReader } from './limit-reader';
 import { ignoreShortcutsWhile } from './menu-guard';
-import { APP_SOUND, notificationSound, SERVICE_SOUND, withSound } from './notification-sounds';
+import { APP_SOUND, installSounds, notificationSound, SERVICE_SOUND } from './notification-sounds';
 import {
   formatReport,
   parseWebOutcome,
@@ -713,29 +712,6 @@ function setNotification(id: string | null, key: NotificationKey, shown: boolean
   return true;
 }
 
-// Where the sounds are: Contents/Resources of the built app, resources/sounds in `yarn dev`.
-const soundFolder = app.isPackaged
-  ? process.resourcesPath
-  : path.join(app.getAppPath(), 'resources', 'sounds');
-
-function playSound(file: string): void {
-  execFile('/usr/bin/afplay', [path.join(soundFolder, file)], (error) => {
-    if (error) console.warn('notification sound not played:', error.message);
-  });
-}
-
-/** A system notification with its sound (see notification-sounds.ts). */
-const systemNotification = (
-  options: Electron.NotificationConstructorOptions,
-  sound: string
-): Notification =>
-  withSound(
-    (silent) => new Notification({ ...options, silent }),
-    sound,
-    process.platform,
-    playSound
-  );
-
 // A system notification about an account: its name and color dot, and a click that goes to it.
 // `chat` is the conversation it is about (see notification-tracker.ts), when there is one: the
 // notification then closes by itself once the user is back on that very conversation, instead of
@@ -751,14 +727,12 @@ function notifyAccount(
 ): void {
   if (!Notification.isSupported() || !allows(acc, kind)) return;
   const id = acc.id;
-  const n = systemNotification(
-    {
-      title: `${acc.name} · ${title}`,
-      body,
-      icon: nativeImage.createFromDataURL(dotDataUrl(acc.color)),
-    },
-    notificationSound(kind)
-  );
+  const n = new Notification({
+    title: `${acc.name} · ${title}`,
+    body,
+    icon: nativeImage.createFromDataURL(dotDataUrl(acc.color)),
+    sound: notificationSound(kind),
+  });
   const forget = notificationTracker.track(id, chat, n);
   n.once('close', forget);
   n.on('click', () => {
@@ -2675,18 +2649,19 @@ async function testNotifications(): Promise<void> {
   const nativeBody = t('notifTest.nativeLabel');
   const webBody = t('notifTest.webLabel');
   const wc = activeContents();
-  const [native, web] = await Promise.all([
-    testNative(
-      () => systemNotification({ title, body: nativeBody }, APP_SOUND),
-      Notification.isSupported()
-    ),
-    wc
-      ? wc
-          .executeJavaScript(webProbeScript(title, webBody))
-          .then((raw): WebOutcome => parseWebOutcome(raw))
-          .catch(() => null)
-      : Promise.resolve(null),
-  ]);
+  const native = await testNative(
+    () => new Notification({ title, body: nativeBody, sound: APP_SOUND }),
+    Notification.isSupported()
+  );
+  // macOS presents only one of two notifications raised together: the web one waits for the
+  // banner of the system one to leave.
+  if (isMac && native.event === 'show') await new Promise((resolve) => setTimeout(resolve, 7000));
+  const web = wc
+    ? await wc
+        .executeJavaScript(webProbeScript(title, webBody))
+        .then((raw): WebOutcome => parseWebOutcome(raw))
+        .catch(() => null)
+    : null;
   const options = {
     type: 'info' as const,
     message: title,
@@ -3184,10 +3159,11 @@ const pushBurst = createBurst({
     journal.record('push-held', undefined, { count });
     if (!Notification.isSupported() || !notificationAllowed(state.notifications, undefined, 'site'))
       return;
-    const n = systemNotification(
-      { title: app.getName(), body: t('push.more', { count }) },
-      SERVICE_SOUND
-    );
+    const n = new Notification({
+      title: app.getName(),
+      body: t('push.more', { count }),
+      sound: SERVICE_SOUND,
+    });
     n.on('click', () => {
       if (!win || win.isDestroyed()) return;
       if (win.isMinimized()) win.restore();
@@ -3871,6 +3847,14 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(() => {
+    // macOS looks for the sounds of the notifications there (see notification-sounds.ts). Only
+    // for the built app: `yarn dev` and the tests leave the user's folder alone.
+    if (isMac && app.isPackaged) {
+      const library = path.join(app.getPath('home'), 'Library', 'Sounds');
+      installSounds(process.resourcesPath, library).catch((error: Error) =>
+        console.warn('notification sounds not installed:', error.message)
+      );
+    }
     const { state: saved, backup } = readState(stateFile());
     state = saved;
     try {

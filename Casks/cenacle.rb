@@ -31,6 +31,8 @@ cask "cenacle" do
     "~/Library/Caches/io.github.jeromearsene.cenacle.ShipIt",
     "~/Library/Preferences/io.github.jeromearsene.cenacle.plist",
     "~/Library/Saved Application State/io.github.jeromearsene.cenacle.savedState",
+    "~/Library/Sounds/cenacle-bois.caf",
+    "~/Library/Sounds/cenacle-cercle.caf",
   ]
 
   caveats <<~EOS

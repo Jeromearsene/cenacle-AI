@@ -49,7 +49,8 @@ test.describe('the lines of the journal in the settings', () => {
     await expect(lines.last()).toBeInViewport();
 
     await app.evaluate(({ powerMonitor }) => powerMonitor.emit('suspend'));
-    await expect(lines.last()).toContainText('power-suspend');
+    // The service page may journal something after it: the entry is not necessarily the last one.
+    await expect(lines.filter({ hasText: 'power-suspend' })).toBeInViewport();
     await expect(lines.last()).toBeInViewport();
 
     await box.evaluate((el) => {

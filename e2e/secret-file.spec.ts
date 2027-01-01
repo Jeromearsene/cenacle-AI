@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readSecret, type Secrets, writeSecret } from '../src/main/secret-file';
+import {
+  readSecret,
+  type SafeStorage,
+  type Secrets,
+  systemSecrets,
+  writeSecret,
+} from '../src/main/secret-file';
 import { expect, test } from './fixtures';
 
 // A key of the test's own: the bytes are reversed, so a file that holds the text as it is shows.
@@ -81,5 +87,37 @@ test.describe('a file of secrets', () => {
     const dir = folder();
     expect(() => writeSecret(path.join(dir, 'missing', 'store.json'), '{}', keyed('k1'))).toThrow();
     expect(fs.readdirSync(dir)).toEqual([]);
+  });
+});
+
+test.describe('what the system keeps for the app', () => {
+  // A storage that notes what it is asked.
+  const storage = (backend = 'gnome_libsecret') => {
+    const calls: string[] = [];
+    const safeStorage: SafeStorage = {
+      isEncryptionAvailable: () => {
+        calls.push('available');
+        return true;
+      },
+      getSelectedStorageBackend: () => backend,
+      encryptString: (text) => Buffer.from(text),
+      decryptString: (data) => data.toString(),
+    };
+    return { calls, safeStorage };
+  };
+
+  test('the Keychain of macOS is never asked, so no password is asked after an update', () => {
+    const { calls, safeStorage } = storage();
+    const file = path.join(folder(), 'store.json');
+    const secrets = systemSecrets('darwin', safeStorage);
+    expect(writeSecret(file, '{"a":1}', secrets)).toBe(false);
+    expect(readSecret(file, secrets)).toEqual({ status: 'ok', text: '{"a":1}', plain: true });
+    expect(calls).toEqual([]);
+  });
+
+  test('it is used on Windows and on Linux, but not a Linux store with a fixed key', () => {
+    expect(systemSecrets('win32', storage().safeStorage).available()).toBe(true);
+    expect(systemSecrets('linux', storage().safeStorage).available()).toBe(true);
+    expect(systemSecrets('linux', storage('basic_text').safeStorage).available()).toBe(false);
   });
 });

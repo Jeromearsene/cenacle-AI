@@ -1,5 +1,11 @@
 # cenacle-ai
 
+## 1.5.1
+
+### Patch Changes
+
+- [#331](https://github.com/Jeromearsene/cenacle-AI/pull/331) [`15b823b`](https://github.com/Jeromearsene/cenacle-AI/commit/15b823b25c1c364672146a3f24e2a1d0cd681145) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - A system notification now closes by itself once you are back on the conversation it was about, instead of staying in the notification center until you dismiss it by hand. A notification with no conversation of its own (a quota, a scheduled message…) closes as soon as you look at the account again.
+
 ## 1.5.0
 
 ### Minor Changes

@@ -187,6 +187,8 @@ export interface PushContent {
   inner: string;
   /** The same for the `request` inside that text, where Claude keeps what the message is about. */
   request: string;
+  /** How each address-like field of the message is written (see `linkShape`), by name. */
+  links: string;
   /** The same for the fields of the message itself, where a service has no `data` around them. */
   top: string;
 }
@@ -223,6 +225,38 @@ const CHAT_SHAPES: Record<string, ChatShape> = {
 
 export const chatShapeOf = (provider: string): ChatShape => CHAT_SHAPES[provider] ?? CLAUDE_CHAT;
 
+// The same site, with or without `www.` (a service may write its own address either way).
+const sameSite = (a: URL, b: URL): boolean =>
+  a.protocol === b.protocol &&
+  a.port === b.port &&
+  a.hostname.replace(/^www\./, '') === b.hostname.replace(/^www\./, '');
+
+/**
+ * What an address looks like, never what it says: where it points (this site, its `www.` twin, or
+ * another host), the shape of its path (a first word, then only the length of each part) and the
+ * names of its query. To learn how a service writes the page a message is about.
+ */
+export function linkShape(target: unknown, origin: string): string {
+  if (typeof target !== 'string' || target.length > 600) return '?';
+  try {
+    const base = new URL(origin);
+    const url = new URL(target, base);
+    const where = url.origin === base.origin ? 'same' : sameSite(url, base) ? 'www' : url.hostname;
+    const parts = url.pathname.split('/').filter(Boolean);
+    const path = parts
+      .slice(0, 6)
+      .map((part, index) => (index === 0 && /^[a-z]{1,20}$/i.test(part) ? part : `:${part.length}`))
+      .join('/');
+    const query = [...new Set(url.searchParams.keys())]
+      .slice(0, 6)
+      .map((name) => (/^[A-Za-z_][A-Za-z0-9_]{0,29}$/.test(name) ? name : '?'))
+      .join('&');
+    return `${where} /${path}${url.hash ? ' #' : ''}${query ? ` ?${query}` : ''}`;
+  } catch {
+    return '?';
+  }
+}
+
 /** Only a conversation of the service itself: a path, or an address on its own origin. */
 export function chatPath(
   target: unknown,
@@ -232,7 +266,7 @@ export function chatPath(
   if (typeof target !== 'string' || target.length > 300) return undefined;
   try {
     const url = new URL(target, origin);
-    if (url.origin !== new URL(origin).origin) return undefined;
+    if (!sameSite(url, new URL(origin))) return undefined;
     return shape.path.test(url.pathname) ? url.pathname : undefined;
   } catch {
     return undefined;
@@ -296,6 +330,18 @@ const inner = (place: Record<string, unknown> | undefined): Record<string, unkno
   return typeof text === 'string' ? json(text) : undefined;
 };
 
+// The fields where a service puts the page a message is about.
+const LINK_FIELDS = [
+  'targetUrl',
+  'click_action',
+  'link',
+  'url',
+  'path',
+  'deep_link',
+  'deeplink',
+  'deeplink_path',
+];
+
 // The conversation a message is about: an address of the service itself in the usual fields or in
 // any text of the message, or else the id of a conversation named as such.
 function findChat(
@@ -303,15 +349,7 @@ function findChat(
   origin: string,
   shape: ChatShape
 ): string | undefined {
-  for (const name of [
-    'targetUrl',
-    'click_action',
-    'link',
-    'url',
-    'path',
-    'deep_link',
-    'deeplink',
-  ]) {
+  for (const name of LINK_FIELDS) {
     for (const place of places) {
       const chat = chatPath(place[name], origin, shape);
       if (chat) return chat;
@@ -374,7 +412,7 @@ export function readContent(
     // A message that is only a sentence: it is the text to show.
     const sentence = isSentence(text) ? clean(text, 300) : undefined;
     return sentence
-      ? { body: sentence, shape: 'text', data: '', inner: '', request: '', top: '' }
+      ? { body: sentence, shape: 'text', data: '', inner: '', request: '', top: '', links: '' }
       : undefined;
   }
   const root = asObject(parsed);
@@ -403,6 +441,14 @@ export function readContent(
     inner: kinds(inner(data)),
     request: kinds(asObject(inner(data)?.request)),
     top: kinds(root),
+    links: LINK_FIELDS.flatMap((name) =>
+      places.flatMap((place) =>
+        typeof place[name] === 'string' ? [`${name}=${linkShape(place[name], origin)}`] : []
+      )
+    )
+      .slice(0, 4)
+      .join(' | ')
+      .slice(0, 190),
   };
   const title = clean(find('title', 'heading', 'headline'), 200);
   const body = clean(find('body', 'message', 'text', 'description'), 300);

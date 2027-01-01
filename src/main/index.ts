@@ -3205,6 +3205,7 @@ function onPushMessage(id: string, received: PushReceived): void {
     ...(content?.inner ? { inner: content.inner } : {}),
     ...(content?.request ? { request: content.request } : {}),
     ...(content?.top ? { top: content.top } : {}),
+    ...(content?.links ? { links: content.links } : {}),
   });
   if (!win || win.isDestroyed()) return;
   const seen = win.isFocused() && view.getVisible();

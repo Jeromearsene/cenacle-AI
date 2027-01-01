@@ -7,6 +7,7 @@ import {
   chatShapeOf,
   createWebPush,
   isServerKey,
+  linkShape,
   readContent,
   type WebPushStore,
 } from '../src/main/web-push';
@@ -334,5 +335,38 @@ test.describe('what a message of Perplexity says', () => {
     // A conversation is not found by the id alone, as Perplexity's id is not known to be a page.
     expect(content?.chat).toBe('/search/abc-123');
     expect(read({ thread_id: '3f2a1c9e-1111-4222-8333-444455556666' })?.chat).toBeUndefined();
+  });
+});
+
+test.describe('how an address is told in the journal', () => {
+  const origin = 'https://www.perplexity.ai';
+
+  test('it tells where it points and its shape, never its words', () => {
+    expect(
+      linkShape(
+        'https://www.perplexity.ai/search/trafic-ferroviaire-AbC123?utm_source=push&x=1',
+        origin
+      )
+    ).toBe('same /search/:25 ?utm_source&x');
+    expect(linkShape('/page/some-secret-title', origin)).toBe('same /page/:17');
+    expect(linkShape('https://perplexity.ai/search/abc', origin)).toBe('www /search/:3');
+    expect(linkShape('https://example.com/a/b#x', origin)).toBe('example.com /a/:1 #');
+    expect(linkShape(12, origin)).toBe('?');
+    expect(linkShape('/search/trafic-ferroviaire-AbC123', origin)).not.toContain('trafic');
+  });
+
+  test('the site with or without www. is its own, and a message keeps the shape of its links', () => {
+    const shape = chatShapeOf('perplexity');
+    expect(chatPath('https://perplexity.ai/search/abc-123', origin, shape)).toBe('/search/abc-123');
+    expect(chatPath('https://evil.example/search/abc-123', origin, shape)).toBeUndefined();
+    const content = readContent(
+      Buffer.from(
+        JSON.stringify({ title: 't', url: 'https://www.perplexity.ai/x/secret-word?a=1' })
+      ),
+      origin,
+      shape
+    );
+    expect(content?.links).toBe('url=same /x/:11 ?a');
+    expect(content?.chat).toBeUndefined();
   });
 });

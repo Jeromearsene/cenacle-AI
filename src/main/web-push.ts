@@ -217,10 +217,12 @@ const CLAUDE_CHAT: ChatShape = {
   fromId: (id) => `/chat/${id}`,
 };
 
-/** The conversations of each service that has push. What Perplexity's messages hold is not known yet: its thread pages only. */
+/** The conversations of each service that has push. What Perplexity's messages hold is not known yet: its thread pages and the pages of its computer tasks (`/computer/<kind>/<uuid>`, seen in a message). */
 const CHAT_SHAPES: Record<string, ChatShape> = {
   claude: CLAUDE_CHAT,
-  perplexity: { path: /^\/(search|page)\/[A-Za-z0-9._~-]{3,200}$/ },
+  perplexity: {
+    path: /^\/((search|page)\/[A-Za-z0-9._~-]{3,200}|computer\/[a-z]{2,20}\/[0-9a-fA-F-]{8,64})$/,
+  },
 };
 
 export const chatShapeOf = (provider: string): ChatShape => CHAT_SHAPES[provider] ?? CLAUDE_CHAT;

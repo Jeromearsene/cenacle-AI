@@ -296,6 +296,14 @@ test.describe('what a message of Perplexity says', () => {
     expect(chatPath('/chat/3f2a1c9e-1111-4222-8333-444455556666', origin, shape)).toBeUndefined();
     expect(chatPath('https://evil.example/search/abc', origin, shape)).toBeUndefined();
     expect(chatPath('/search/a/b', origin, shape)).toBeUndefined();
+    // The page of a computer task, as a message names it (`/computer/<kind>/<uuid>`).
+    const task = '3f2a1c9e-1111-4222-8333-444455556666';
+    expect(chatPath(`${origin}/computer/tasks/${task}`, origin, shape)).toBe(
+      `/computer/tasks/${task}`
+    );
+    expect(chatPath('/computer/tasks/x', origin, shape)).toBeUndefined();
+    expect(chatPath(`/computer/Tasks/${task}`, origin, shape)).toBeUndefined();
+    expect(chatPath(`/computer/tasks/${task}/more`, origin, shape)).toBeUndefined();
     expect(chatPath('/settings', origin, shape)).toBeUndefined();
     // Another service's shape is its own: a Claude path is not one of Perplexity.
     expect(chatShapeOf('unknown').path.test('/chat/3f2a1c9e-1111')).toBe(true);

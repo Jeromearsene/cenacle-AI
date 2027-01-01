@@ -2,7 +2,7 @@ import { createContext } from 'preact';
 import { useContext, useRef } from 'preact/hooks';
 import type { ResumeStage } from '../../shared/resume';
 import { useT } from '../i18n';
-import { RelaunchIcon, ResumeIcon, ScheduleIcon } from './icons';
+import { ChevronIcon, RelaunchIcon, ResumeIcon, ScheduleIcon } from './icons';
 
 /** What the button of the automatic messages can do (provided by the app, see AutoMenu). */
 export interface AutoActions {
@@ -125,8 +125,9 @@ export function AutoButton({
       >
         <Icon size={13} />
         {withText && kind !== 'none' && <span aria-hidden="true">{t(WORDS[kind])}</span>}
-        <span aria-hidden="true" class="text-[9px] opacity-80">
-          ▾
+        {/* Drawn, not typed: the "▾" character is tiny and depends on the system font. */}
+        <span aria-hidden="true" class="inline-flex rotate-90">
+          <ChevronIcon size={12} />
         </span>
       </button>
     </>

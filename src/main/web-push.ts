@@ -57,6 +57,8 @@ export interface WebPushOptions {
   /** A message came for an account. */
   onMessage: (accountId: string, received: PushReceived) => void;
   onProblem?: (what: string) => void;
+  /** The connection to the push service is up (or down, or being made). */
+  onState?: (state: 'connecting' | 'connected' | 'closed') => void;
   url?: string;
   newSocket?: Parameters<typeof createAutopush>[0]['newSocket'];
 }
@@ -102,6 +104,7 @@ export function createWebPush(options: WebPushOptions): WebPush {
     channels: () => Object.values(store.subscriptions).map((sub) => sub.channelID),
     newSocket: options.newSocket,
     onProblem: options.onProblem,
+    onState: options.onState,
     onIdentity: (uaid, reset) => {
       store.uaid = uaid;
       // The service forgot this installation: the addresses it gave no longer lead here.

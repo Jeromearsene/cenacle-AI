@@ -1,6 +1,6 @@
-// A file that holds secrets: encrypted with what the system keeps for the application (the
-// Keychain on macOS, DPAPI on Windows, the keyring on Linux) when it can, as it always was when it
-// cannot. Electron-free: the encryption is given, so it is tested with one of its own.
+// A file that holds secrets: encrypted with what the system keeps for the application (DPAPI on
+// Windows, the keyring on Linux) when it can, readable by the user only otherwise (always on
+// macOS, see `systemSecrets`). Electron-free: the encryption is given, so it is tested with one of its own.
 import fs from 'node:fs';
 
 export interface Secrets {
@@ -9,6 +9,31 @@ export interface Secrets {
   encrypt(text: string): Buffer;
   /** Throws when the key is not the one the text was encrypted with. */
   decrypt(data: Buffer): string;
+}
+
+/** The part of Electron's `safeStorage` that is used. */
+export interface SafeStorage {
+  isEncryptionAvailable(): boolean;
+  getSelectedStorageBackend(): string;
+  encryptString(text: string): Buffer;
+  decryptString(data: Buffer): string;
+}
+
+/**
+ * What the system keeps for the application to encrypt with, or nothing when it is not worth it.
+ * On macOS the Keychain is never touched, not even to ask whether it is there: without an Apple
+ * Team ID it ties its item to one build, and asks for the password again after every update.
+ * On Linux, a store that is only text with a fixed key (no keyring) is no protection.
+ */
+export function systemSecrets(platform: NodeJS.Platform, storage: SafeStorage): Secrets {
+  return {
+    available: () =>
+      platform !== 'darwin' &&
+      storage.isEncryptionAvailable() &&
+      !(platform === 'linux' && storage.getSelectedStorageBackend() === 'basic_text'),
+    encrypt: (text) => storage.encryptString(text),
+    decrypt: (data) => storage.decryptString(data),
+  };
 }
 
 /** What an encrypted file starts with: a file that does not is the plain text it used to be. */

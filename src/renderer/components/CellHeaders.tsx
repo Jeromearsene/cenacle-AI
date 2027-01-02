@@ -11,6 +11,7 @@ import { useRecentChange } from '../use-recent-change';
 import { AutoButton } from './AutoButton';
 import { IconButton } from './IconButton';
 import { CloseIcon, GripIcon, PinIcon, ReloadIcon, SidebarIcon, WarningIcon } from './icons';
+import { LandmarkStrip } from './LandmarkStrip';
 import { PushHintStrip } from './PushHintStrip';
 import {
   QuotaBar,
@@ -32,6 +33,8 @@ interface Props {
   onDragStart: (id: string, event: PointerEvent) => void;
   /** The strip that offers to set up an account's own notifications: how to do it. */
   onSetupPush: (id: string) => void;
+  /** The strip that warns about a page that changed: its details. */
+  onShowDiagnostics: () => void;
 }
 
 /** How long the frame keeps its transition after the focus changed: a little more than the
@@ -49,6 +52,7 @@ export function CellHeaders({
   shortcutOf,
   onDragStart,
   onSetupPush,
+  onShowDiagnostics,
 }: Props) {
   const t = useT();
   const now = useNow(
@@ -102,6 +106,7 @@ export function CellHeaders({
         }
         const current = grid && acc.id === state.activeId;
         const quota = state.quotas[acc.id];
+        const landmark = state.landmarks[acc.id];
         // The exact time from the page wins over the deduced one.
         const session = quota ? undefined : state.sessions[acc.id];
         // Whether this account's own page is on a conversation it has pinned (see
@@ -273,6 +278,14 @@ export function CellHeaders({
             {r.stripH > 0 &&
               (state.resumes[acc.id] === 'proposed' ? (
                 <ResumeStrip rect={r} accountId={acc.id} scheduled={acc.id in state.scheduled} />
+              ) : landmark && !landmark.dismissed ? (
+                <LandmarkStrip
+                  rect={r}
+                  accountId={acc.id}
+                  alert={landmark}
+                  updateVersion={state.updateVersion}
+                  onDetail={onShowDiagnostics}
+                />
               ) : (
                 state.pushHints.includes(acc.id) && (
                   <PushHintStrip rect={r} accountId={acc.id} onSetup={onSetupPush} />

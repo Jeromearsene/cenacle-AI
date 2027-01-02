@@ -78,6 +78,10 @@ export function App() {
     setSettingsPage('notifications');
     setSettingsOpen(true);
   }, []);
+  const showDiagnostics = useCallback(() => {
+    setSettingsPage('diagnostics');
+    setSettingsOpen(true);
+  }, []);
   const manageLayouts = useCallback(() => {
     setSettingsPage('layouts');
     setSettingsOpen(true);
@@ -202,6 +206,7 @@ export function App() {
           shortcutOf={shortcutOf}
           onDragStart={startAccountDrag}
           onSetupPush={setupPush}
+          onShowDiagnostics={showDiagnostics}
         />
         <GridOverlay
           state={state}

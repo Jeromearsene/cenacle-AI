@@ -85,6 +85,7 @@ src/main/account-notifications.ts  titre et pastille de couleur des notification
 src/main/app-icon.ts               quelle icône l'app affiche, build réelle ou dev (pur)
 src/main/quota.ts                  état de limite par compte, minuteurs de réinitialisation
 src/main/diagnostics-log.ts        journal de 7 jours des décisions sur les fenêtres d'utilisation, messages programmés, reprises et réveils, affiché, copié et exporté dans les paramètres (pur, testé)
+src/main/landmark-alert.ts         les comptes qui ont perdu leur champ de message, et le diagnostic à copier (pur, testé)
 src/main/landmark-check.ts         vérification passive que le champ de message de Claude est toujours trouvé, pour le journal de diagnostic (pur, testé)
 src/main/estimate-accuracy.ts      qualité d'une estimation de fenêtre d'utilisation, pour le journal de diagnostic
 src/main/auto-message.ts           envoie un message tout seul quand une fenêtre d'utilisation se termine (message programmé, reprise, ou salutation)

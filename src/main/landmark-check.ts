@@ -91,9 +91,12 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 export function createLandmarkCheck({
   record,
+  changed = () => {},
   timeouts = DEFAULT_LANDMARK_TIMEOUTS,
 }: {
   record: (event: string, id: string, detail: Detail) => void;
+  /** The box of an account is taken as gone (`lost`), or is there again. */
+  changed?: (id: string, lost: boolean) => void;
   timeouts?: LandmarkTimeouts;
 }): LandmarkCheck {
   const watched = new Map<string, Watched>();
@@ -113,9 +116,11 @@ export function createLandmarkCheck({
   };
 
   const found = (id: string, state: Watched) => {
+    const wasLost = state.misses >= LOST_AFTER;
     if (state.misses > 0) record('landmark-found', id, { landmark: 'composer' });
     state.misses = 0;
     state.lastMiss = null;
+    if (wasLost) changed(id, false);
   };
 
   const missing = (id: string, state: Watched, path: string, shape: AutoSendShape) => {
@@ -128,6 +133,7 @@ export function createLandmarkCheck({
       miss: state.misses,
       lost: state.misses >= LOST_AFTER,
     });
+    if (state.misses >= LOST_AFTER) changed(id, true);
   };
 
   return {

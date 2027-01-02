@@ -170,6 +170,15 @@ const en = {
   'pushHint.text': 'not set up for this account: you are not told when a reply is finished',
   'pushHint.dismiss': 'Do not ask again',
   'pushHint.setup': 'How to set up',
+  'landmark.label': 'Warning about this page',
+  'landmark.title': '{site} seems to have changed',
+  'landmark.text': 'message box not found: resuming and scheduled messages may fail',
+  'landmark.dismiss': 'Ignore',
+  'landmark.detail': 'See details',
+  'landmark.update': 'See the update',
+  'landmark.titleShort': '{site} has changed',
+  'landmark.detailShort': 'Details',
+  'landmark.updateShort': 'Update',
   'autoGreeting.text': 'Hello',
   'autoGreeting.sentTitle': 'Greeting sent',
   'autoGreeting.sentBody': 'A new usage window is open, until about {time}.',
@@ -440,6 +449,13 @@ const en = {
   'settings.wakeCancelled': 'The password prompt was closed: the Mac will not be woken.',
   'settings.wakeFailed': 'The permission could not be put in place.',
   'settings.wakeRemove': 'Remove the permission',
+  'settings.landmarks': 'Pages that seem to have changed',
+  'settings.landmarksHint':
+    'The message box, which automatic messages are typed in, was not found on pages you opened. Resuming and scheduled messages may fail.',
+  'settings.landmarksLine': '{name}: message box not found on {site} since {time}',
+  'settings.landmarksCopy': 'Copy the diagnostic',
+  'settings.landmarksUpdate':
+    'Cénacle {version} is available: it may take this change into account.',
   'settings.diagnostics': 'Diagnostics',
   'settings.diagnosticsHint':
     'Keeps the last 7 days of what the app decided about usage windows, scheduled messages and wake-ups, of what service pages do about notifications, and whether Claude’s message box was still found, to find out why a message did not go out or a notification did not show. It never holds message text.',
@@ -783,6 +799,16 @@ const fr: Record<MessageKey, string> = {
     'pas activées pour ce compte : tu n’es pas prévenu quand une réponse est terminée',
   'pushHint.dismiss': 'Ne plus demander',
   'pushHint.setup': 'Comment faire',
+  'landmark.label': 'Avertissement sur cette page',
+  'landmark.title': '{site} semble avoir changé',
+  'landmark.text':
+    'champ de message introuvable : la relance et les messages programmés risquent d’échouer',
+  'landmark.dismiss': 'Ignorer',
+  'landmark.detail': 'Voir le détail',
+  'landmark.update': 'Voir la mise à jour',
+  'landmark.titleShort': '{site} a changé',
+  'landmark.detailShort': 'Détail',
+  'landmark.updateShort': 'Mise à jour',
   'autoGreeting.text': 'Bonjour',
   'autoGreeting.sentTitle': 'Salutation envoyée',
   'autoGreeting.sentBody':
@@ -1057,6 +1083,13 @@ const fr: Record<MessageKey, string> = {
     'La demande de mot de passe a été fermée : le Mac ne sera pas réveillé.',
   'settings.wakeFailed': 'L’autorisation n’a pas pu être mise en place.',
   'settings.wakeRemove': 'Retirer l’autorisation',
+  'settings.landmarks': 'Pages qui semblent avoir changé',
+  'settings.landmarksHint':
+    'Le champ de message, où sont écrits les messages automatiques, est introuvable sur des pages que tu as ouvertes. La relance et les messages programmés risquent d’échouer.',
+  'settings.landmarksLine': '{name} : champ de message introuvable sur {site} depuis le {time}',
+  'settings.landmarksCopy': 'Copier le diagnostic',
+  'settings.landmarksUpdate':
+    'Cénacle {version} est disponible : ce changement y est peut-être pris en compte.',
   'settings.diagnostics': 'Diagnostic',
   'settings.diagnosticsHint':
     'Garde les 7 derniers jours de ce que l’application a décidé à propos des fenêtres d’utilisation, des messages programmés et des réveils, de ce que font les pages des services à propos des notifications, et si le champ de message de Claude a été trouvé, pour comprendre pourquoi un message n’est pas parti ou une notification ne s’est pas affichée. Il ne contient jamais le texte des messages.',

@@ -274,7 +274,7 @@ export function Settings({
               <NotificationsPage state={state} initial={account} onShown={onClose} />
             )}
             {page === 'shortcuts' && <ShortcutsPage state={state} focused={shortcut} />}
-            {page === 'diagnostics' && <DiagnosticsPage />}
+            {page === 'diagnostics' && <DiagnosticsPage state={state} />}
           </div>
         </div>
       </div>

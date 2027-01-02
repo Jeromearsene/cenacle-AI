@@ -148,6 +148,7 @@ import { conversationScript, parseConversationOutcome } from './dom-capture';
 import { checkEstimate, createWindowGaps } from './estimate-accuracy';
 import { closeHiddenPages, createHiddenPage } from './hidden-window';
 import type { KeyInput } from './key-input';
+import { createLandmarkAlerts, landmarkReport } from './landmark-alert';
 import { createLandmarkCheck, DEFAULT_LANDMARK_TIMEOUTS } from './landmark-check';
 import { OAUTH_PATH, restorableUrl } from './last-url';
 import type { LimitAnswer } from './limit-answer';
@@ -211,7 +212,7 @@ import { createShortcutHint, shortcutModifierFor } from './shortcut-hint';
 import { isAccountColor, MAX_NAME, makeAccount, PALETTE, readState, writeStateFile } from './state';
 import { createSwitcher } from './switcher-view';
 import { createUnread } from './unread';
-import { checkForUpdates } from './updater';
+import { checkForUpdates, RELEASES_URL } from './updater';
 import {
   asAdministrator,
   cancelCommand,
@@ -438,12 +439,44 @@ function recordProbeReport(id: string, raw: unknown): void {
 // Whether the message box is still where Cénacle looks for it (see landmark-check.ts), on the
 // pages the user opens. CENACLE_TEST_LANDMARK_MS shortens the wait (ignored in a packaged app).
 const landmarkWait = (!app.isPackaged && Number(process.env.CENACLE_TEST_LANDMARK_MS)) || 0;
+const landmarkAlerts = createLandmarkAlerts();
 const landmarks = createLandmarkCheck({
   record: (event, id, detail) => journal.record(event, who(id), detail),
+  changed: landmarkChanged,
   ...(landmarkWait
     ? { timeouts: { ...DEFAULT_LANDMARK_TIMEOUTS, appear: landmarkWait, poll: 50 } }
     : {}),
 });
+
+/** The warning on the cells of the accounts whose message box is gone (see landmark-alert.ts). */
+function landmarkChanged(id: string, lost: boolean): void {
+  if (lost) {
+    const acc = findAccount(id);
+    if (!acc) return;
+    const site = new URL(providerOf(acc.provider).url).host;
+    const entry = { provider: acc.provider, site, since: Date.now() };
+    if (!landmarkAlerts.lose(id, entry)) return;
+    // A newer version may know the page as it is now: the app may have been open for days.
+    void lookForUpdate({ announce: false });
+  } else if (!landmarkAlerts.remove(id)) return;
+  refresh();
+}
+
+function dismissLandmarkAlert(id: string): boolean {
+  if (!landmarkAlerts.dismiss(id)) return false;
+  refresh();
+  return true;
+}
+
+/** The newer version of the app, once one is known (see updater.ts). */
+let updateVersion: string | null = null;
+
+async function lookForUpdate(options: { announce: boolean }): Promise<void> {
+  const version = await checkForUpdates(options);
+  if (!version || version === updateVersion) return;
+  updateVersion = version;
+  notify();
+}
 
 // What a service says of its windows when it refuses a message (see limit-answer.ts), read through
 // the page's debugger. The weekly window is kept (the banner of the page does not give it); the
@@ -1584,6 +1617,7 @@ function destroyView(id: string): void {
   limitReaders.get(id)?.stop();
   limitReaders.delete(id);
   landmarks.forget(id);
+  landmarkAlerts.remove(id);
   if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
   if (!view.webContents.isDestroyed()) view.webContents.close();
 }
@@ -1680,9 +1714,10 @@ function syncGridState(): void {
 
 function computeRects(w: BrowserWindow): { rects: Rect[]; dividers: Divider[] } {
   const toRect = (c: { id: string; x: number; y: number; width: number; height: number }): Rect => {
-    // A cell that is offered a resume (or to set up its notifications) has a strip under its
-    // header: the page starts below it.
-    const stripH = proposals.has(c.id) || pushHinted.has(c.id) ? STRIP_H : 0;
+    // A cell that is offered a resume (or warned about its page, or offered to set up its
+    // notifications) has a strip under its header: the page starts below it.
+    const strip = proposals.has(c.id) || landmarkAlerts.warns(c.id) || pushHinted.has(c.id);
+    const stripH = strip ? STRIP_H : 0;
     return { ...c, headerH: HEADER_H + stripH, stripH };
   };
   if (state.layout === 'grid') {
@@ -1876,7 +1911,9 @@ function publicState(): PublicState {
     resume: { mode: state.resumeMode, text: state.resumeText },
     notifications: state.notifications,
     push: webPush?.subscribed() ?? {},
-    pushHints: [...pushHinted].filter((id) => !proposals.has(id)),
+    pushHints: [...pushHinted].filter((id) => !proposals.has(id) && !landmarkAlerts.warns(id)),
+    landmarks: landmarkAlerts.all(),
+    updateVersion,
   };
 }
 
@@ -3423,6 +3460,17 @@ handle(
 );
 handle('accounts:dismissResume', (id) => isId(id) && dismissResume(id));
 handle('accounts:dismissPushHint', (id) => isId(id) && dismissPushHint(id));
+handle('landmarks:dismiss', (id) => isId(id) && dismissLandmarkAlert(id));
+handle('landmarks:copy', () =>
+  clipboard.writeText(
+    landmarkReport({
+      app: `${app.getName()} ${app.getVersion()}`,
+      system: `${process.platform} ${process.arch} (electron ${process.versions.electron})`,
+      alerts: landmarkAlerts.all(),
+    })
+  )
+);
+handle('updates:open', () => shell.openExternal(RELEASES_URL));
 handle('accounts:cancelScheduled', (id) => isId(id) && cancelScheduledMessage(id));
 handle('accounts:restoreScheduled', (id) => isId(id) && restoreScheduledMessage(id));
 handle(
@@ -3939,7 +3987,7 @@ if (!app.requestSingleInstanceLock()) {
     // Once the window is on screen: opened before, the dialog ends up hidden behind it.
     if (backup) win?.once('show', () => void tellStateKept(backup));
     void discoverProviderIcons();
-    checkForUpdates();
+    void lookForUpdate({ announce: true });
   });
 
   app.on('before-quit', () => {

@@ -161,6 +161,15 @@ export interface ProviderInfo {
 }
 
 /** What the interface receives from the main process. */
+export interface LandmarkAlert {
+  /** The host of the service, e.g. claude.ai. */
+  site: string;
+  /** When the box was taken as gone (epoch milliseconds). */
+  since: number;
+  /** The user asked not to be warned. */
+  dismissed: boolean;
+}
+
 export interface PublicState {
   appName: string;
   /** Interface language actually in use (the override, or the resolved system language). */
@@ -218,6 +227,10 @@ export interface PublicState {
   push: Record<string, { lastAt: number | null }>;
   /** The accounts a strip offers to set up the service's own notifications for. */
   pushHints: string[];
+  /** Accounts whose message box is no longer found on their service's page, by account id. */
+  landmarks: Record<string, LandmarkAlert>;
+  /** A newer version of the app, when one is known. */
+  updateVersion: string | null;
   /** Accounts with a message waiting for the end of their usage window, by account id. */
   scheduled: Record<string, { text: string; newChat: boolean }>;
   /** Accounts interrupted by the limit: a resume offered to the user, or armed; by account id. */
@@ -309,6 +322,12 @@ export interface MultiApi {
   dismissResume(id: string): Promise<boolean>;
   /** "Do not ask again" on the strip that offers to set up an account's own notifications. */
   dismissPushHint(id: string): Promise<boolean>;
+  /** "Ignore" on the warning about a page that changed, for every account of that service. */
+  dismissLandmarkAlert(id: string): Promise<boolean>;
+  /** Copies the short diagnostic of what is missing on the pages. */
+  copyLandmarkReport(): Promise<void>;
+  /** Opens the page the newer version is downloaded from. */
+  openUpdatePage(): Promise<void>;
   /**
    * Turns the wake from sleep on or off. Turning it on the first time asks macOS for an
    * administrator password, once, to allow it.

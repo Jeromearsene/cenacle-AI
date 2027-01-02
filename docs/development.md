@@ -85,6 +85,7 @@ src/main/account-notifications.ts  notification title and color dot of an accoun
 src/main/app-icon.ts               which icon the app shows, real build or dev (pure)
 src/main/quota.ts                  usage-limit state per account, reset timers
 src/main/diagnostics-log.ts        7-day journal of usage-window / scheduled-message / resume / wake decisions, shown, copied and exported in the settings (pure, tested)
+src/main/landmark-alert.ts         which accounts have lost their message box, and the diagnostic to copy (pure, tested)
 src/main/landmark-check.ts         passive check that Claude's message box is still found, for the diagnostics journal (pure, tested)
 src/main/estimate-accuracy.ts      how good an estimated usage window was, for the diagnostics journal
 src/main/auto-message.ts           sends a message by itself when a usage window ends (a scheduled message, a resume, or a greeting)

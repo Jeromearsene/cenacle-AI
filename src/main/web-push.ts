@@ -220,6 +220,11 @@ const CLAUDE_CHAT: ChatShape = {
 /** The conversations of each service that has push. What Perplexity's messages hold is not known yet: its thread pages and the pages of its computer tasks (`/computer/<kind>/<uuid>`, seen in a message). */
 const CHAT_SHAPES: Record<string, ChatShape> = {
   claude: CLAUDE_CHAT,
+  // A ChatGPT conversation (`/c/<uuid>`, in a GPT too). What its messages hold is not known yet.
+  chatgpt: {
+    path: /^\/(g\/[A-Za-z0-9-]{1,80}\/)?c\/[0-9a-fA-F-]{8,64}$/,
+    fromId: (id) => `/c/${id}`,
+  },
   perplexity: {
     path: /^\/((search|page)\/[A-Za-z0-9._~-]{3,200}|computer\/[a-z]{2,20}\/[0-9a-fA-F-]{8,64})$/,
   },

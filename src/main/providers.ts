@@ -16,7 +16,8 @@
 // webPush (optional): the service's page subscribes to push by itself (as a browser would) and its
 // server then pushes its notifications, such as a finished answer. Electron has no push service, so
 // the app makes the subscription for the page and shows what is pushed (see web-push.ts). Claude,
-// and Perplexity (whose messages are not known yet: see the journal).
+// Perplexity, and ChatGPT (a trial: its page does not subscribe by itself when the permission is
+// already given, see the journal).
 //
 // sidePanel (optional): the service's page has a side panel that it opens again by itself, and
 // Cénacle keeps it closed once the user closed it (see preload/service.ts). Only Claude for now.
@@ -88,6 +89,7 @@ export const PROVIDERS: Record<string, Provider> = {
     url: 'https://chatgpt.com/',
     ua: 'clean',
     authHosts: ['auth.openai.com', 'auth0.openai.com'],
+    webPush: true,
   },
   gemini: { id: 'gemini', label: 'Gemini', url: 'https://gemini.google.com/app', ua: 'native' },
   perplexity: {

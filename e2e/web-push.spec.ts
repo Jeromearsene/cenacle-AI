@@ -346,6 +346,31 @@ test.describe('what a message of Perplexity says', () => {
   });
 });
 
+test.describe('what a message of ChatGPT says', () => {
+  const origin = 'https://chatgpt.com';
+  const shape = chatShapeOf('chatgpt');
+  const id = '3f2a1c9e-1111-4222-8333-444455556666';
+
+  test('its conversations are taken for a conversation, and only those', () => {
+    expect(chatPath(`/c/${id}`, origin, shape)).toBe(`/c/${id}`);
+    expect(chatPath(`${origin}/g/g-abc123-my-gpt/c/${id}`, origin, shape)).toBe(
+      `/g/g-abc123-my-gpt/c/${id}`
+    );
+    expect(chatPath(`/chat/${id}`, origin, shape)).toBeUndefined();
+    expect(chatPath('/c/x', origin, shape)).toBeUndefined();
+    expect(chatPath(`https://evil.example/c/${id}`, origin, shape)).toBeUndefined();
+  });
+
+  test('a conversation named by its id alone is found', () => {
+    const content = readContent(
+      Buffer.from(JSON.stringify({ title: 'Done', body: 'Ready', conversation_id: id })),
+      origin,
+      shape
+    );
+    expect(content?.chat).toBe(`/c/${id}`);
+  });
+});
+
 test.describe('how an address is told in the journal', () => {
   const origin = 'https://www.perplexity.ai';
 

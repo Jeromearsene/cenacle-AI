@@ -89,6 +89,7 @@ _An account at its limit, in the sidebar and in its cell header. Page content is
 
 - a **pill**: "90%+" (more than 90 % of the limit used) or "Full" (limit reached);
 - the time the limit **comes back**, the time left, and an hourglass bar drawn against the 5-hour window (it turns green when the limit is about to come back);
+- in the icon rail, where there is no room for those, a few characters under the account's icon: the time it comes back once the limit is reached, "90%+" before that, and the minutes left during the last quarter of an hour;
 - a **notification**, with the account's name and color, when a limit that was reached is reset.
 
 The banner is recognized by what it says (a short text that names a limit and gives a time of day), not by the page's markup, in English or in French. Only that sentence is read; it is parsed on your computer and never leaves it. The limit stays shown until its reset time even if the page stops displaying the banner. If the computer was asleep when the limit came back, Cénacle notices it as soon as the computer wakes. Claude only, for now.

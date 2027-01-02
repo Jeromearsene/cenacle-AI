@@ -9,7 +9,7 @@ import { AddAccount } from './AddAccount';
 import { GridLayoutIcon, SidebarIcon, SingleLayoutIcon } from './icons';
 import { LayoutSwitcher } from './LayoutSwitcher';
 import { ProviderLogo } from './ProviderLogo';
-import { quotaTooltip, sessionTooltip, toneClasses } from './Quota';
+import { QuotaRailLabel, quotaTooltip, sessionTooltip } from './Quota';
 import { SettingsButton } from './Settings';
 
 interface Props {
@@ -205,7 +205,7 @@ function RailItem({
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
       data-account-id={account.id}
       title={title}
-      class={`account rail group relative grid size-11 flex-none cursor-pointer place-items-center rounded-[10px] border-0 bg-transparent p-0 hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${active ? 'active' : ''} ${outsideGrid ? 'outside opacity-60' : ''} ${dragging ? 'dragging opacity-40' : ''}`}
+      class={`account rail group relative grid w-11 flex-none cursor-pointer place-items-center content-center gap-[5px] rounded-[10px] border-0 bg-transparent p-0 hover:bg-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent ${active ? 'active' : ''} ${outsideGrid ? 'outside opacity-60' : ''} ${dragging ? 'dragging opacity-40' : ''} ${quota ? 'h-[58px]' : 'h-11'}`}
       style={{ '--account': account.color }}
       onPointerDown={(e) => onDragStart(e)}
       onClick={() => void api.selectAccount(account.id)}
@@ -245,13 +245,8 @@ function RailItem({
             }
           />
         </span>
-        {quota && (
-          <span
-            aria-hidden="true"
-            class={`absolute -top-[3px] -left-[3px] size-[9px] rounded-full border-2 border-panel ${toneClasses(quota, now).bar}`}
-          />
-        )}
       </span>
+      {quota && <QuotaRailLabel info={quota} now={now} t={t} locale={state.locale} />}
       {shortcut ? (
         // Only the digit: the whole "⌘1" does not fit on an icon.
         <kbd class="shortcut absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-ink px-1 font-sans text-[10px] font-semibold text-bg">

@@ -1,5 +1,25 @@
 # cenacle-ai
 
+## 1.7.0
+
+### Minor Changes
+
+- [#344](https://github.com/Jeromearsene/cenacle-AI/pull/344) [`27af988`](https://github.com/Jeromearsene/cenacle-AI/commit/27af988f8fa31008d56fbd567b1318d1db3fde0d) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Perplexity's notifications can reach the app like Claude's: its page fails to subscribe to push by itself (Electron has no push service), so the app makes the subscription for it, shows what arrives with the account's name and color dot, and opens the thread when the message names it. Messages are read more widely (other names for the title and the text, a sentence on its own, more fields for a page address), and the journal keeps the kind of each field of a message to learn what Perplexity sends.
+
+### Patch Changes
+
+- [#339](https://github.com/Jeromearsene/cenacle-AI/pull/339) [`f7a1799`](https://github.com/Jeromearsene/cenacle-AI/commit/f7a1799cb5f0b20f650cede4116166cbc7837f30) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The arrow of the automatic messages button is easier to see.
+
+- [#343](https://github.com/Jeromearsene/cenacle-AI/pull/343) [`c861ff1`](https://github.com/Jeromearsene/cenacle-AI/commit/c861ff1815ef43cd65d05bb058dea9bd56491b2c) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - macOS: the app no longer uses the Keychain, so it stops asking for your password after each update.
+
+- [#342](https://github.com/Jeromearsene/cenacle-AI/pull/342) [`8e25bae`](https://github.com/Jeromearsene/cenacle-AI/commit/8e25baee6b1fbd0ee87ae6068adf1b503c7ea233) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - "Open the account" in the notification settings now shows the account, even when it is not in the grid.
+
+- [#340](https://github.com/Jeromearsene/cenacle-AI/pull/340) [`accbbfd`](https://github.com/Jeromearsene/cenacle-AI/commit/accbbfd8d10903ab82694d2ca6ea27e2249d2759) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The arrows of the layout menu and of the foldable blocks in Settings are easier to see.
+
+- [#344](https://github.com/Jeromearsene/cenacle-AI/pull/344) [`ff9330a`](https://github.com/Jeromearsene/cenacle-AI/commit/ff9330aba66e1dda85e05955c8f570c8f711a316) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - A Perplexity notification about a computer task opens that task's page when clicked.
+
+- [#344](https://github.com/Jeromearsene/cenacle-AI/pull/344) [`86c13d8`](https://github.com/Jeromearsene/cenacle-AI/commit/86c13d8170af558b9fc3a0771500353930b1a91c) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - The journal tells how a push message writes the page it is about (where it points, the shape of its path and the names of its query, never its words), and a message that writes the service's address with or without `www.` is taken as the service's own.
+
 ## 1.6.0
 
 ### Minor Changes

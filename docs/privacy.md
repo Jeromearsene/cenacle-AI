@@ -40,14 +40,18 @@ The optional **Wake the Mac** setting (off by default, macOS only) asks for your
 
 ## Passwords and passkeys
 
+What works on macOS:
+
+- **Filling from Apple Passwords, when you ask for it**: click the field, then choose Edit → AutoFill → Passwords… in the menu bar. The right-click menu of a text field has the system's AutoFill entry too.
+
 What does **not** work today, and why:
 
-- **Password autofill from the system (macOS: Apple Passwords / iCloud Keychain)** is not offered in Electron apps. Electron has an open feature request for macOS system password providers on HTML fields ([electron/electron#54142](https://github.com/electron/electron/issues/54142)). For third-party browser engines, Apple's iCloud Passwords integration additionally requires a restricted entitlement (`com.apple.developer.browser`) that Apple grants on request, as another Chromium-based browser documented ([ego-lite#362](https://github.com/citrolabs/ego-lite/issues/362)).
+- **Password suggestions under the fields, as in Safari** (macOS: Apple Passwords / iCloud Keychain), are not offered in Electron apps. Electron has an open feature request for macOS system password providers on HTML fields ([electron/electron#54142](https://github.com/electron/electron/issues/54142)). For third-party browser engines, Apple's iCloud Passwords integration additionally requires a restricted entitlement (`com.apple.developer.browser`) that Apple grants on request, as another Chromium-based browser documented ([ego-lite#362](https://github.com/citrolabs/ego-lite/issues/362)).
 - **Touch ID and passkeys**: Electron only offers them after `app.configureWebAuthn`, and they require a code-signed app with Apple entitlements. Passkeys already stored in your iCloud Keychain would not appear. On the Google sign-in screen, choose "Try another way" and use your password with two-step verification.
 
 What you can do:
 
-- Copy the password from your password manager, then paste with ⌘V or right-click → Paste (the context menu is there for this).
+- With another password manager, copy the password from it, then paste with ⌘V or right-click → Paste (the context menu is there for this).
 - Third-party password managers: 1Password's Universal Autofill (⌘\) is reported to work in some signed Electron apps (same issue #54142); it has **not** been tested with this app.
 
 ## Where the data lives

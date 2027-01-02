@@ -40,14 +40,18 @@ Le réglage optionnel **Réveil du Mac** (désactivé par défaut, macOS uniquem
 
 ## Mots de passe et clés d'accès
 
+Ce qui fonctionne sur macOS :
+
+- **Remplir depuis l'app Mots de passe d'Apple, à la demande** : clique dans le champ, puis choisis Édition → Remplissage automatique → Mots de passe… dans la barre des menus. Le menu du clic droit d'un champ de texte a lui aussi l'entrée de remplissage automatique du système.
+
 Ce qui **ne fonctionne pas** aujourd'hui, et pourquoi :
 
-- **Le remplissage automatique des mots de passe du système (macOS : app Mots de passe d'Apple / trousseau iCloud)** n'est pas proposé dans les apps Electron. Electron a une demande de fonctionnalité ouverte pour les fournisseurs de mots de passe macOS sur les champs HTML ([electron/electron#54142](https://github.com/electron/electron/issues/54142)). Pour les moteurs de navigateur tiers, l'intégration d'iCloud Passwords exige en plus un droit restreint (`com.apple.developer.browser`) qu'Apple accorde sur demande, comme l'a documenté un autre navigateur basé sur Chromium ([ego-lite#362](https://github.com/citrolabs/ego-lite/issues/362)).
+- **Les suggestions de mots de passe sous les champs, comme dans Safari** (macOS : app Mots de passe d'Apple / trousseau iCloud), ne sont pas proposées dans les apps Electron. Electron a une demande de fonctionnalité ouverte pour les fournisseurs de mots de passe macOS sur les champs HTML ([electron/electron#54142](https://github.com/electron/electron/issues/54142)). Pour les moteurs de navigateur tiers, l'intégration d'iCloud Passwords exige en plus un droit restreint (`com.apple.developer.browser`) qu'Apple accorde sur demande, comme l'a documenté un autre navigateur basé sur Chromium ([ego-lite#362](https://github.com/citrolabs/ego-lite/issues/362)).
 - **Touch ID et clés d'accès** : Electron ne les propose qu'après `app.configureWebAuthn`, et elles exigent une app signée avec des droits Apple. Les clés d'accès déjà enregistrées dans ton trousseau iCloud n'apparaîtraient pas. Sur l'écran de connexion Google, choisis « Essayer une autre méthode » et utilise ton mot de passe avec la validation en deux étapes.
 
 Ce que tu peux faire :
 
-- Copier le mot de passe depuis ton gestionnaire, puis coller avec ⌘V ou clic droit → Coller (le menu contextuel est là pour ça).
+- Avec un autre gestionnaire, copier le mot de passe depuis celui-ci, puis coller avec ⌘V ou clic droit → Coller (le menu contextuel est là pour ça).
 - Gestionnaires tiers : le remplissage universel de 1Password (⌘\) est signalé comme fonctionnel dans certaines apps Electron signées (même ticket #54142) ; il n'a **pas** été testé avec cette app.
 
 ## Où sont les données

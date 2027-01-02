@@ -1,12 +1,14 @@
 import { stepSlot } from '../../shared/account-order';
+import type { PinnedConversation } from '../../shared/pinned';
 import { visibleAccounts } from '../../shared/provider-view';
 import type { Account, PublicState } from '../../shared/types';
 import { useT } from '../i18n';
 import type { DragState } from '../use-grid-drag';
 import { api } from '../use-multi';
 import { useNow } from '../use-now';
+import { AccountBadge } from './AccountBadge';
 import { AddAccount } from './AddAccount';
-import { GridLayoutIcon, SidebarIcon, SingleLayoutIcon } from './icons';
+import { CloseIcon, GridLayoutIcon, SidebarIcon, SingleLayoutIcon, WarningIcon } from './icons';
 import { LayoutSwitcher } from './LayoutSwitcher';
 import { ProviderLogo } from './ProviderLogo';
 import { quotaTooltip, sessionTooltip, toneClasses } from './Quota';
@@ -22,7 +24,9 @@ interface Props {
   settingsHint: string | null;
   /** A press on an account: it may turn into a drag onto the grid, or to another place. */
   onDragStart: (id: string, event: PointerEvent) => void;
-  /** The account being dragged, if any: the rail shows where it would land. */
+  /** A press on a pinned conversation: it may turn into a drag onto the grid, never a reorder. */
+  onPinDragStart: (id: string, event: PointerEvent) => void;
+  /** The account or pin being dragged, if any: the rail shows where it would land. */
   drag: DragState | null;
   settingsOpen: boolean;
   onToggleSettings: () => void;
@@ -31,8 +35,8 @@ interface Props {
 }
 
 /**
- * The sidebar reduced to a rail of icons: the accounts, then "add", the layout and the settings.
- * It keeps what the full sidebar does with an account (select, reorder, drag onto the grid), and
+ * The sidebar reduced to a rail of icons: the accounts, "add", the pinned conversations, then the
+ * layout and the settings. It keeps what the full sidebar does with an account (select, reorder, drag onto the grid), and
  * the names come back on hover.
  */
 export function SidebarRail({
@@ -42,6 +46,7 @@ export function SidebarRail({
   layoutHint,
   settingsHint,
   onDragStart,
+  onPinDragStart,
   drag,
   settingsOpen,
   onToggleSettings,
@@ -111,6 +116,32 @@ export function SidebarRail({
           ))}
         </nav>
         <AddAccount providers={state.providers} compact />
+        {state.pinned.length > 0 && (
+          // A short line sets them apart from the accounts, whose icons they look like.
+          <>
+            <div aria-hidden="true" class="my-2 h-px w-8 flex-none bg-line" />
+            <section
+              aria-label={t('sidebar.pinned')}
+              class="rail-pins flex min-h-0 flex-col items-center gap-1.5 overflow-y-auto px-2"
+            >
+              {state.pinned.map((pin) => {
+                const account = state.accounts.find((a) => a.id === pin.accountId);
+                return (
+                  <RailPin
+                    key={pin.id}
+                    pin={pin}
+                    accountColor={account?.color}
+                    accountName={account?.name}
+                    providerLabel={providerLabel(pin.provider)}
+                    providerIcon={state.providers.find((p) => p.id === pin.provider)?.icon}
+                    onDragStart={(e) => onPinDragStart(pin.id, e)}
+                    dragging={drag?.id === pin.id}
+                  />
+                );
+              })}
+            </section>
+          </>
+        )}
         <div class="flex-1" />
         <LayoutSwitcher
           state={state}
@@ -268,5 +299,65 @@ function RailItem({
         )
       )}
     </button>
+  );
+}
+
+interface PinProps {
+  pin: PinnedConversation;
+  accountColor?: string;
+  accountName?: string;
+  providerLabel: string;
+  providerIcon?: string;
+  onDragStart: (event: PointerEvent) => void;
+  dragging: boolean;
+}
+
+/** A pinned conversation on the rail: what PinnedItem does in the full sidebar, as an icon. Its
+ * title comes on hover, with the button that unpins it. */
+function RailPin({
+  pin,
+  accountColor,
+  accountName,
+  providerLabel,
+  providerIcon,
+  onDragStart,
+  dragging,
+}: PinProps) {
+  const t = useT();
+  const title = [pin.title, accountName, pin.broken ? t('pinned.brokenBody') : null]
+    .filter(Boolean)
+    .join('\n');
+  return (
+    <div
+      data-pin-id={pin.id}
+      title={title}
+      class={`pin group relative grid size-11 flex-none place-items-center rounded-[10px] ${pin.broken ? 'broken bg-danger/10' : 'cursor-grab hover:bg-hover'} ${dragging ? 'dragging opacity-40' : ''}`}
+      onPointerDown={(e) => {
+        if (!pin.broken && !(e.target as Element).closest('button')) onDragStart(e);
+      }}
+    >
+      <span class="sr-only">{pin.title}</span>
+      {pin.broken ? (
+        <span class="text-danger">
+          <WarningIcon size={18} />
+        </span>
+      ) : (
+        <AccountBadge
+          label={providerLabel}
+          icon={providerIcon}
+          color={accountColor ?? 'var(--color-muted)'}
+        />
+      )}
+      {/* Transparent rather than hidden at rest, so the keyboard can still reach it. */}
+      <button
+        type="button"
+        title={t(pin.broken ? 'pinned.remove' : 'pin.unpin')}
+        aria-label={t(pin.broken ? 'pinned.remove' : 'pin.unpin')}
+        class="unpin absolute top-0 right-0 grid size-4 cursor-pointer place-items-center rounded-full border border-line bg-panel p-0 text-muted opacity-0 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-accent [&>svg]:size-2.5"
+        onClick={() => void api.removePinned(pin.id)}
+      >
+        <CloseIcon />
+      </button>
+    </div>
   );
 }

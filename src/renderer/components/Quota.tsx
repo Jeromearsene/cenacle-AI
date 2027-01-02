@@ -12,24 +12,30 @@ import { ClockIcon } from './icons';
 
 // One color family per tone (see --color-quota-* in styles.css). Full class names, so that
 // Tailwind can see them.
-const TONE: Record<QuotaTone, { text: string; pill: string; bar: string; tint: string }> = {
+const TONE: Record<
+  QuotaTone,
+  { text: string; pill: string; bar: string; tint: string; rail: string }
+> = {
   warning: {
     text: 'text-quota-warn',
     pill: 'bg-quota-warn/18 text-quota-warn',
     bar: 'bg-quota-warn',
     tint: 'bg-quota-warn/10',
+    rail: 'text-[color:color-mix(in_srgb,var(--color-quota-warn)_80%,var(--color-ink))]',
   },
   full: {
     text: 'text-quota-full',
     pill: 'bg-quota-full/18 text-quota-full',
     bar: 'bg-quota-full',
     tint: 'bg-quota-full/10',
+    rail: 'text-[color:color-mix(in_srgb,var(--color-quota-full)_80%,var(--color-ink))]',
   },
   ok: {
     text: 'text-quota-ok',
     pill: 'bg-quota-ok/18 text-quota-ok',
     bar: 'bg-quota-ok',
     tint: 'bg-quota-ok/10',
+    rail: 'text-[color:color-mix(in_srgb,var(--color-quota-ok)_80%,var(--color-ink))]',
   },
 };
 
@@ -73,6 +79,51 @@ export function QuotaPill({
     >
       {label}
       {time}
+    </span>
+  );
+}
+
+/**
+ * The time of day without "AM" / "PM" ("2:24"), which would not fit under an icon: the limit is
+ * at most a few hours away, and the hover text has the full time.
+ */
+const shortTime = (ms: number, locale: string) =>
+  new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' })
+    .formatToParts(ms)
+    .filter((part) => part.type !== 'dayPeriod')
+    .map((part) => part.value)
+    .join('')
+    .trim();
+
+/**
+ * What the icon rail writes under an account's icon, where there is room for a few characters:
+ * the time the limit comes back once it is reached, "90%+" before that, and the minutes left when
+ * it is about to come back. The ink is mixed in so that it stays readable on the active tint.
+ */
+export function QuotaRailLabel({
+  info,
+  now,
+  t,
+  locale,
+}: {
+  info: QuotaInfo;
+  now: number;
+  t: Translate;
+  locale: string;
+}) {
+  const tone = quotaTone(info, now);
+  const text =
+    tone === 'ok'
+      ? formatRemaining(info.resetsAt - now)
+      : tone === 'warning'
+        ? t('quota.pillWarning')
+        : shortTime(info.resetsAt, locale);
+  return (
+    <span
+      aria-hidden="true"
+      class={`quota-rail whitespace-nowrap text-[10px] font-semibold leading-3 tabular-nums ${TONE[tone].rail}`}
+    >
+      {text}
     </span>
   );
 }

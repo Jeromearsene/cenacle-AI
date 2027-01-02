@@ -1076,6 +1076,50 @@ test('the pill stays on the line of the bar, even in the narrowest sidebar', asy
   await expectTwoLines();
 });
 
+test('icon rail: the time the limit comes back is written under the logo', async ({
+  launch,
+  service,
+}) => {
+  const { app, sidebar } = await launch();
+  const [id] = await waitForServices(app, service.url, 1);
+  await sidebar.getByRole('button', { name: 'Collapse the sidebar to icons' }).click();
+  const tile = sidebar.locator('#accounts .account');
+  const label = tile.locator('.quota-rail');
+  await expect(label).toHaveCount(0);
+  const height = async () => (await tile.boundingBox())?.height;
+  expect(await height()).toBe(44);
+
+  // limit reached: the time it comes back, under the logo and inside the account's tile
+  await evalIn(app, id as number, showBanner(`You are out of free messages until ${clockIn(2)}.`));
+  await expect(label).toHaveText(/^\d{1,2}:\d{2}$/);
+  const box = async (selector: string) => {
+    const found = await tile.locator(selector).boundingBox();
+    if (!found) throw new Error(`${selector} is not shown`);
+    return found;
+  };
+  const logo = await box('.provider-logo');
+  const text = await box('.quota-rail');
+  const whole = (await tile.boundingBox()) as { y: number; height: number };
+  expect(text.y).toBeGreaterThanOrEqual(logo.y + logo.height);
+  expect(text.y + text.height).toBeLessThanOrEqual(whole.y + whole.height);
+
+  // close to the limit: "90%+", as the pill says it
+  await evalIn(
+    app,
+    id as number,
+    showBanner(`You have used over 90% of your 5-hour limit · Resets at ${clockIn(3)}`)
+  );
+  await expect(label).toHaveText('90%+');
+
+  // about to come back: the minutes left
+  await evalIn(
+    app,
+    id as number,
+    showBanner('You are out of free messages. Your limit resets in 10 minutes.')
+  );
+  await expect(label).toHaveText(/^\d+ min$/);
+});
+
 let markers = 0;
 
 /**

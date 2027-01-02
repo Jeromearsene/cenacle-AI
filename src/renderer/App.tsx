@@ -187,6 +187,7 @@ export function App() {
             layoutHint={layoutHintRest}
             settingsHint={settingsHintRest}
             onDragStart={(id, e) => startAccountDrag(id, e, true)}
+            onPinDragStart={(id, e) => startAccountDrag(id, e, false)}
             drag={drag}
             settingsOpen={settingsOpen}
             onToggleSettings={toggleSettings}

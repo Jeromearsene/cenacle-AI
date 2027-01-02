@@ -143,7 +143,7 @@ import { newChatUrl, type SendFailure, sendMessage } from './auto-send';
 import { AUTOPUSH_URL } from './autopush';
 import { createBurst } from './burst';
 import { attachContextMenu } from './context-menu';
-import { bannerStart, createDiagnosticsLog, momentDetail } from './diagnostics-log';
+import { bannerStart, createDiagnosticsLog, type Detail, momentDetail } from './diagnostics-log';
 import { conversationScript, parseConversationOutcome } from './dom-capture';
 import { checkEstimate, createWindowGaps } from './estimate-accuracy';
 import { closeHiddenPages, createHiddenPage } from './hidden-window';
@@ -185,6 +185,7 @@ import {
   watchServiceWorkerConsole,
 } from './push-probe';
 import { createQuotaTracker } from './quota';
+import { REPLY_STREAM_PROVIDERS, titleKind, watchReplyStreams } from './reply-stream';
 import { createResponseProbe, type ResponseProbe } from './response-probe';
 import { captureScript, parseCaptureOutcome } from './search-capture';
 import { formatDiagnosisReport, runSearchDiagnosis } from './search-diagnose';
@@ -1456,9 +1457,34 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
   // method, address without identifiers, status, never a header or a body. For the diagnostics
   // journal only; nothing changes for the page.
   const origin = new URL(urlOf(acc)).origin;
-  watchPushRequests(session.fromPartition(partition), origin, (detail) => {
-    if (probeLimiter.allow(acc.id)) journal.record('notification-request', who(acc.id), detail);
-  });
+  // A service that pushes nothing (ChatGPT): can the end of a long reply be told from the network
+  // alone? Only how long a reply's request lasted and how it ended (see reply-stream.ts).
+  const replyEnded = (detail: Detail) => {
+    const view = views.get(acc.id);
+    if (!probeLimiter.allow(acc.id)) return;
+    journal.record('reply-stream', who(acc.id), {
+      ...detail,
+      seen: Boolean(win?.isFocused() && view?.getVisible()),
+      title: view ? titleKind(view.webContents.getTitle(), provider.label) : 'empty',
+    });
+  };
+  const replies =
+    REPLY_STREAM_PROVIDERS.has(provider.id) && !provider.sentMessage
+      ? watchReplyStreams(session.fromPartition(partition), origin, replyEnded)
+      : undefined;
+  watchPushRequests(
+    session.fromPartition(partition),
+    origin,
+    (detail) => {
+      if (probeLimiter.allow(acc.id)) journal.record('notification-request', who(acc.id), detail);
+    },
+    replies
+      ? (request) => {
+          const detail = request.id === undefined ? undefined : replies.completed(request.id);
+          if (detail) replyEnded(detail);
+        }
+      : undefined
+  );
   // The worker of the service does its part of push (it subscribes when the page asks it to): when
   // that fails, it says so in its console, which the journal keeps for push lines only.
   watchServiceWorkerConsole(session.fromPartition(partition), origin, (raw) =>

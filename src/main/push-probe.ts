@@ -208,6 +208,8 @@ export interface CompletedRequest {
   method: string;
   statusCode: number;
   resourceType?: string;
+  /** The number Electron gives the request, to tie its end to its start. */
+  id?: number;
   /** Absent when the request does not come from a page (a service worker, the browser). */
   webContentsId?: number;
 }
@@ -256,13 +258,16 @@ const REPEAT_AFTER = 10_000;
 export function watchPushRequests(
   ses: Session,
   origin: string,
-  onRequest: (detail: Detail) => void
+  onRequest: (detail: Detail) => void,
+  /** Told of every request of the service that ended, whatever it was about. */
+  onEnded?: (request: CompletedRequest) => void
 ): void {
   const told = new Map<string, number>();
   // A session has a single listener for this event: calling this again for the same session
   // replaces the previous one. (The one that spots a sent message listens to another event.)
   const urls = [`${origin}/*`, ...PUSH_HOSTS.map((host) => `https://${host}/*`)];
   ses.webRequest.onCompleted({ urls }, (details) => {
+    onEnded?.(details);
     const detail = readPushRequest(details, origin);
     if (!detail) return;
     const key = `${detail.method} ${detail.host ?? ''}${detail.path} ${detail.status}`;

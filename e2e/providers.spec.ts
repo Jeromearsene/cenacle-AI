@@ -29,6 +29,15 @@ test.describe('provider registry', () => {
     expect(perplexity.ua).toBe('clean');
   });
 
+  test('only Claude and Perplexity have their push subscribed by the app', () => {
+    expect(
+      Object.values(PROVIDERS)
+        .filter((p) => p.webPush)
+        .map((p) => p.id)
+        .sort()
+    ).toEqual(['claude', 'perplexity']);
+  });
+
   test('the default service exists', () => {
     expect(PROVIDERS[DEFAULT_PROVIDER]).toBeDefined();
   });

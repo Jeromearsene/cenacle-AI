@@ -187,6 +187,10 @@ export interface PushContent {
   inner: string;
   /** The same for the `request` inside that text, where Claude keeps what the message is about. */
   request: string;
+  /** How each address-like field of the message is written (see `linkShape`), by name. */
+  links: string;
+  /** The same for the fields of the message itself, where a service has no `data` around them. */
+  top: string;
 }
 
 const clean = (value: unknown, max: number): string | undefined =>
@@ -199,13 +203,73 @@ const asObject = (value: unknown): Record<string, unknown> | undefined =>
     ? (value as Record<string, unknown>)
     : undefined;
 
+/**
+ * How a service names a conversation: the path of its page, and, where its messages carry only an
+ * id, the path that id makes.
+ */
+export interface ChatShape {
+  path: RegExp;
+  fromId?: (id: string) => string;
+}
+
+const CLAUDE_CHAT: ChatShape = {
+  path: /^\/chat\/[0-9a-fA-F-]{8,64}$/,
+  fromId: (id) => `/chat/${id}`,
+};
+
+/** The conversations of each service that has push. What Perplexity's messages hold is not known yet: its thread pages and the pages of its computer tasks (`/computer/<kind>/<uuid>`, seen in a message). */
+const CHAT_SHAPES: Record<string, ChatShape> = {
+  claude: CLAUDE_CHAT,
+  perplexity: {
+    path: /^\/((search|page)\/[A-Za-z0-9._~-]{3,200}|computer\/[a-z]{2,20}\/[0-9a-fA-F-]{8,64})$/,
+  },
+};
+
+export const chatShapeOf = (provider: string): ChatShape => CHAT_SHAPES[provider] ?? CLAUDE_CHAT;
+
+// The same site, with or without `www.` (a service may write its own address either way).
+const sameSite = (a: URL, b: URL): boolean =>
+  a.protocol === b.protocol &&
+  a.port === b.port &&
+  a.hostname.replace(/^www\./, '') === b.hostname.replace(/^www\./, '');
+
+/**
+ * What an address looks like, never what it says: where it points (this site, its `www.` twin, or
+ * another host), the shape of its path (a first word, then only the length of each part) and the
+ * names of its query. To learn how a service writes the page a message is about.
+ */
+export function linkShape(target: unknown, origin: string): string {
+  if (typeof target !== 'string' || target.length > 600) return '?';
+  try {
+    const base = new URL(origin);
+    const url = new URL(target, base);
+    const where = url.origin === base.origin ? 'same' : sameSite(url, base) ? 'www' : url.hostname;
+    const parts = url.pathname.split('/').filter(Boolean);
+    const path = parts
+      .slice(0, 6)
+      .map((part, index) => (index === 0 && /^[a-z]{1,20}$/i.test(part) ? part : `:${part.length}`))
+      .join('/');
+    const query = [...new Set(url.searchParams.keys())]
+      .slice(0, 6)
+      .map((name) => (/^[A-Za-z_][A-Za-z0-9_]{0,29}$/.test(name) ? name : '?'))
+      .join('&');
+    return `${where} /${path}${url.hash ? ' #' : ''}${query ? ` ?${query}` : ''}`;
+  } catch {
+    return '?';
+  }
+}
+
 /** Only a conversation of the service itself: a path, or an address on its own origin. */
-export function chatPath(target: unknown, origin: string): string | undefined {
+export function chatPath(
+  target: unknown,
+  origin: string,
+  shape: ChatShape = CLAUDE_CHAT
+): string | undefined {
   if (typeof target !== 'string' || target.length > 300) return undefined;
   try {
     const url = new URL(target, origin);
-    if (url.origin !== new URL(origin).origin) return undefined;
-    return /^\/chat\/[0-9a-fA-F-]{8,64}$/.test(url.pathname) ? url.pathname : undefined;
+    if (!sameSite(url, new URL(origin))) return undefined;
+    return shape.path.test(url.pathname) ? url.pathname : undefined;
   } catch {
     return undefined;
   }
@@ -268,17 +332,33 @@ const inner = (place: Record<string, unknown> | undefined): Record<string, unkno
   return typeof text === 'string' ? json(text) : undefined;
 };
 
+// The fields where a service puts the page a message is about.
+const LINK_FIELDS = [
+  'targetUrl',
+  'click_action',
+  'link',
+  'url',
+  'path',
+  'deep_link',
+  'deeplink',
+  'deeplink_path',
+];
+
 // The conversation a message is about: an address of the service itself in the usual fields or in
 // any text of the message, or else the id of a conversation named as such.
-function findChat(places: Array<Record<string, unknown>>, origin: string): string | undefined {
-  for (const name of ['targetUrl', 'click_action', 'link', 'url']) {
+function findChat(
+  places: Array<Record<string, unknown>>,
+  origin: string,
+  shape: ChatShape
+): string | undefined {
+  for (const name of LINK_FIELDS) {
     for (const place of places) {
-      const chat = chatPath(place[name], origin);
+      const chat = chatPath(place[name], origin, shape);
       if (chat) return chat;
     }
   }
   for (const place of places) {
-    const chat = searchChat(place, origin, 0);
+    const chat = searchChat(place, origin, shape, 0);
     if (chat) return chat;
   }
   return undefined;
@@ -289,36 +369,53 @@ function findChat(places: Array<Record<string, unknown>>, origin: string): strin
 function searchChat(
   object: Record<string, unknown>,
   origin: string,
+  shape: ChatShape,
   depth: number
 ): string | undefined {
   for (const [name, value] of Object.entries(object).slice(0, 40)) {
     if (typeof value === 'string') {
-      const chat = chatPath(value, origin);
+      const chat = chatPath(value, origin, shape);
       if (chat) return chat;
-      if (/^(conversation|chat)_?(uuid|id)$/i.test(name) && UUID.test(value))
-        return `/chat/${value}`;
+      if (shape.fromId && /^(conversation|chat)_?(uuid|id)$/i.test(name) && UUID.test(value))
+        return shape.fromId(value);
     }
   }
   if (depth >= 3) return undefined;
   for (const value of Object.values(object).slice(0, 40)) {
     const nested = asObject(value) ?? (typeof value === 'string' ? json(value) : undefined);
-    const chat = nested ? searchChat(nested, origin, depth + 1) : undefined;
+    const chat = nested ? searchChat(nested, origin, shape, depth + 1) : undefined;
     if (chat) return chat;
   }
   return undefined;
 }
+
+// Printable text with no structure in it (nothing that starts like JSON, no control character).
+const isSentence = (text: string): boolean =>
+  text.length > 0 &&
+  text.length <= 500 &&
+  !'{['.includes(text[0] as string) &&
+  [...text].every((char) => (char.codePointAt(0) ?? 0) >= 32);
 
 /**
  * What a push message says, whichever of the usual places a service puts it in (the message itself,
  * its `data`, its `notification`): a title, a text, and the conversation. Anything unreadable
  * gives nothing.
  */
-export function readContent(plain: Uint8Array, origin: string): PushContent | undefined {
+export function readContent(
+  plain: Uint8Array,
+  origin: string,
+  shape: ChatShape = CLAUDE_CHAT
+): PushContent | undefined {
+  const text = Buffer.from(plain).toString('utf8');
   let parsed: unknown;
   try {
-    parsed = JSON.parse(Buffer.from(plain).toString('utf8'));
+    parsed = JSON.parse(text);
   } catch {
-    return undefined;
+    // A message that is only a sentence: it is the text to show.
+    const sentence = isSentence(text) ? clean(text, 300) : undefined;
+    return sentence
+      ? { body: sentence, shape: 'text', data: '', inner: '', request: '', top: '', links: '' }
+      : undefined;
   }
   const root = asObject(parsed);
   if (!root) return undefined;
@@ -330,7 +427,13 @@ export function readContent(plain: Uint8Array, origin: string): PushContent | un
     asObject(data?.notification),
     root,
   ].filter((place): place is Record<string, unknown> => place !== undefined);
-  const find = (name: string) => places.map((place) => place[name]).find((v) => v !== undefined);
+  const find = (...names: string[]) => {
+    for (const name of names) {
+      const found = places.map((place) => place[name]).find((v) => v !== undefined);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  };
   const names = new Set<string>();
   fieldNames(root, names, 0);
   fieldNames(inner(data), names, 1);
@@ -339,10 +442,19 @@ export function readContent(plain: Uint8Array, origin: string): PushContent | un
     data: kinds(data),
     inner: kinds(inner(data)),
     request: kinds(asObject(inner(data)?.request)),
+    top: kinds(root),
+    links: LINK_FIELDS.flatMap((name) =>
+      places.flatMap((place) =>
+        typeof place[name] === 'string' ? [`${name}=${linkShape(place[name], origin)}`] : []
+      )
+    )
+      .slice(0, 4)
+      .join(' | ')
+      .slice(0, 190),
   };
-  const title = clean(find('title'), 200);
-  const body = clean(find('body'), 300);
-  const chat = findChat(places, origin);
+  const title = clean(find('title', 'heading', 'headline'), 200);
+  const body = clean(find('body', 'message', 'text', 'description'), 300);
+  const chat = findChat(places, origin, shape);
   if (title) content.title = title;
   if (body) content.body = body;
   if (chat) content.chat = chat;

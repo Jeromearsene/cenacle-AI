@@ -299,7 +299,7 @@ function PushStatus({
     const known = state.push[account.id];
     action = !known;
     text = !known
-      ? t('settings.pushOff')
+      ? t(account.provider === 'claude' ? 'settings.pushOff' : 'settings.pushOffOther')
       : known.lastAt === null
         ? t('settings.pushOnNone')
         : t('settings.pushOn', { when: when(known.lastAt, state.locale) });

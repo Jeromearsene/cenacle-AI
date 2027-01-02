@@ -393,6 +393,8 @@ const en = {
   'settings.pushOnNone': 'Set up. None received yet.',
   'settings.pushOff':
     'Not set up. In this account, open Claude’s notification settings, switch “Completed replies” off, wait a couple of seconds, then switch it on again.',
+  'settings.pushOffOther':
+    'Not set up. In this account, open the service’s notification settings and switch its notifications on.',
   'settings.pushOpen': 'Open the account',
   'settings.pushSummary': 'Set up for {done} of {total} accounts. Still to do: {names}.',
   'settings.pushSummaryAll': 'Set up for all {total} accounts.',
@@ -1008,6 +1010,8 @@ const fr: Record<MessageKey, string> = {
   'settings.pushOnNone': 'Activées. Aucune reçue pour l’instant.',
   'settings.pushOff':
     'Pas encore activées. Dans ce compte, ouvre les réglages de notifications de Claude, mets « Réponses terminées » sur off, attends deux secondes, puis remets-le sur on.',
+  'settings.pushOffOther':
+    'Pas encore activées. Dans ce compte, ouvre les réglages de notifications du service et active-les.',
   'settings.pushOpen': 'Ouvrir le compte',
   'settings.pushSummary': 'Activées pour {done} comptes sur {total}. Reste à faire : {names}.',
   'settings.pushSummaryAll': 'Activées pour les {total} comptes.',

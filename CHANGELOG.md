@@ -1,5 +1,13 @@
 # cenacle-ai
 
+## 1.7.1
+
+### Patch Changes
+
+- [#348](https://github.com/Jeromearsene/cenacle-AI/pull/348) [`894e304`](https://github.com/Jeromearsene/cenacle-AI/commit/894e3043a3f342450c6587080e9307a77b0a9927) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - Show pinned conversations in the sidebar collapsed to icons.
+
+- [#350](https://github.com/Jeromearsene/cenacle-AI/pull/350) [`399f22e`](https://github.com/Jeromearsene/cenacle-AI/commit/399f22ece0c4c7600f0e69f26ec86b38cf973725) Thanks [@Jeromearsene](https://github.com/Jeromearsene)! - In the icon rail, an account near or at its usage limit no longer gets a colored dot: the time the limit comes back is written under its icon ("90%+" before it is reached, the minutes left during the last quarter of an hour).
+
 ## 1.7.0
 
 ### Minor Changes

@@ -19,8 +19,11 @@ export interface FakeService {
   pageUserAgents: string[];
   /** The text of each message sent from a conversation page ("/new", "/chat/…"), in order. */
   messages: string[];
-  /** "signed-out": "/new" sends the page to "/login", which has no message box. */
-  mode: 'ok' | 'signed-out';
+  /**
+   * "signed-out": "/new" sends the page to "/login", which has no message box.
+   * "no-composer": conversation pages have no message box, as if the service had changed them.
+   */
+  mode: 'ok' | 'signed-out' | 'no-composer';
   /** How many times the sign-in page was asked for. */
   signInVisits: number;
 }
@@ -245,7 +248,9 @@ async function startService(): Promise<{ service: FakeService; close: () => Prom
     }
     if (req.method === 'GET' && (pathname === '/new' || pathname.startsWith('/chat/'))) {
       res.setHeader('content-type', 'text/html; charset=utf-8');
-      res.end(CHAT_PAGE);
+      res.end(
+        service.mode === 'no-composer' ? '<!doctype html><title>faux chat</title>' : CHAT_PAGE
+      );
       return;
     }
     if (req.method === 'GET' && pathname === '/login') {

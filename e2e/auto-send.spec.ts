@@ -25,6 +25,7 @@ import {
 
 const shape: AutoSendShape = {
   newChatPath: '/new',
+  conversationPath: /^\/chat\/[^/]+$/,
   composer: '[data-testid="chat-input"]',
   streamingReply: '[data-testid="assistant-message"][data-is-streaming="true"]',
 };

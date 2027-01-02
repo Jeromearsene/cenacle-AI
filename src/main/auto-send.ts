@@ -13,6 +13,8 @@ import { OAUTH_PATH } from './last-url';
 export interface AutoSendShape {
   /** Path, on the service's own site, of a page that starts a new conversation. */
   newChatPath: string;
+  /** The path of a conversation (see landmark-check.ts). */
+  conversationPath: RegExp;
   /** The box a message is typed in (CSS selectors: the last visible match is used). */
   composer: string;
   /** A reply being written, as the page marks it (the mark preload/service.ts already watches). */

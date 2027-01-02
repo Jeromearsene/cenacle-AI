@@ -77,6 +77,7 @@ export const PROVIDERS: Record<string, Provider> = {
     // data-is-streaming, which the preload already relies on.
     autoSend: {
       newChatPath: '/new',
+      conversationPath: /^\/chat\/[^/]+$/,
       composer:
         '[data-testid="chat-input"], div.ProseMirror[contenteditable="true"], div[contenteditable="true"][role="textbox"], textarea',
       streamingReply: '[data-testid="assistant-message"][data-is-streaming="true"]',

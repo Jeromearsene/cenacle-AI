@@ -148,6 +148,7 @@ import { conversationScript, parseConversationOutcome } from './dom-capture';
 import { checkEstimate, createWindowGaps } from './estimate-accuracy';
 import { closeHiddenPages, createHiddenPage } from './hidden-window';
 import type { KeyInput } from './key-input';
+import { createLandmarkCheck, DEFAULT_LANDMARK_TIMEOUTS } from './landmark-check';
 import { OAUTH_PATH, restorableUrl } from './last-url';
 import type { LimitAnswer } from './limit-answer';
 import { createLimitReader, type LimitReader } from './limit-reader';
@@ -433,6 +434,16 @@ function recordProbeReport(id: string, raw: unknown): void {
   if (!report || !probeLimiter.allow(id)) return;
   journal.record(report.event, who(id), report.detail);
 }
+
+// Whether the message box is still where Cénacle looks for it (see landmark-check.ts), on the
+// pages the user opens. CENACLE_TEST_LANDMARK_MS shortens the wait (ignored in a packaged app).
+const landmarkWait = (!app.isPackaged && Number(process.env.CENACLE_TEST_LANDMARK_MS)) || 0;
+const landmarks = createLandmarkCheck({
+  record: (event, id, detail) => journal.record(event, who(id), detail),
+  ...(landmarkWait
+    ? { timeouts: { ...DEFAULT_LANDMARK_TIMEOUTS, appear: landmarkWait, poll: 50 } }
+    : {}),
+});
 
 // What a service says of its windows when it refuses a message (see limit-answer.ts), read through
 // the page's debugger. The weekly window is kept (the banner of the page does not give it); the
@@ -1499,6 +1510,18 @@ function createView(acc: Account, parent: BrowserWindow): WebContentsView {
       if (recording?.id !== acc.id) reader.start();
     });
   }
+  const { autoSend } = provider;
+  if (autoSend) {
+    const origin = new URL(urlOf(acc)).origin;
+    const page = {
+      url: () => (wc.isDestroyed() ? '' : wc.getURL()),
+      run: (script: string) => wc.executeJavaScript(script),
+    };
+    wc.on('dom-ready', () => landmarks.navigated(acc.id, page, origin, autoSend, true));
+    wc.on('did-navigate-in-page', (_event, _url, isMainFrame) => {
+      if (isMainFrame) landmarks.navigated(acc.id, page, origin, autoSend, false);
+    });
+  }
   wc.on('did-create-window', (child) => {
     child.webContents.setWindowOpenHandler(onWindowOpen);
     attachContextMenu(child.webContents, t);
@@ -1560,6 +1583,7 @@ function destroyView(id: string): void {
   views.delete(id);
   limitReaders.get(id)?.stop();
   limitReaders.delete(id);
+  landmarks.forget(id);
   if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
   if (!view.webContents.isDestroyed()) view.webContents.close();
 }

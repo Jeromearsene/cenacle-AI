@@ -90,9 +90,12 @@ test('right click in a service page: the menu is shown', async ({ launch, servic
   // The real display of the menu is replaced by a recording of its entries.
   await app.evaluate(({ Menu }) => {
     const shown: string[][] = [];
+    const frames: (string | undefined)[] = [];
     (globalThis as Record<string, unknown>).__menus = shown;
-    Menu.prototype.popup = function () {
+    (globalThis as Record<string, unknown>).__frames = frames;
+    Menu.prototype.popup = function (options) {
       shown.push(this.items.map((i) => i.label));
+      frames.push(options?.frame?.url);
     };
   });
   const lastMenu = () =>
@@ -107,6 +110,11 @@ test('right click in a service page: the menu is shown', async ({ launch, servic
 
   await target.locator('#field').click({ button: 'right' });
   await expect.poll(lastMenu).toContain('Paste');
+  // Without the frame, macOS leaves AutoFill (passwords) out of the menu.
+  const lastFrame = await app.evaluate(() =>
+    ((globalThis as Record<string, unknown>).__frames as (string | undefined)[]).at(-1)
+  );
+  expect(lastFrame).toBe(target.url());
 
   await target.locator('#lien').click({ button: 'right' });
   await expect.poll(lastMenu).toContain('Open link in browser');

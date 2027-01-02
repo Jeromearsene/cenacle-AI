@@ -9,8 +9,8 @@ const SAFE_LINK = /^(https?|mailto):/i;
  * Electron shows no right-click menu by default: without this, you can neither paste with
  * the mouse nor copy a link. To be attached to every service page (and its popups).
  *
- * The macOS "AutoFill" submenu (passwords, contacts, cards) is not reachable from Electron:
- * it belongs to Safari and native text fields.
+ * macOS adds its own entries (AutoFill, Writing Tools, Services) only when the menu is given
+ * the frame that was clicked. Windows and Linux ignore it.
  */
 export function attachContextMenu(wc: WebContents, t: Translate): void {
   wc.on('context-menu', (_event, params) => {
@@ -31,6 +31,6 @@ export function attachContextMenu(wc: WebContents, t: Translate): void {
       },
       t
     );
-    Menu.buildFromTemplate(template).popup();
+    Menu.buildFromTemplate(template).popup({ frame: params.frame ?? undefined });
   });
 }
